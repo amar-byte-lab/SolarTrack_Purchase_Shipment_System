@@ -600,10 +600,23 @@ export class InventoryService {
   // Load all inventory data from backend API
   loadAllData(): Observable<any> {
     this.isLoading.set(true);
+    let itemsFetchOk = false;
+    let settingsFetchOk = false;
+
     return forkJoin({
       items: this.http.get<any>('/api/get?table=inventory_items').pipe(
-        map(r => (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InventoryItem[]),
+        map(r => {
+          itemsFetchOk = true;
+          return (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InventoryItem[];
+        }),
         catchError(() => of([] as InventoryItem[]))
+      ),
+      settings: this.http.get<any>('/api/get?table=settings').pipe(
+        map(r => {
+          settingsFetchOk = true;
+          return (Array.isArray(r) ? r : (r?.data || r?.value || [])) as Array<{ Key: string; Value?: string }>;
+        }),
+        catchError(() => of([] as Array<{ Key: string; Value?: string }>))
       ),
       inwards: this.http.get<any>('/api/get?table=inventory_inwards').pipe(
         map(r => (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InventoryInwardRow[]),
@@ -626,12 +639,39 @@ export class InventoryService {
         catchError(() => of([]))
       )
     }).pipe(
-      tap(({ items, inwards, dispatches, installments, shipments, materials }) => {
-        let finalItems = items;
-        // If no equipment items registered, provide standard catalog
-        if (!finalItems || finalItems.length === 0) {
-          finalItems = this.getInitialFallbackItems();
+      tap(({ items, settings, inwards, dispatches, installments, shipments, materials }) => {
+        const isSeeded = settings.some(
+          s => (s.Key || '').toLowerCase() === 'inventory_catalog_seeded' && s.Value === 'true'
+        );
+
+        let finalItems = [...(items || [])];
+
+        // Persist starter catalog once to DB so adding a new item never makes starter items vanish
+        if (itemsFetchOk && settingsFetchOk && !isSeeded) {
+          const existingCodes = new Set(finalItems.map(i => (i.ItemCode || '').toLowerCase()));
+          const missingStarters = this.getInitialFallbackItems()
+            .filter(f => !existingCodes.has(f.ItemCode.toLowerCase()))
+            .map(f => this.toDbItemPayload(f));
+
+          if (missingStarters.length > 0) {
+            finalItems = [...missingStarters, ...finalItems];
+            this.http.post('/api/insert-batch?table=inventory_items', missingStarters).pipe(
+              switchMap(() =>
+                this.http.post('/api/insert?table=settings', {
+                  Key: 'inventory_catalog_seeded',
+                  Value: 'true'
+                })
+              ),
+              catchError(() => of(null))
+            ).subscribe();
+          } else {
+            this.http.post('/api/insert?table=settings', {
+              Key: 'inventory_catalog_seeded',
+              Value: 'true'
+            }).pipe(catchError(() => of(null))).subscribe();
+          }
         }
+
         this.rawItems.set(finalItems);
         this.rawInwards.set(inwards || []);
         this.rawDispatches.set(dispatches || []);
@@ -647,18 +687,26 @@ export class InventoryService {
     );
   }
 
-  // --- CRUD: Inventory Items (SKUs) ---
-  saveItem(item: InventoryItem): Observable<any> {
-    const payload = {
+  private toDbItemPayload(item: InventoryItem): InventoryItem & Record<string, any> {
+    const nowIso = new Date().toISOString();
+    return {
       ItemCode: item.ItemCode,
       ItemName: item.ItemName,
+      Brand: 'Standard Solar',
+      Specification: item.ItemName,
       Category: item.Category,
-      Unit: item.Unit,
+      Unit: item.Unit || 'Nos',
       MinThreshold: Number(item.MinThreshold) || 5,
       BuyingPrice: Number(item.BuyingPrice) || 0,
-      Location: item.Location || '',
-      Description: item.Description || ''
+      Status: 'Active',
+      CreatedAt: nowIso,
+      UpdatedAt: nowIso
     };
+  }
+
+  // --- CRUD: Inventory Items (SKUs) ---
+  saveItem(item: InventoryItem): Observable<any> {
+    const payload = this.toDbItemPayload(item);
 
     return this.http.post('/api/insert?table=inventory_items', payload).pipe(
       tap(() => {

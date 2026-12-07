@@ -172,6 +172,7 @@ public class DatabaseService : IDatabaseService
             {
                 using var conn = _connFactory.CreateConnection();
                 conn.Open();
+                var validColumns = await GetTableColumnsAsync(conn, tableName);
                 using var tran = conn.BeginTransaction();
 
                 var isIdentity = await conn.ExecuteScalarAsync<int>(
@@ -185,7 +186,7 @@ public class DatabaseService : IDatabaseService
 
                 foreach (var originalRow in rowList)
                 {
-                    var cleanRow = SanitizeRow(tableName, originalRow);
+                    var cleanRow = FilterToValidColumns(SanitizeRow(tableName, originalRow), validColumns);
                     if (cleanRow.Count == 0) continue;
 
                     if (string.Equals(tableName, "installments", StringComparison.OrdinalIgnoreCase))
@@ -436,6 +437,7 @@ ELSE
             {
                 using var conn = _connFactory.CreateConnection();
                 conn.Open();
+                var validColumns = await GetTableColumnsAsync(conn, tableName);
                 using var tran = conn.BeginTransaction();
 
                 await conn.ExecuteAsync($"DELETE FROM [dbo].[{tableName}]", transaction: tran);
@@ -451,7 +453,7 @@ ELSE
 
                 foreach (var row in rowList)
                 {
-                    var cleanRow = SanitizeRow(tableName, row);
+                    var cleanRow = FilterToValidColumns(SanitizeRow(tableName, row), validColumns);
                     if (cleanRow.Count == 0) continue;
 
                     var cols = cleanRow.Keys.Select(k => $"[{k}]").ToList();
@@ -711,6 +713,20 @@ ELSE
     }
 
     // --- Sanitization & Helpers ---
+    private static Dictionary<string, object?> FilterToValidColumns(Dictionary<string, object?> row, HashSet<string> validColumns)
+    {
+        if (validColumns.Count == 0) return row;
+        var filtered = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kvp in row)
+        {
+            if (validColumns.Contains(kvp.Key))
+            {
+                filtered[kvp.Key] = kvp.Value;
+            }
+        }
+        return filtered;
+    }
+
     private static Dictionary<string, object?> SanitizeRow(string tableName, Dictionary<string, object?> row)
     {
         var clean = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);

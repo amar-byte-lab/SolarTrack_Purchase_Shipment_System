@@ -122,6 +122,11 @@
               </button>
             }
 
+            <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex d-md-none align-items-center gap-1" (click)="openAddItem()" title="Add Item">
+              <app-icon name="plus" [size]="14"></app-icon>
+              <span>Item</span>
+            </button>
+
             <button type="button" class="btn btn-sm btn-success text-white d-inline-flex align-items-center gap-1" (click)="openStockIn()" title="Stock In">
               <app-icon name="stock-in" [size]="16"></app-icon>
               <span>In</span>
@@ -189,8 +194,8 @@
       </div>
     </div>
 
-    <!-- Live Stock Ledger Table -->
-    <div class="card border-0 shadow-sm">
+    <!-- Live Stock Ledger Table (Desktop >= 768px) -->
+    <div class="d-none d-md-block card border-0 shadow-sm">
       <div class="table-responsive inventory-table-wrap">
         <table class="table table-hover align-middle mb-0 inventory-table">
           <thead class="table-light">
@@ -471,6 +476,239 @@
           </tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Live Stock Ledger Cards (Mobile < 768px) -->
+    <div class="d-md-none mobile-ledger-list d-flex flex-column gap-2">
+      @if (invService.isLoading()) {
+        <div class="card border-0 shadow-sm p-4 text-center text-muted fs-8">
+          <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+          Loading warehouse stock...
+        </div>
+      } @else if (categorizedItems().length === 0) {
+        <div class="card border-0 shadow-sm p-4 text-center text-muted fs-8">
+          <app-icon name="boxes" [size]="24" class="mb-2 text-secondary"></app-icon>
+          <div>No items found</div>
+        </div>
+      } @else {
+        @for (grp of categorizedItems(); track grp.category) {
+          <div class="mobile-cat-card card border-0 shadow-xs overflow-hidden">
+            <!-- Category Header -->
+            <div
+              class="mobile-cat-header d-flex align-items-center justify-content-between px-2.5 py-2.5 cursor-pointer"
+              (click)="toggleCategoryCollapse(grp.category)">
+              <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  class="form-check-input m-0 flex-shrink-0"
+                  [checked]="isCategoryAllSelected(grp)"
+                  [indeterminate]="isCategoryPartiallySelected(grp)"
+                  (change)="toggleSelectCategory(grp)">
+
+                @if (editingCategoryName() === grp.category) {
+                  <div class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
+                    <input
+                      type="text"
+                      class="form-control form-control-sm py-1 px-2 fs-8"
+                      [ngModel]="editingCategoryInput()"
+                      (ngModelChange)="editingCategoryInput.set($event)"
+                      (keydown.enter)="saveEditCategory(grp.category)"
+                      (keydown.escape)="cancelEditCategory()"
+                      autofocus>
+                    <button type="button" class="btn btn-xs btn-success py-1 px-2" (click)="saveEditCategory(grp.category)">✓</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" (click)="cancelEditCategory()">✕</button>
+                  </div>
+                } @else {
+                  <div class="d-flex align-items-center gap-1.5 min-w-0 flex-grow-1" (click)="toggleCategoryCollapse(grp.category)">
+                    <app-icon
+                      [name]="isCategoryCollapsed(grp.category) ? 'chevron-right' : 'chevron-down'"
+                      [size]="16"
+                      class="text-secondary flex-shrink-0">
+                    </app-icon>
+                    <app-icon name="folder" class="text-warning flex-shrink-0" [size]="16"></app-icon>
+                    <span class="fw-bold text-dark fs-7 text-truncate">{{ grp.category }}</span>
+                    <span class="badge bg-white text-secondary border rounded-pill fs-9">{{ grp.items.length }}</span>
+                  </div>
+                }
+              </div>
+
+              <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-2" (click)="$event.stopPropagation()">
+                <button type="button" class="btn btn-action-icon text-secondary" (click)="startEditCategory(grp.category)">
+                  <app-icon name="edit" [size]="15"></app-icon>
+                </button>
+                @if (grp.category !== 'Others') {
+                  <button type="button" class="btn btn-action-icon text-danger" (click)="deleteCategory(grp.category)">
+                    <app-icon name="trash" [size]="15"></app-icon>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Category Items -->
+            @if (!isCategoryCollapsed(grp.category)) {
+              <div class="mobile-cat-items border-top">
+                @for (item of grp.items; track item.ItemCode) {
+                  <div
+                    class="mobile-item-row d-flex align-items-center justify-content-between gap-2 px-2.5 py-2.5 border-bottom"
+                    [class.bg-primary-subtle]="isItemSelected(item.ItemCode)">
+                    
+                    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                      <input
+                        type="checkbox"
+                        class="form-check-input m-0 flex-shrink-0"
+                        [checked]="isItemSelected(item.ItemCode)"
+                        (change)="toggleSelectItem(item.ItemCode)">
+
+                      <div class="min-w-0 flex-grow-1" (click)="startInlineEdit(item)">
+                        <div class="fw-semibold text-dark fs-8 text-truncate">{{ item.ItemName }}</div>
+                        <div class="text-secondary fs-9 font-monospace">₹{{ item.BuyingPrice | number:'1.2-2' }}</div>
+                      </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        class="mobile-stock-pill font-monospace fw-bold"
+                        [ngClass]="item.inHandQty <= item.MinThreshold ? (item.inHandQty <= 0 ? 'stock-out' : 'stock-low') : 'stock-ok'"
+                        (click)="startInlineEdit(item)">
+                        {{ item.inHandQty | number }} {{ item.Unit || 'Nos' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn btn-action-icon text-primary"
+                        (click)="startInlineEdit(item)"
+                        title="Update Stock & Rate">
+                        <app-icon name="edit-3" [size]="16"></app-icon>
+                      </button>
+                    </div>
+                  </div>
+                }
+
+                <!-- Add Item Row -->
+                <button
+                  type="button"
+                  class="btn btn-link w-100 text-start text-primary text-decoration-none fw-semibold fs-8 px-3 py-2.5 d-flex align-items-center gap-1.5 bg-light bg-opacity-50"
+                  (click)="openAddItem(grp.category)">
+                  <app-icon name="plus" [size]="14"></app-icon>
+                  <span>Add item</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      }
+
+      <!-- Mobile Quick Update Stock & Rate Bottom Sheet -->
+      @if (editingItem(); as editItm) {
+        <div class="mobile-sheet-backdrop" (click)="cancelInlineEdit(editItm.ItemCode)"></div>
+        <div class="mobile-quick-sheet bg-white shadow-lg" (click)="$event.stopPropagation()">
+          <div class="d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom">
+            <div class="min-w-0 pe-2">
+              <div class="fw-bold text-dark fs-7 text-truncate">{{ editItm.ItemName }}</div>
+              <div class="text-secondary fs-9">{{ editItm.Category }}</div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-light border rounded-circle p-1 d-inline-flex align-items-center justify-content-center flex-shrink-0"
+              style="width: 32px; height: 32px;"
+              (click)="cancelInlineEdit(editItm.ItemCode)">
+              <app-icon name="close" [size]="15"></app-icon>
+            </button>
+          </div>
+
+          <div class="p-3">
+            <!-- Stock Qty Stepper -->
+            <div class="mb-3">
+              <label class="mobile-sheet-label">Stock ({{ editItm.Unit || 'Nos' }})</label>
+              <div class="qty-stepper-group">
+                <button type="button" class="qty-step-btn" (click)="stepInlineStock(editItm.ItemCode, -1)">−</button>
+                <input
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="any"
+                  class="form-control mobile-sheet-input text-center font-monospace fw-bold qty-step-input"
+                  [(ngModel)]="inlineDrafts[editItm.ItemCode].stock"
+                  [disabled]="isSavingInline(editItm.ItemCode)">
+                <button type="button" class="qty-step-btn" (click)="stepInlineStock(editItm.ItemCode, 1)">+</button>
+              </div>
+            </div>
+
+            <!-- Buying Rate Input -->
+            <div class="mb-3">
+              <label class="mobile-sheet-label">Rate (₹)</label>
+              <input
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                class="form-control mobile-sheet-input text-end font-monospace fw-bold"
+                [(ngModel)]="inlineDrafts[editItm.ItemCode].rate"
+                [disabled]="isSavingInline(editItm.ItemCode)"
+                placeholder="0.00">
+            </div>
+
+            <!-- Secondary Quick Actions -->
+            <div class="d-flex flex-wrap gap-1.5 mb-3">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-success rounded-pill px-3 fs-8"
+                (click)="cancelInlineEdit(editItm.ItemCode); openStockIn(editItm.ItemCode)">
+                Stock In
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 fs-8"
+                (click)="cancelInlineEdit(editItm.ItemCode); openStockOut(editItm.ItemCode)">
+                Dispatch
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 fs-8"
+                (click)="cancelInlineEdit(editItm.ItemCode); openEditItem(editItm)">
+                Edit Info
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 fs-8"
+                (click)="cancelInlineEdit(editItm.ItemCode); openPriceHistory(editItm)">
+                Rate History
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger rounded-pill px-3 fs-8 ms-auto"
+                (click)="cancelInlineEdit(editItm.ItemCode); deleteItem(editItm)">
+                Delete
+              </button>
+            </div>
+
+            <!-- Save / Cancel -->
+            <div class="d-flex gap-2">
+              <button
+                type="button"
+                class="btn btn-outline-secondary flex-fill mobile-sheet-btn"
+                (click)="cancelInlineEdit(editItm.ItemCode)"
+                [disabled]="isSavingInline(editItm.ItemCode)">
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn btn-success flex-fill fw-bold mobile-sheet-btn d-inline-flex align-items-center justify-content-center gap-1.5"
+                (click)="saveInlineEdit(editItm)"
+                [disabled]="isSavingInline(editItm.ItemCode)">
+                @if (isSavingInline(editItm.ItemCode)) {
+                  <span class="spinner-border spinner-border-sm" role="status"></span>
+                  <span>Saving...</span>
+                } @else {
+                  <app-icon name="check" [size]="15"></app-icon>
+                  <span>Save</span>
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   }
 

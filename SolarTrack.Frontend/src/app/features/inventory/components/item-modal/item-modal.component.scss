@@ -15,3 +15,22 @@
 .fs-9 {
   font-size: 0.75rem;
 }
+
+@media (max-width: 767.98px) {
+  .modal-dialog {
+    margin: 0.75rem !important;
+    max-width: calc(100% - 1.5rem) !important;
+  }
+
+  .form-control-sm, .form-select-sm {
+    min-height: 42px;
+    font-size: 0.92rem !important;
+    border-radius: 8px;
+  }
+
+  .modal-footer .btn {
+    min-height: 42px;
+    flex: 1 1 50%;
+    font-size: 0.88rem !important;
+  }
+}

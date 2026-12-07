@@ -1,6 +1,8 @@
 import { Component, Input, Output, EventEmitter, inject, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { of } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { InventoryService } from '../../services/inventory.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -29,8 +31,11 @@ export class ItemModalComponent implements OnChanges {
   category = 'Panels';
   unit = 'Nos';
   minThreshold = 5;
+  stock = 0;
+  private initialStock = 0;
   buyingPrice = 0;
   location = 'Main Godown';
+  isSaving = false;
 
   get categories(): string[] {
     return this.inventoryService.categories();
@@ -42,12 +47,18 @@ export class ItemModalComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['isOpen'] && this.isOpen) {
+      this.isSaving = false;
       if (this.editItem) {
+        const currentWithStock = this.inventoryService.itemsWithStock().find(
+          i => i.ItemCode.toLowerCase() === this.editItem!.ItemCode.toLowerCase()
+        );
         this.itemCode = this.editItem.ItemCode;
         this.itemName = this.editItem.ItemName;
         this.category = this.editItem.Category || 'Others';
         this.unit = this.editItem.Unit || 'Nos';
         this.minThreshold = Number(this.editItem.MinThreshold) || 5;
+        this.stock = currentWithStock ? Number(currentWithStock.inHandQty) || 0 : 0;
+        this.initialStock = this.stock;
         this.buyingPrice = Number(this.editItem.BuyingPrice) || 0;
         this.location = this.editItem.Location || 'Main Godown';
       } else {
@@ -56,6 +67,8 @@ export class ItemModalComponent implements OnChanges {
         this.category = this.defaultCategory || 'Panels';
         this.unit = 'Nos';
         this.minThreshold = 5;
+        this.stock = 0;
+        this.initialStock = 0;
         this.buyingPrice = 0;
         this.location = 'Main Godown';
       }
@@ -126,6 +139,9 @@ export class ItemModalComponent implements OnChanges {
       return;
     }
 
+    const stockVal = Math.max(0, Number(this.stock) || 0);
+    const rateVal = Math.max(0, Number(this.buyingPrice) || 0);
+
     let code = this.itemCode?.trim();
     if (!this.isEditMode || !code) {
       code = this.generateItemCode(this.category, name);
@@ -138,29 +154,49 @@ export class ItemModalComponent implements OnChanges {
       Category: this.category,
       Unit: this.unit,
       MinThreshold: Number(this.minThreshold) || 0,
-      BuyingPrice: Number(this.buyingPrice) || 0,
+      BuyingPrice: rateVal,
       Location: this.location || 'Main Godown'
     };
 
+    this.isSaving = true;
+
     if (this.isEditMode) {
-      this.inventoryService.updateItem(code, payload).subscribe({
+      this.inventoryService.updateItem(code, {
+        ItemName: payload.ItemName,
+        Category: payload.Category,
+        Unit: payload.Unit,
+        MinThreshold: payload.MinThreshold,
+        BuyingPrice: payload.BuyingPrice
+      }).pipe(
+        switchMap(() => stockVal !== this.initialStock
+          ? this.inventoryService.updateStockAndRate(code, stockVal, rateVal)
+          : of(null))
+      ).subscribe({
         next: () => {
+          this.isSaving = false;
           this.toastService.success(`Item "${name}" updated successfully.`);
           this.saved.emit();
           this.onClose();
         },
         error: (err) => {
+          this.isSaving = false;
           this.toastService.error('Error updating item: ' + (err.message || 'Server error'));
         }
       });
     } else {
-      this.inventoryService.saveItem(payload).subscribe({
+      this.inventoryService.saveItem(payload).pipe(
+        switchMap(() => stockVal > 0
+          ? this.inventoryService.updateStockAndRate(code, stockVal, rateVal)
+          : of(null))
+      ).subscribe({
         next: () => {
+          this.isSaving = false;
           this.toastService.success(`Item "${name}" registered successfully.`);
           this.saved.emit();
           this.onClose();
         },
         error: (err) => {
+          this.isSaving = false;
           this.toastService.error('Error registering item: ' + (err.message || 'Server error'));
         }
       });

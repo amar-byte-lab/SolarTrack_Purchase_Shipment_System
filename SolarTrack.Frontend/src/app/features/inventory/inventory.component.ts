@@ -105,6 +105,19 @@ export class InventoryComponent implements OnInit {
   inlineDrafts: { [itemCode: string]: { stock: number; rate: number } } = {};
   savingInlineCodes = signal<Set<string>>(new Set());
 
+  editingItem = computed(() => {
+    const code = this.editingItemCode();
+    if (!code) return null;
+    return this.invService.itemsWithStock().find(i => i.ItemCode === code) || null;
+  });
+
+  stepInlineStock(itemCode: string, delta: number): void {
+    const draft = this.inlineDrafts[itemCode];
+    if (!draft) return;
+    const current = Number(draft.stock) || 0;
+    draft.stock = Math.max(0, current + delta);
+  }
+
   // Edit consignment state
   consignmentToEditInward = signal<GroupedInwardConsignment | null>(null);
   consignmentToEditDispatch = signal<GroupedDispatchConsignment | null>(null);
