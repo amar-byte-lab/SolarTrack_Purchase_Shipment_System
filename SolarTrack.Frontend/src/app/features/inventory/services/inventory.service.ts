@@ -153,6 +153,7 @@ export class InventoryService {
         gstRate,
         costPerUnit,
         totalCost,
+        deliveryShare: Number(row.TransportCost) || 0,
         unit
       });
 
@@ -177,6 +178,10 @@ export class InventoryService {
       if (row.DocumentName && !grp.documents.some(d => d.name === row.DocumentName)) {
         grp.documents.push({ name: row.DocumentName, data: row.DocumentData });
       }
+    });
+
+    mapGroup.forEach(grp => {
+      grp.grandTotal = Math.round(((grp.totalMaterialCost || 0) + (grp.totalGst || 0) + (grp.transportCost || 0)) * 100) / 100;
     });
 
     return Array.from(mapGroup.values()).sort(
@@ -598,8 +603,10 @@ export class InventoryService {
   });
 
   // Load all inventory data from backend API
-  loadAllData(): Observable<any> {
-    this.isLoading.set(true);
+  loadAllData(silent = false): Observable<any> {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     let itemsFetchOk = false;
     let settingsFetchOk = false;
     const cb = Date.now();
@@ -800,7 +807,7 @@ export class InventoryService {
           this.rawDispatches.update(list => [...list, insertedDispatch!]);
         }
       }),
-      switchMap(() => this.loadAllData())
+      switchMap(() => this.loadAllData(true))
     );
   }
 
@@ -884,12 +891,12 @@ export class InventoryService {
     return this.http.post('/api/insert-batch?table=inventory_inwards', rowsToInsert).pipe(
       tap(() => {
         this.rawInwards.update(list => [...list, ...rowsToInsert]);
-        // Update item buying prices
-        itemsList.forEach(it => {
-          if (it.costPerUnit > 0) {
-            this.updateItem(it.itemCode, { BuyingPrice: it.costPerUnit }).subscribe();
-          }
-        });
+      }),
+      switchMap(() => {
+        const priceReqs = itemsList
+          .filter(it => it.costPerUnit > 0)
+          .map(it => this.updateItem(it.itemCode, { BuyingPrice: it.costPerUnit }));
+        return priceReqs.length > 0 ? forkJoin(priceReqs) : of(null);
       })
     );
   }
@@ -905,16 +912,26 @@ export class InventoryService {
       TotalCost: totalCost
     };
 
+    const itemInwards = this.rawInwards()
+      .filter(i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase())
+      .sort((a, b) => new Date(b.Date).getTime() - new Date(a.Date).getTime());
+    const isLatest = itemInwards.length === 0 || itemInwards[0].InwardID === inwardId || new Date(patch.date).getTime() >= new Date(itemInwards[0].Date).getTime();
+
     return this.http.post(
       `/api/update?table=inventory_inwards&matchField=InwardID&matchValue=${encodeURIComponent(inwardId)}`,
       inwardPatch
     ).pipe(
+      tap(() => {
+        this.rawInwards.update(list =>
+          list.map(r => r.InwardID === inwardId ? { ...r, ...inwardPatch } : r)
+        );
+        if (isLatest && patch.rate > 0) {
+          this.rawItems.update(list =>
+            list.map(i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase() ? { ...i, BuyingPrice: patch.rate } : i)
+          );
+        }
+      }),
       switchMap(() => {
-        // If this record is the latest by date, ensure item BuyingPrice matches
-        const itemInwards = this.rawInwards()
-          .filter(i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase())
-          .sort((a, b) => new Date(b.Date).getTime() - new Date(a.Date).getTime());
-        const isLatest = itemInwards.length === 0 || itemInwards[0].InwardID === inwardId || new Date(patch.date).getTime() >= new Date(itemInwards[0].Date).getTime();
         if (isLatest && patch.rate > 0) {
           return this.http.post(
             `/api/update?table=inventory_items&matchField=ItemCode&matchValue=${encodeURIComponent(itemCode)}`,
@@ -923,32 +940,38 @@ export class InventoryService {
         }
         return of(null);
       }),
-      switchMap(() => this.loadAllData())
+      switchMap(() => this.loadAllData(true))
     );
   }
 
   deleteInwardRecord(itemCode: string, inwardId: string): Observable<any> {
+    const remaining = this.rawInwards()
+      .filter(i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase() && i.InwardID !== inwardId)
+      .sort((a, b) => new Date(b.Date).getTime() - new Date(a.Date).getTime());
+    const latestRate = remaining.length > 0 ? (Number(remaining[0].CostPerUnit || remaining[0].UnitPrice) || 0) : 0;
+
     return this.http.post(
       `/api/delete?table=inventory_inwards&matchField=InwardID&matchValue=${encodeURIComponent(inwardId)}`,
       {}
     ).pipe(
+      tap(() => {
+        this.rawInwards.update(list => list.filter(r => r.InwardID !== inwardId));
+        if (latestRate > 0) {
+          this.rawItems.update(list =>
+            list.map(i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase() ? { ...i, BuyingPrice: latestRate } : i)
+          );
+        }
+      }),
       switchMap(() => {
-        // Find latest remaining inward for this item to sync BuyingPrice
-        const remaining = this.rawInwards()
-          .filter(i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase() && i.InwardID !== inwardId)
-          .sort((a, b) => new Date(b.Date).getTime() - new Date(a.Date).getTime());
-        if (remaining.length > 0) {
-          const latestRate = Number(remaining[0].CostPerUnit || remaining[0].UnitPrice) || 0;
-          if (latestRate > 0) {
-            return this.http.post(
-              `/api/update?table=inventory_items&matchField=ItemCode&matchValue=${encodeURIComponent(itemCode)}`,
-              { BuyingPrice: latestRate }
-            );
-          }
+        if (latestRate > 0) {
+          return this.http.post(
+            `/api/update?table=inventory_items&matchField=ItemCode&matchValue=${encodeURIComponent(itemCode)}`,
+            { BuyingPrice: latestRate }
+          );
         }
         return of(null);
       }),
-      switchMap(() => this.loadAllData())
+      switchMap(() => this.loadAllData(true))
     );
   }
 

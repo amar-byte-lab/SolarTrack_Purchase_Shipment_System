@@ -19,6 +19,7 @@ import { SiteDispatchModalComponent } from './components/site-dispatch-modal/sit
 import { InventorySummaryModalComponent } from './components/inventory-summary-modal/inventory-summary-modal.component';
 import { InventorySummaryComponent } from './components/inventory-summary/inventory-summary.component';
 import { PriceHistoryModalComponent } from './components/price-history-modal/price-history-modal.component';
+import { ConsignmentSummaryModalComponent } from './components/consignment-summary-modal/consignment-summary-modal.component';
 import { NavService } from '../../core/services/nav.service';
 
 type ActiveTab = 'ledger' | 'dispatches' | 'inwards' | 'summary';
@@ -36,7 +37,8 @@ type ActiveTab = 'ledger' | 'dispatches' | 'inwards' | 'summary';
     SiteDispatchModalComponent,
     InventorySummaryModalComponent,
     InventorySummaryComponent,
-    PriceHistoryModalComponent
+    PriceHistoryModalComponent,
+    ConsignmentSummaryModalComponent
   ],
   templateUrl: './inventory.component.html',
   styleUrls: ['./inventory.component.scss']
@@ -99,6 +101,10 @@ export class InventoryComponent implements OnInit {
 
   showPriceHistoryModal = signal(false);
   priceHistoryItem = signal<InventoryItemWithStock | null>(null);
+
+  // View-only Calculation Summary modal state for Inward & Dispatch consignments
+  summaryInward = signal<GroupedInwardConsignment | null>(null);
+  summaryDispatch = signal<GroupedDispatchConsignment | null>(null);
 
   // Inline edit state for Stock & Rate in the ledger table
   editingItemCode = signal<string | null>(null);
@@ -436,7 +442,7 @@ export class InventoryComponent implements OnInit {
   onItemSaved(): void {
     this.showItemModal.set(false);
     this.itemToEdit.set(null);
-    this.invService.loadAllData().subscribe();
+    this.invService.loadAllData(true).subscribe();
   }
 
   isInlineEditing(code: string): boolean {
@@ -614,6 +620,21 @@ export class InventoryComponent implements OnInit {
     this.showDispatchModal.set(true);
   }
 
+  openInwardSummary(c: GroupedInwardConsignment): void {
+    this.summaryDispatch.set(null);
+    this.summaryInward.set(c);
+  }
+
+  openDispatchSummary(c: GroupedDispatchConsignment): void {
+    this.summaryInward.set(null);
+    this.summaryDispatch.set(c);
+  }
+
+  closeConsignmentSummary(): void {
+    this.summaryInward.set(null);
+    this.summaryDispatch.set(null);
+  }
+
   onStockInClosed(): void {
     this.showStockInModal.set(false);
     this.consignmentToEditInward.set(null);
@@ -637,7 +658,7 @@ export class InventoryComponent implements OnInit {
     this.inBucket.set([]);
     // Switch to Inwards tab so user immediately sees newly saved stock in and documents!
     this.activeTab.set('inwards');
-    this.invService.loadAllData().subscribe();
+    this.invService.loadAllData(true).subscribe();
   }
 
   onDispatchSaved(): void {
@@ -649,7 +670,7 @@ export class InventoryComponent implements OnInit {
     this.outBucket.set([]);
     // Switch to Dispatches tab so user immediately sees newly saved dispatch!
     this.activeTab.set('dispatches');
-    this.invService.loadAllData().subscribe();
+    this.invService.loadAllData(true).subscribe();
   }
 
   toggleDocMenu(key: string, event: MouseEvent): void {

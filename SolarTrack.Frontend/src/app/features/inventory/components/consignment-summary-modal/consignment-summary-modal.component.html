@@ -1,0 +1,310 @@
+<div class="modal-backdrop fade show" (click)="close.emit()"></div>
+
+<div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" (click)="close.emit()">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable" (click)="$event.stopPropagation()">
+    <div class="modal-content border-0 shadow rounded-3 overflow-hidden">
+
+      <!-- Header -->
+      <div class="modal-header py-2.5 px-3 border-bottom bg-light d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <div class="summary-icon-badge" [class.is-inward]="!!inward" [class.is-dispatch]="!!dispatch">
+            <app-icon [name]="inward ? 'stock-in' : 'stock-out'" [size]="16"></app-icon>
+          </div>
+          <div class="min-w-0">
+            <h6 class="modal-title fw-bold text-dark m-0 fs-7 text-truncate">
+              {{ inward ? 'Inward Calculation Summary' : 'Dispatch Calculation Summary' }}
+            </h6>
+          </div>
+        </div>
+        <button type="button" class="btn-close fs-9" aria-label="Close" (click)="close.emit()"></button>
+      </div>
+
+      <!-- Body (View Only) -->
+      <div class="modal-body p-3 bg-slate-50">
+
+        <!-- INWARD PURCHASE SUMMARY -->
+        @if (inward; as inw) {
+          <div class="card border rounded-2 p-2.5 p-md-3 bg-white mb-2.5 shadow-xs">
+            <div class="row g-2 fs-8 align-items-center">
+              <div class="col-12 col-md-4">
+                <div class="summary-meta-label">Supplier</div>
+                <div class="fw-bold text-dark text-break">{{ inw.supplier }}</div>
+              </div>
+              <div class="col-6 col-md-4">
+                <div class="summary-meta-label">Date</div>
+                <div class="fw-semibold font-monospace text-dark text-nowrap">{{ formatDate(inw.date) }}</div>
+              </div>
+              <div class="col-6 col-md-4 text-end text-md-start">
+                <div class="summary-meta-label">Delivery Cost</div>
+                <div class="fw-bold font-monospace text-primary text-nowrap">₹{{ (inw.transportCost || 0) | number:'1.2-2' }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Items Table (Desktop) -->
+          <div class="card border rounded-2 bg-white mb-2.5 shadow-xs overflow-hidden d-none d-md-block">
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.78rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th>Item</th>
+                    <th class="text-center">Qty</th>
+                    <th class="text-end">Unit Cost</th>
+                    <th class="text-end">Pre-GST</th>
+                    <th class="text-center">GST %</th>
+                    <th class="text-end">Total + GST</th>
+                    <th class="text-end">Delivery</th>
+                    <th class="text-end">Cost/Unit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (it of inw.items; track $index) {
+                    <tr>
+                      <td class="fw-semibold text-dark">{{ it.itemName }}</td>
+                      <td class="text-center font-monospace">{{ it.qty | number }} {{ it.unit || 'Nos' }}</td>
+                      <td class="text-end font-monospace">₹{{ it.unitPrice | number:'1.2-2' }}</td>
+                      <td class="text-end font-monospace">₹{{ it.totalCost | number:'1.2-2' }}</td>
+                      <td class="text-center font-monospace">{{ it.gstRate }}%</td>
+                      <td class="text-end font-monospace fw-semibold">₹{{ getLineTotalWithGst(it.totalCost, it.gstRate) | number:'1.2-2' }}</td>
+                      <td class="text-end font-monospace text-primary">₹{{ (it.deliveryShare || 0) | number:'1.2-2' }}</td>
+                      <td class="text-end font-monospace fw-bold text-success">₹{{ it.costPerUnit | number:'1.2-2' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Items List (Mobile) -->
+          <div class="d-md-none d-flex flex-column gap-2 mb-2.5">
+            @for (it of inw.items; track $index) {
+              <div class="card border rounded-2 p-2.5 bg-white shadow-xs">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="fw-bold text-dark fs-8 lh-sm">{{ it.itemName }}</span>
+                  <span class="qty-pill flex-shrink-0">{{ it.qty | number }} {{ it.unit || 'Nos' }}</span>
+                </div>
+                <div class="mobile-metrics-box">
+                  <div class="row g-2">
+                    <div class="col-6">
+                      <div class="metric-label">Unit Price</div>
+                      <div class="metric-value text-dark">₹{{ it.unitPrice | number:'1.2-2' }}</div>
+                    </div>
+                    <div class="col-6 text-end">
+                      <div class="metric-label">Incl. {{ it.gstRate }}% GST</div>
+                      <div class="metric-value text-dark">₹{{ getLineTotalWithGst(it.totalCost, it.gstRate) | number:'1.2-2' }}</div>
+                    </div>
+                    <div class="col-6">
+                      <div class="metric-label">Delivery</div>
+                      <div class="metric-value text-primary">₹{{ (it.deliveryShare || 0) | number:'1.2-2' }}</div>
+                    </div>
+                    <div class="col-6 text-end">
+                      <div class="metric-label">Cost / Unit</div>
+                      <div class="metric-value text-success fw-bold">₹{{ it.costPerUnit | number:'1.2-2' }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Calculation Totals Card -->
+          <div class="card border rounded-2 p-3 bg-white shadow-xs">
+            <div class="summary-calc-rows d-flex flex-column gap-1.5 fs-8">
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Material (Pre-GST)</span>
+                <span class="font-monospace fw-semibold text-dark">₹{{ inw.totalMaterialCost | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Total GST</span>
+                <span class="font-monospace fw-semibold text-dark">₹{{ inw.totalGst | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Items Total (Incl. GST)</span>
+                <span class="font-monospace fw-bold text-dark">₹{{ (inw.totalMaterialCost + inw.totalGst) | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Delivery Cost</span>
+                <span class="font-monospace fw-semibold text-primary">₹{{ (inw.transportCost || 0) | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2 mt-1 border-top">
+                <span class="fw-bold text-dark fs-7">Grand Total</span>
+                <span class="fw-bold font-monospace text-success fs-6">₹{{ inw.grandTotal | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
+            @if (inw.remarks) {
+              <div class="mt-2.5 pt-2 border-top fs-9 text-secondary">
+                <strong>Notes:</strong> {{ inw.remarks }}
+              </div>
+            }
+          </div>
+        }
+
+        <!-- SITE DISPATCH SUMMARY -->
+        @if (dispatch; as dsp) {
+          <div class="card border rounded-2 p-2.5 bg-white mb-2.5 shadow-xs">
+            <div class="row g-2 fs-8">
+              <div class="col-6 col-md-3">
+                <div class="text-muted fs-9 fw-semibold">Site</div>
+                <div class="fw-bold text-dark">{{ dsp.siteName }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-muted fs-9 fw-semibold">Date</div>
+                <div class="fw-semibold font-monospace text-dark">{{ formatDate(dsp.date) }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-muted fs-9 fw-semibold">Vehicle / Driver</div>
+                <div class="fw-semibold text-dark">{{ dsp.vehicle || '-' }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-muted fs-9 fw-semibold">Distance / Rate</div>
+                <div class="font-monospace text-dark">
+                  {{ dsp.distanceKm ? (dsp.distanceKm + ' km') : '-' }}
+                  @if (dsp.chargePerKm) {
+                    <span class="text-muted"> (₹{{ dsp.chargePerKm }}/km)</span>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dispatched Items Table (Desktop) -->
+          <div class="card border rounded-2 bg-white mb-2.5 shadow-xs overflow-hidden d-none d-md-block">
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.78rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th>Equipment Item</th>
+                    <th class="text-center">Qty</th>
+                    <th class="text-end">Cost / Unit</th>
+                    <th class="text-end">Total (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (it of dsp.items; track $index) {
+                    <tr>
+                      <td class="fw-semibold text-dark">{{ it.itemName }}</td>
+                      <td class="text-center font-monospace">{{ it.qty | number }} {{ it.unit || 'Nos' }}</td>
+                      <td class="text-end font-monospace">₹{{ it.unitBuyingPrice | number:'1.2-2' }}</td>
+                      <td class="text-end font-monospace fw-bold text-dark">₹{{ it.dispatchedCost | number:'1.2-2' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Dispatched Items List (Mobile) -->
+          <div class="d-md-none d-flex flex-column gap-2 mb-2.5">
+            @for (it of dsp.items; track $index) {
+              <div class="card border rounded-2 p-2.5 bg-white shadow-xs">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="fw-bold text-dark fs-8 lh-sm">{{ it.itemName }}</span>
+                  <span class="qty-pill flex-shrink-0">{{ it.qty | number }} {{ it.unit || 'Nos' }}</span>
+                </div>
+                <div class="mobile-metrics-box">
+                  <div class="row g-2">
+                    <div class="col-6">
+                      <div class="metric-label">Cost / Unit</div>
+                      <div class="metric-value text-dark">₹{{ it.unitBuyingPrice | number:'1.2-2' }}</div>
+                    </div>
+                    <div class="col-6 text-end">
+                      <div class="metric-label">Line Total</div>
+                      <div class="metric-value text-dark fw-bold">₹{{ it.dispatchedCost | number:'1.2-2' }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Customer Allocations if present -->
+          @if (dsp.customerAllocations && dsp.customerAllocations.length > 0) {
+            <div class="card border rounded-2 bg-white mb-2.5 shadow-xs overflow-hidden">
+              <div class="px-2.5 py-1.5 bg-light border-bottom fw-bold fs-9 text-uppercase text-secondary">
+                Customer Allocation ({{ dsp.customerAllocations.length }})
+              </div>
+              <div class="table-responsive d-none d-md-block">
+                <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.78rem;">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Customer</th>
+                      <th class="text-end">Set Cost</th>
+                      <th class="text-end">Delivery</th>
+                      <th class="text-end">Total Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (ca of dsp.customerAllocations; track $index) {
+                      <tr>
+                        <td class="fw-semibold text-dark">{{ ca.customerName || '-' }}</td>
+                        <td class="text-end font-monospace">₹{{ (ca.setCost || 0) | number:'1.2-2' }}</td>
+                        <td class="text-end font-monospace">₹{{ (ca.deliveryCost || 0) | number:'1.2-2' }}</td>
+                        <td class="text-end font-monospace fw-bold text-dark">₹{{ (ca.total || 0) | number:'1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="d-md-none p-2 d-flex flex-column gap-2">
+                @for (ca of dsp.customerAllocations; track $index) {
+                  <div class="mobile-metrics-box">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1.5">
+                      <span class="fw-bold text-dark fs-8">{{ ca.customerName || '-' }}</span>
+                      <span class="metric-value text-primary fw-bold">₹{{ (ca.total || 0) | number:'1.2-2' }}</span>
+                    </div>
+                    <div class="row g-2">
+                      <div class="col-6">
+                        <div class="metric-label">Set Cost</div>
+                        <div class="metric-value text-dark">₹{{ (ca.setCost || 0) | number:'1.2-2' }}</div>
+                      </div>
+                      <div class="col-6 text-end">
+                        <div class="metric-label">Delivery</div>
+                        <div class="metric-value text-dark">₹{{ (ca.deliveryCost || 0) | number:'1.2-2' }}</div>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Calculation Totals Card -->
+          <div class="card border rounded-2 p-3 bg-white shadow-xs">
+            <div class="summary-calc-rows d-flex flex-column gap-1.5 fs-8">
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Total Units</span>
+                <span class="font-monospace fw-semibold text-dark">{{ dsp.totalQty | number }}</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Total Material Cost</span>
+                <span class="font-monospace fw-semibold text-dark">₹{{ dsp.totalMaterialCost | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span class="text-secondary">Delivery Charge</span>
+                <span class="font-monospace fw-semibold text-primary">₹{{ (dsp.transportCost || 0) | number:'1.2-2' }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2 mt-1 border-top">
+                <span class="fw-bold text-dark fs-7">Grand Total</span>
+                <span class="fw-bold font-monospace text-primary fs-6">₹{{ dsp.grandTotal | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
+            @if (dsp.remarks) {
+              <div class="mt-2.5 pt-2 border-top fs-9 text-secondary">
+                <strong>Notes:</strong> {{ dsp.remarks }}
+              </div>
+            }
+          </div>
+        }
+
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer py-2 px-3 border-top bg-light d-flex justify-content-end">
+        <button type="button" class="btn btn-sm btn-secondary px-4 fs-8" (click)="close.emit()">Close</button>
+      </div>
+
+    </div>
+  </div>
+</div>

@@ -14,21 +14,21 @@
 
       <!-- Body -->
       <div class="modal-body p-3">
-        <!-- SVG Price Trend Graph (Bold, High Contrast, Large Values) -->
+        <!-- SVG Price Trend Graph (Clean, Well-Visible, No Pill Badges) -->
         @if (priceData().points.length > 0) {
-          <div class="graph-wrapper mb-3">
-            <svg viewBox="0 0 700 250" class="price-svg">
+          <div class="graph-wrapper border rounded-3 bg-slate-50 p-2 mb-3">
+            <svg viewBox="0 0 700 240" class="price-svg">
               <defs>
                 <linearGradient id="phAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#2563eb" stop-opacity="0.22"/>
-                  <stop offset="100%" stop-color="#2563eb" stop-opacity="0.02"/>
+                  <stop offset="0%" stop-color="#2563eb" stop-opacity="0.16"/>
+                  <stop offset="100%" stop-color="#2563eb" stop-opacity="0.01"/>
                 </linearGradient>
               </defs>
 
               <!-- Horizontal Grid Lines -->
               @for (lvl of priceData().gridLevels; track lvl.y) {
-                <line x1="60" [attr.y1]="lvl.y" x2="665" [attr.y2]="lvl.y" stroke="#cbd5e1" stroke-dasharray="4,4" stroke-width="1.2"/>
-                <text x="54" [attr.y]="lvl.y + 4" text-anchor="end" font-size="11.5" font-weight="700" fill="#64748b" font-family="monospace">₹{{ lvl.val | number }}</text>
+                <line x1="65" [attr.y1]="lvl.y" x2="665" [attr.y2]="lvl.y" stroke="#cbd5e1" stroke-dasharray="3,3" stroke-width="1"/>
+                <text x="58" [attr.y]="lvl.y + 4" text-anchor="end" font-size="12" font-weight="600" fill="#475569" font-family="monospace">₹{{ lvl.val | number }}</text>
               }
 
               <!-- Area Fill & Polyline -->
@@ -36,29 +36,20 @@
                 <polygon [attr.points]="priceData().areaPolygon" fill="url(#phAreaGradient)"/>
               }
               @if (priceData().polyline) {
-                <polyline [attr.points]="priceData().polyline" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline [attr.points]="priceData().polyline" fill="none" stroke="#2563eb" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
               }
 
-              <!-- Data Dots and Bold Value Badges -->
+              <!-- Data Dots and Plain Crisp Price Labels (No Badges) -->
               @for (pt of priceData().points; track pt.id; let i = $index) {
                 <g class="graph-point">
-                  <!-- Rate Value Badge (High Contrast Pill) -->
-                  <rect 
-                    [attr.x]="pt.x - 34" 
-                    [attr.y]="pt.y - 28" 
-                    width="68" 
-                    height="20" 
-                    rx="10" 
-                    fill="#1e293b" 
-                    stroke="#ffffff" 
-                    stroke-width="1.5" />
                   <text 
                     [attr.x]="pt.x" 
-                    [attr.y]="pt.y - 14" 
+                    [attr.y]="pt.y - 13" 
                     text-anchor="middle" 
-                    font-size="12" 
-                    font-weight="800" 
-                    fill="#ffffff" 
+                    font-size="13" 
+                    font-weight="700" 
+                    fill="#0f172a"
+                    class="price-label-text"
                     font-family="monospace">
                     ₹{{ pt.rate | number:'1.0-2' }}
                   </text>
@@ -67,7 +58,7 @@
                   <circle 
                     [attr.cx]="pt.x" 
                     [attr.cy]="pt.y" 
-                    r="6" 
+                    r="5.5" 
                     [attr.fill]="pt.diff && pt.diff > 0 ? '#16a34a' : (pt.diff && pt.diff < 0 ? '#dc2626' : '#2563eb')" 
                     stroke="#ffffff" 
                     stroke-width="2.5"/>
@@ -75,10 +66,10 @@
                   <!-- Date Label Below -->
                   <text 
                     [attr.x]="pt.x" 
-                    y="235" 
+                    y="228" 
                     text-anchor="middle" 
                     font-size="11.5" 
-                    font-weight="700" 
+                    font-weight="600" 
                     fill="#334155" 
                     font-family="sans-serif">
                     {{ formatDate(pt.date) }}
@@ -167,11 +158,11 @@
                   </tr>
                 } @else {
                   <tr>
-                    <td class="ps-1 font-monospace text-muted">{{ formatDate(pt.date) }}</td>
-                    <td class="text-dark fw-medium">{{ pt.supplier }}</td>
-                    <td class="text-end font-monospace">{{ pt.qty > 0 ? pt.qty : '-' }} {{ pt.qty > 0 ? (currentItem()?.Unit || 'Nos') : '' }}</td>
+                    <td class="ps-1 font-monospace text-dark">{{ formatDate(pt.date) }}</td>
+                    <td class="text-dark fw-semibold">{{ pt.supplier }}</td>
+                    <td class="text-end font-monospace text-dark">{{ pt.qty > 0 ? pt.qty : '-' }} {{ pt.qty > 0 ? (currentItem()?.Unit || 'Nos') : '' }}</td>
                     <td class="text-end fw-bold font-monospace text-primary">₹{{ pt.rate | number:'1.2-2' }}</td>
-                    <td class="text-end font-monospace text-muted">{{ pt.totalCost > 0 ? ('₹' + (pt.totalCost | number:'1.2-2')) : '-' }}</td>
+                    <td class="text-end font-monospace text-dark">{{ pt.totalCost > 0 ? ('₹' + (pt.totalCost | number:'1.2-2')) : '-' }}</td>
                     <td class="text-center text-nowrap">
                       <div class="d-inline-flex align-items-center gap-1">
                         <button 

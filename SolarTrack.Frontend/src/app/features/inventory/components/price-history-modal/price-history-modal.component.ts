@@ -191,7 +191,7 @@ export class PriceHistoryModalComponent {
           this.toastService.success('Catalog base rate updated.');
           this.editingId.set(null);
           this.isSaving.set(false);
-          this.invService.loadAllData().subscribe();
+          this.invService.loadAllData(true).subscribe();
         },
         error: (err) => {
           this.toastService.error('Failed to update rate: ' + (err?.message || 'Server error'));

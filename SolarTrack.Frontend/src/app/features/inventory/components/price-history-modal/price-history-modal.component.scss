@@ -44,12 +44,21 @@
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  background-color: #f8fafc;
+  border-color: #e2e8f0 !important;
 
   @media (max-width: 576px) {
     .price-svg {
       min-width: 360px;
     }
   }
+}
+
+.price-label-text {
+  paint-order: stroke;
+  stroke: #f8fafc;
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .price-svg {

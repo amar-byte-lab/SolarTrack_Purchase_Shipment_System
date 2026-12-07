@@ -69,6 +69,7 @@ export interface GroupedInwardConsignment {
     gstRate: number;
     costPerUnit: number;
     totalCost: number;
+    deliveryShare?: number;
     unit?: string;
   }>;
   inwardIds: string[];

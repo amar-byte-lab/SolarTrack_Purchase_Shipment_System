@@ -870,7 +870,13 @@
 
                   <!-- Grand Total -->
                   <td class="text-end font-monospace fw-bold text-primary fs-8 text-nowrap">
-                    ₹{{ c.grandTotal | number:'1.2-2' }}
+                    <button
+                      type="button"
+                      class="btn btn-link p-0 font-monospace fw-bold text-primary fs-8 text-decoration-none d-inline-flex align-items-center gap-1"
+                      (click)="openDispatchSummary(c)"
+                      title="View Calculation Summary">
+                      <span class="border-bottom border-primary border-opacity-50">₹{{ c.grandTotal | number:'1.2-2' }}</span>
+                    </button>
                   </td>
 
                   <!-- Document (Desktop only) -->
@@ -991,7 +997,13 @@
 
                   <!-- Grand Total -->
                   <td class="text-end font-monospace fw-bold text-primary fs-8 text-nowrap">
-                    ₹{{ c.grandTotal | number:'1.2-2' }}
+                    <button
+                      type="button"
+                      class="btn btn-link p-0 font-monospace fw-bold text-primary fs-8 text-decoration-none d-inline-flex align-items-center gap-1"
+                      (click)="openInwardSummary(c)"
+                      title="View Calculation Summary">
+                      <span class="border-bottom border-primary border-opacity-50">₹{{ c.grandTotal | number:'1.2-2' }}</span>
+                    </button>
                   </td>
 
                   <!-- Document Link (Desktop only) -->
@@ -1132,6 +1144,15 @@
       [inwards]="invService.rawInwards()"
       (close)="showPriceHistoryModal.set(false)">
     </app-price-history-modal>
+  }
+
+  <!-- Consignment Calculation Summary Modal (View Only) -->
+  @if (summaryInward() || summaryDispatch()) {
+    <app-consignment-summary-modal
+      [inward]="summaryInward()"
+      [dispatch]="summaryDispatch()"
+      (close)="closeConsignmentSummary()">
+    </app-consignment-summary-modal>
   }
 
 </div>
