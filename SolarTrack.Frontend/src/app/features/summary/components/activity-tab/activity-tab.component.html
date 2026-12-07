@@ -18,33 +18,31 @@
     </div>
 
     <!-- Right Controls: From/To Date Pickers & Clear Button -->
-    <div class="mw-toolbar-actions d-flex align-items-center gap-2 flex-wrap ms-auto">
-      <div class="d-flex align-items-center gap-1.5 flex-wrap">
-        <div class="d-flex align-items-center gap-1 bg-white border rounded-pill px-2.5 py-1 shadow-2xs">
+    <div class="mw-toolbar-actions d-flex align-items-center gap-2 ms-auto">
+      <div class="d-flex align-items-center gap-1.5 act-date-group">
+        <div class="d-flex align-items-center gap-1 bg-white border rounded-pill px-2.5 py-1 shadow-2xs act-date-pill">
           <label for="actFromDate" class="fs-9 text-muted mb-0 fw-semibold text-nowrap">From:</label>
           <input 
             type="date" 
-            class="form-control form-control-sm border-0 p-0 fs-8 shadow-none bg-transparent" 
+            class="form-control form-control-sm border-0 p-0 fs-8 shadow-none bg-transparent act-date-input" 
             id="actFromDate" 
             [ngModel]="fromDate()"
-            (ngModelChange)="onFromDateChange($event)"
-            style="width: 110px; height: 22px;">
+            (ngModelChange)="onFromDateChange($event)">
         </div>
-        <div class="d-flex align-items-center gap-1 bg-white border rounded-pill px-2.5 py-1 shadow-2xs">
+        <div class="d-flex align-items-center gap-1 bg-white border rounded-pill px-2.5 py-1 shadow-2xs act-date-pill">
           <label for="actToDate" class="fs-9 text-muted mb-0 fw-semibold text-nowrap">To:</label>
           <input 
             type="date" 
-            class="form-control form-control-sm border-0 p-0 fs-8 shadow-none bg-transparent" 
+            class="form-control form-control-sm border-0 p-0 fs-8 shadow-none bg-transparent act-date-input" 
             id="actToDate" 
             [ngModel]="toDate()"
-            (ngModelChange)="onToDateChange($event)"
-            style="width: 110px; height: 22px;">
+            (ngModelChange)="onToDateChange($event)">
         </div>
       </div>
 
       <button 
         type="button" 
-        class="btn btn-sm btn-link text-muted text-decoration-none py-1 px-1.5 fs-8" 
+        class="btn btn-sm btn-link text-muted text-decoration-none py-1 px-1.5 fs-8 act-clear-btn flex-shrink-0" 
         (click)="clearFilters()">
         Clear
       </button>

@@ -201,7 +201,7 @@ export class SummaryTableComponent {
   get visibleColumnsCount(): number {
     const actionsCount = this.authService.isAdmin() ? 1 : 0;
     const netMeterColCount = this.summaryService.showNetMeterColumn() ? 1 : 0;
-    return this.summaryService.columns().filter(c => c.visible).length + actionsCount + netMeterColCount;
+    return this.summaryService.columns().filter(c => c.visible).length + 1 + actionsCount + netMeterColCount;
   }
 
   // Status Edit column helpers

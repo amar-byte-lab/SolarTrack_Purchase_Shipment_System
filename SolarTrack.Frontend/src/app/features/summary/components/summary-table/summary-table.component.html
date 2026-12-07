@@ -108,8 +108,8 @@
     <table class="table table-sm table-manage-work-summary" id="workSummaryTable">
       <thead class="table-light">
         <tr>
-          <th *ngIf="isColumnVisible('customer')" class="th-col-customer text-nowrap">
-            <div class="d-flex align-items-center gap-2">
+          <th class="th-col-sl text-nowrap">
+            <div class="d-flex align-items-center gap-1.5">
               <input 
                 *ngIf="!rolePermissionService.isSummaryDefaultViewOnly()"
                 type="checkbox" 
@@ -117,8 +117,11 @@
                 [checked]="isAllSelected"
                 (change)="toggleSelectAll($any($event.target).checked)"
                 title="Select / Deselect all visible customers">
-              <span class="fw-bold fs-8">CUSTOMER: STATUS</span>
+              <span class="fw-bold fs-8">#</span>
             </div>
+          </th>
+          <th *ngIf="isColumnVisible('customer')" class="th-col-customer text-nowrap">
+            <span class="fw-bold fs-8">CUSTOMER: STATUS</span>
           </th>
           <th *ngIf="isColumnVisible('delayedLogin')" class="th-col-delayed-login text-nowrap text-center">DELAYED FROM LOGIN DATE</th>
           <th *ngIf="isColumnVisible('statusEdit')" class="th-col-statusedit text-nowrap">STATUS EDIT</th>
@@ -203,20 +206,27 @@
           <!-- Data Rows inside group (Rendered only when section is expanded) -->
           <ng-container *ngIf="!isGroupCollapsed(grp.name)">
             <tr 
-              *ngFor="let item of grp.list" 
+              *ngFor="let item of grp.list; let rowIdx = index" 
               class="sum-cust-row cursor-pointer" 
               [ngClass]="grp.rowClass"
               [class.row-workflow-active]="markedRowSlNo() === item.slNo"
               (click)="markRow(item.slNo)">
-              <!-- Customer: Status -->
-              <td *ngIf="isColumnVisible('customer')" class="td-col-customer text-nowrap">
-                <div class="d-flex align-items-center gap-2">
+              <!-- Sticky Checkbox & Serial Number -->
+              <td class="td-col-sl text-nowrap">
+                <div class="d-flex align-items-center gap-1.5">
                   <input 
                     *ngIf="!rolePermissionService.isSummaryDefaultViewOnly()"
                     type="checkbox" 
                     class="form-check-input mt-0 sum-row-chk flex-shrink-0 cursor-pointer"
                     [checked]="isRowSelected(item.slNo)"
                     (click)="toggleRowSelection(item.slNo, $event)">
+                  <span class="font-monospace fw-semibold text-muted fs-9 sum-sl-num">{{ rowIdx + 1 }}</span>
+                </div>
+              </td>
+
+              <!-- Customer: Status -->
+              <td *ngIf="isColumnVisible('customer')" class="td-col-customer text-nowrap">
+                <div class="d-flex align-items-center gap-2">
                   <span class="fw-bold text-dark fs-8" [title]="item.name">{{ item.name }}</span>
                   <span class="badge fs-9 px-1.5 py-0.5" [ngClass]="item.stageClass">{{ item.stageName }}</span>
                   <!-- Workflow Icon right next to Status Badge -->
@@ -516,6 +526,7 @@
       <!-- Sticky Table Footer with Exact Totals -->
       <tfoot *ngIf="!summaryService.isLoading() && summaryService.filteredRows().length > 0" id="workSummaryTableFoot">
         <tr>
+          <td class="tfoot-col-sl text-center fs-8">-</td>
           <td *ngIf="isColumnVisible('customer')" class="tfoot-col-customer fw-bold">
             <div class="d-flex flex-column">
               <span class="fs-8">Total Customers: {{ summaryService.totals().count }}</span>

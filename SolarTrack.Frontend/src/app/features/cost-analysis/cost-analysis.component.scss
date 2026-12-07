@@ -149,7 +149,7 @@
   border-collapse: separate;
   border-spacing: 0;
 
-  // Sticky Freeze Columns: Checkbox (0px), Number (38px), Customer Name (76px)
+  // Sticky Freeze Columns: Checkbox (0px), Serial Number (38px)
   .th-chk,
   .td-chk {
     position: sticky;
@@ -168,16 +168,14 @@
     min-width: 38px;
     max-width: 38px;
     text-align: center;
+    box-shadow: 3px 0 6px -2px rgba(0, 0, 0, 0.12);
   }
 
   .th-customer,
   .td-customer {
-    position: sticky;
-    left: 76px;
     width: 135px;
     min-width: 125px;
     max-width: 145px;
-    box-shadow: 3px 0 6px -2px rgba(0, 0, 0, 0.12);
   }
 
   .table-header {
@@ -235,8 +233,7 @@
     }
 
     .th-chk,
-    .th-num,
-    .th-customer {
+    .th-num {
       z-index: 10;
       background-color: var(--st-surface-raised, #eeece7);
     }
@@ -253,8 +250,7 @@
     }
 
     .td-chk,
-    .td-num,
-    .td-customer {
+    .td-num {
       z-index: 5;
       background-color: #ffffff;
     }
@@ -267,8 +263,7 @@
       }
 
       .td-chk,
-      .td-num,
-      .td-customer {
+      .td-num {
         background-color: #fbfbfa;
       }
     }
@@ -278,8 +273,7 @@
 
       td,
       .td-chk,
-      .td-num,
-      .td-customer {
+      .td-num {
         background-color: #fff4ed !important;
       }
     }
@@ -293,8 +287,7 @@
 
       td,
       .td-chk,
-      .td-num,
-      .td-customer {
+      .td-num {
         background-color: #fffdf5;
       }
     }

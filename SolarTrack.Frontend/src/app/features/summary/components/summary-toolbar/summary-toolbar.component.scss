@@ -194,12 +194,18 @@
   }
 }
 
+.sum-partner-dropdown-container {
+  min-width: 140px;
+  max-width: 200px;
+}
+
 .netmeter-filter-check {
   min-height: 29px;
   border-color: #cbd5e1 !important;
   color: #2b3820;
   transition: all 0.18s var(--st-ease-spring);
   user-select: none;
+  flex-shrink: 0;
 
   &:hover {
     border-color: var(--st-primary) !important;
@@ -255,6 +261,33 @@
 
   .mw-toolbar-actions {
     width: 100% !important;
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
     justify-content: space-between !important;
+  }
+
+  .sum-partner-dropdown-container {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .netmeter-filter-check {
+    flex: 0 0 auto !important;
+    padding: 3px 7px !important;
+    min-height: 27px !important;
+    white-space: nowrap !important;
+    gap: 4px !important;
+
+    span {
+      font-size: 0.72rem !important;
+    }
+  }
+
+  .mw-clear-btn {
+    flex: 0 0 auto !important;
+    padding: 3px 5px !important;
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
   }
 }
