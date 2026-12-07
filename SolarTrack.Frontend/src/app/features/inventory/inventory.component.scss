@@ -287,12 +287,13 @@
   border: 1px solid #a7f3d0;
   font-size: 0.72rem;
   font-weight: 600;
-  border-radius: 4px;
+  border-radius: 6px;
   line-height: 1.2;
-  padding: 2px 6px;
+  padding: 3px 8px;
   transition: all 0.15s ease;
 
-  &:hover {
+  &:hover,
+  &.is-in-bucket {
     background-color: #10b981;
     color: #ffffff;
     border-color: #10b981;
@@ -305,16 +306,69 @@
   border: 1px solid #fde68a;
   font-size: 0.72rem;
   font-weight: 600;
-  border-radius: 4px;
+  border-radius: 6px;
   line-height: 1.2;
-  padding: 2px 6px;
+  padding: 3px 8px;
   transition: all 0.15s ease;
 
-  &:hover {
+  &:hover,
+  &.is-in-bucket {
     background-color: #f59e0b;
     color: #ffffff;
     border-color: #f59e0b;
   }
+}
+
+.bucket-strip-in {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.bucket-strip-out {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.bucket-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+
+.bucket-chip-in {
+  border-color: #6ee7b7;
+}
+
+.bucket-chip-out {
+  border-color: #fcd34d;
+}
+
+.bucket-chip-remove {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: #dc2626;
+  }
+}
+
+.mobile-bucket-btn {
+  padding: 0.28rem 0.65rem !important;
+  font-size: 0.75rem !important;
+  border-radius: 9999px !important;
 }
 
 .sku-badge {
@@ -410,6 +464,131 @@
     border-color: #2563eb;
     box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
     outline: none;
+  }
+}
+
+// Redesigned Smooth Desktop Ledger Table
+.ledger-desktop-table {
+  .ledger-cat-row {
+    cursor: pointer;
+    user-select: none;
+
+    td {
+      background-color: #f1f5f9 !important;
+      border-top: 1px solid #cbd5e1 !important;
+      border-bottom: 1px solid #e2e8f0 !important;
+      transition: background-color 0.15s ease;
+    }
+
+    &:hover td {
+      background-color: #e2e8f0 !important;
+    }
+  }
+
+  .ledger-item-row {
+    td {
+      background-color: #ffffff;
+      border-bottom: 1px solid #f1f5f9;
+      transition: background-color 0.12s ease;
+    }
+
+    &:hover td {
+      background-color: #f8fafc;
+    }
+
+    &.is-editing-row td {
+      background-color: #eff6ff !important;
+    }
+  }
+
+  .ledger-status-pill {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+
+    &.status-ok {
+      background: #ecfdf5;
+      color: #059669;
+    }
+
+    &.status-low {
+      background: #fffbeb;
+      color: #d97706;
+    }
+
+    &.status-out {
+      background: #fef2f2;
+      color: #dc2626;
+    }
+  }
+
+  .ledger-editable-cell {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0.25rem 0.5rem;
+    cursor: pointer;
+    transition: all 0.12s ease;
+
+    &:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+  }
+
+  .ledger-step-btn {
+    width: 28px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  }
+
+  .ledger-inline-input,
+  .ledger-inline-rate-input {
+    height: 30px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    background: #ffffff;
+    -moz-appearance: textfield;
+    appearance: textfield;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    &:focus {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+      outline: none;
+    }
+  }
+
+  .ledger-inline-input {
+    width: 88px;
+  }
+
+  .ledger-inline-rate-input {
+    width: 110px;
   }
 }
 

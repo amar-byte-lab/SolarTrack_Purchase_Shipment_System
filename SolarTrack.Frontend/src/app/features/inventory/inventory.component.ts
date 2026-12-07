@@ -128,6 +128,10 @@ export class InventoryComponent implements OnInit {
   selectedItemCodesForStockIn = signal<string[]>([]);
   selectedItemCodesForStockOut = signal<string[]>([]);
 
+  // In & Out Buckets (collect multiple items across categories before opening modal)
+  inBucket = signal<string[]>([]);
+  outBucket = signal<string[]>([]);
+
   // Active Document Dropdown Popover Key in table
   openDocMenuKey = signal<string | null>(null);
 
@@ -482,11 +486,71 @@ export class InventoryComponent implements OnInit {
     });
   }
 
+  // --- In / Out Bucket Helpers ---
+  isInBucket(itemCode: string): boolean {
+    const code = (itemCode || '').toLowerCase();
+    return this.inBucket().some(c => c.toLowerCase() === code);
+  }
+
+  isOutBucket(itemCode: string): boolean {
+    const code = (itemCode || '').toLowerCase();
+    return this.outBucket().some(c => c.toLowerCase() === code);
+  }
+
+  toggleInBucket(item: InventoryItemWithStock, event?: Event): void {
+    if (event) event.stopPropagation();
+    const code = item.ItemCode;
+    if (this.isInBucket(code)) {
+      this.removeFromInBucket(code);
+    } else {
+      this.inBucket.update(list => [...list, code]);
+    }
+  }
+
+  toggleOutBucket(item: InventoryItemWithStock, event?: Event): void {
+    if (event) event.stopPropagation();
+    const code = item.ItemCode;
+    if (this.isOutBucket(code)) {
+      this.removeFromOutBucket(code);
+    } else {
+      this.outBucket.update(list => [...list, code]);
+    }
+  }
+
+  removeFromInBucket(itemCode: string): void {
+    const target = (itemCode || '').toLowerCase();
+    this.inBucket.update(list => list.filter(c => c.toLowerCase() !== target));
+  }
+
+  removeFromOutBucket(itemCode: string): void {
+    const target = (itemCode || '').toLowerCase();
+    this.outBucket.update(list => list.filter(c => c.toLowerCase() !== target));
+  }
+
+  clearInBucket(): void {
+    this.inBucket.set([]);
+  }
+
+  clearOutBucket(): void {
+    this.outBucket.set([]);
+  }
+
+  getBucketItemName(itemCode: string): string {
+    const found = this.invService.rawItems().find(
+      i => (i.ItemCode || '').toLowerCase() === (itemCode || '').toLowerCase()
+    );
+    return found?.ItemName || itemCode;
+  }
+
   openStockIn(itemCode?: string): void {
     this.consignmentToEditInward.set(null);
     if (itemCode) {
       this.selectedItemCodesForStockIn.set([itemCode]);
       this.selectedItemForStockIn.set(itemCode);
+    } else if (this.inBucket().length > 0) {
+      const codes = [...this.inBucket()];
+      this.selectedItemCodesForStockIn.set(codes);
+      this.selectedItemForStockIn.set(codes[0]);
     } else if (this.selectedCodes().size > 0) {
       const codes = Array.from(this.selectedCodes());
       this.selectedItemCodesForStockIn.set(codes);
@@ -503,6 +567,10 @@ export class InventoryComponent implements OnInit {
     if (itemCode) {
       this.selectedItemCodesForStockOut.set([itemCode]);
       this.selectedItemForStockOut.set(itemCode);
+    } else if (this.outBucket().length > 0) {
+      const codes = [...this.outBucket()];
+      this.selectedItemCodesForStockOut.set(codes);
+      this.selectedItemForStockOut.set(codes[0]);
     } else if (this.selectedCodes().size > 0) {
       const codes = Array.from(this.selectedCodes());
       this.selectedItemCodesForStockOut.set(codes);
@@ -544,6 +612,7 @@ export class InventoryComponent implements OnInit {
     this.selectedItemForStockIn.set(undefined);
     this.selectedItemCodesForStockIn.set([]);
     this.selectedCodes.set(new Set());
+    this.inBucket.set([]);
     // Switch to Inwards tab so user immediately sees newly saved stock in and documents!
     this.activeTab.set('inwards');
     this.invService.loadAllData().subscribe();
@@ -555,6 +624,7 @@ export class InventoryComponent implements OnInit {
     this.selectedItemForStockOut.set(undefined);
     this.selectedItemCodesForStockOut.set([]);
     this.selectedCodes.set(new Set());
+    this.outBucket.set([]);
     // Switch to Dispatches tab so user immediately sees newly saved dispatch!
     this.activeTab.set('dispatches');
     this.invService.loadAllData().subscribe();
@@ -591,6 +661,8 @@ export class InventoryComponent implements OnInit {
 
     this.invService.deleteItem(item.ItemCode).subscribe({
       next: () => {
+        this.removeFromInBucket(item.ItemCode);
+        this.removeFromOutBucket(item.ItemCode);
         this.toastService.success(`Item "${item.ItemName}" deleted successfully.`);
       },
       error: (err) => {
@@ -613,6 +685,9 @@ export class InventoryComponent implements OnInit {
 
     this.invService.deleteItemsBatch(codes).subscribe({
       next: () => {
+        const deletedSet = new Set(codes.map(c => c.toLowerCase()));
+        this.inBucket.update(list => list.filter(c => !deletedSet.has(c.toLowerCase())));
+        this.outBucket.update(list => list.filter(c => !deletedSet.has(c.toLowerCase())));
         this.toastService.success(`${codes.length} items deleted successfully.`);
         this.clearSelection();
       },

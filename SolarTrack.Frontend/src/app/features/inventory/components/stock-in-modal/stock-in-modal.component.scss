@@ -91,9 +91,31 @@
   }
 }
 
-// Table overflow for custom dropdown
+// Table overflow for custom dropdown & clean 6+ digit number inputs
 .table-responsive.overflow-visible {
   overflow: visible !important;
+}
+
+.stock-in-desktop-table {
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+    padding-left: 0.4rem !important;
+    padding-right: 0.4rem !important;
+    border-radius: 6px !important;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  }
+
+  .form-select-sm {
+    padding-left: 0.35rem !important;
+    padding-right: 1.4rem !important;
+    border-radius: 6px !important;
+  }
 }
 
 ::ng-deep tr:has(.is-open), tbody tr:has(.tree-select-container.is-open), .mobile-item-card:has(.is-open) {

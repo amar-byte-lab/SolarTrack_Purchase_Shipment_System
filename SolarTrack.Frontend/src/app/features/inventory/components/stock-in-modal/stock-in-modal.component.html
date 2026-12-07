@@ -231,25 +231,25 @@
 
             <!-- Desktop Items Table -->
             <div class="table-responsive border rounded bg-white overflow-visible">
-              <table class="table table-sm align-middle table-bordered mb-0" style="font-size: 0.8rem;">
+              <table class="table table-sm align-middle table-bordered mb-0 stock-in-desktop-table" style="font-size: 0.8rem;">
                 <thead class="table-light">
                   <tr>
-                    <th style="min-width: 230px;">ITEM</th>
-                    <th style="width: 70px;" class="text-center">QTY</th>
-                    <th style="width: 90px;" class="text-end">UNIT COST</th>
-                    <th style="width: 105px;" class="text-end">TOTAL</th>
-                    <th style="width: 75px;" class="text-center">GST %</th>
-                    <th style="width: 110px;" class="text-end">TOTAL+GST</th>
-                    <th style="width: 125px;" class="text-end">DELIVERY</th>
-                    <th style="width: 100px;" class="text-end">COST/UNIT</th>
-                    <th style="width: 32px;" class="text-center p-0"></th>
+                    <th style="min-width: 205px;">ITEM</th>
+                    <th style="width: 98px; min-width: 98px;" class="text-center">QTY</th>
+                    <th style="width: 114px; min-width: 114px;" class="text-end">UNIT COST</th>
+                    <th style="width: 115px; min-width: 115px;" class="text-end">TOTAL</th>
+                    <th style="width: 78px; min-width: 78px;" class="text-center">GST %</th>
+                    <th style="width: 118px; min-width: 118px;" class="text-end">TOTAL+GST</th>
+                    <th style="width: 112px; min-width: 112px;" class="text-end">DELIVERY</th>
+                    <th style="width: 96px; min-width: 96px;" class="text-end">COST/UNIT</th>
+                    <th style="width: 34px; min-width: 34px;" class="text-center p-0"></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr *ngFor="let row of itemsList; let idx = index">
                     
                     <!-- Item Select: Searchable Tree Dropdown with Available Stock -->
-                    <td class="p-1 position-relative" style="min-width: 230px;">
+                    <td class="p-1 position-relative" style="min-width: 205px;">
                       <app-item-tree-select 
                         [items]="availableItemsWithStock"
                         [(selectedCode)]="row.itemCode"
