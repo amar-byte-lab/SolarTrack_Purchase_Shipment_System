@@ -72,10 +72,26 @@
     </div>
   }
 
-  <!-- Dropdown Popover Menu -->
+  <!-- Mobile Backdrop for Bottom Sheet Picker (< 768px) -->
+  @if (isOpen() && !isManualMode()) {
+    <div class="customer-mobile-backdrop d-md-none" (click)="closeDropdown(); $event.stopPropagation()"></div>
+  }
+
+  <!-- Dropdown Popover Menu (Bottom Sheet on Mobile) -->
   @if (isOpen() && !isManualMode()) {
     <div class="customer-dropdown-menu shadow border rounded bg-white" (click)="$event.stopPropagation()">
       
+      <!-- Mobile Bottom Sheet Header -->
+      <div class="d-flex d-md-none align-items-center justify-content-between px-3 py-2.5 border-bottom bg-white rounded-top-4">
+        <div class="d-flex align-items-center gap-2">
+          <app-icon name="customer" [size]="16" class="text-primary"></app-icon>
+          <span class="fw-bold text-dark fs-7">Select Customer</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-light border rounded-circle p-1 d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px;" (click)="closeDropdown()">
+          <app-icon name="close" [size]="15"></app-icon>
+        </button>
+      </div>
+
       <!-- Search Bar -->
       <div class="p-2 border-bottom bg-light bg-opacity-50">
         <div class="input-group input-group-sm">

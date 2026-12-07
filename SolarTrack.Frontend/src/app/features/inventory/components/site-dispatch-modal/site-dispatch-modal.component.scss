@@ -125,7 +125,7 @@
 
 ::ng-deep tr:has(.is-open), tbody tr:has(.tree-select-container.is-open), tbody tr:has(.customer-select-container.is-open), .mobile-item-card:has(.is-open), .mobile-customer-card:has(.is-open) {
   position: relative !important;
-  z-index: 1080 !important;
+  z-index: 1200 !important;
 }
 
 .inv-keep-note {
@@ -204,27 +204,193 @@
 
   .modal-footer {
     flex-shrink: 0;
-    padding: 0.65rem 0.75rem !important;
+    padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px)) !important;
     background: #ffffff !important;
     border-top: 1px solid #e2e8f0;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
-    display: flex !important;
-    gap: 0.5rem !important;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
+  }
 
-    .btn {
-      flex: 1 1 50%;
-      padding-top: 0.55rem !important;
-      padding-bottom: 0.55rem !important;
-      font-size: 0.85rem !important;
+  .mobile-footer-btn {
+    flex: 1 1 50%;
+    min-height: 44px !important;
+    border-radius: 10px !important;
+    font-size: 0.9rem !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mobile-stepper-bar {
+    flex-shrink: 0;
+    background: #ffffff;
+  }
+
+  .mobile-stepper-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.3rem;
+  }
+
+  .mobile-step-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.45rem 0.25rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+
+    .step-num {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 0.65rem;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &.active {
+      background: #fff4ef;
+      border-color: var(--st-primary, #ff4500);
+      color: var(--st-primary, #ff4500);
+
+      .step-num {
+        background: var(--st-primary, #ff4500);
+        color: #ffffff;
+      }
+    }
+
+    &.completed {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      color: #15803d;
+
+      .step-num {
+        background: #16a34a;
+        color: #ffffff;
+      }
     }
   }
 
-  .form-control, .form-select {
-    font-size: 0.875rem !important;
-    min-height: 38px;
+  .mobile-section-card {
+    border-color: #e2e8f0 !important;
+  }
+
+  .mobile-field-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 0.35rem;
+  }
+
+  .mobile-input {
+    min-height: 44px !important;
+    height: 44px !important;
+    font-size: 0.95rem !important;
+    border-radius: 10px !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.5rem 0.75rem !important;
+
+    &:focus {
+      border-color: var(--st-primary, #ff4500) !important;
+      box-shadow: 0 0 0 3px rgba(255, 69, 0, 0.12) !important;
+    }
+  }
+
+  .site-chip {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 999px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: all 0.12s ease;
+
+    &.active {
+      background: #fff4ef;
+      border-color: var(--st-primary, #ff4500);
+      color: var(--st-primary, #ff4500);
+    }
+  }
+
+  .mobile-item-card, .mobile-customer-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    padding: 0 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+
+    &.is-expanded {
+      border-color: #cbd5e1 !important;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06) !important;
+    }
+  }
+
+  .item-idx-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .qty-stepper-group {
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .qty-step-btn {
+    width: 46px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    &:active {
+      background: #e2e8f0;
+    }
+  }
+
+  .qty-step-input {
+    flex: 1 1 auto;
+  }
+
+  .mobile-calc-strip {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
   }
 
   .file-item-card {

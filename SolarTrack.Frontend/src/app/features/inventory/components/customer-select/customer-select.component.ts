@@ -23,7 +23,7 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
   host: {
     '[class.is-open]': 'isOpen()',
     '[style.position]': '"relative"',
-    '[style.z-index]': 'isOpen() ? "1080" : "auto"'
+    '[style.z-index]': 'isOpen() ? "1200" : "auto"'
   }
 })
 export class CustomerSelectComponent {

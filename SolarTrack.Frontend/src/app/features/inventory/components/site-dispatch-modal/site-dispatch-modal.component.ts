@@ -56,6 +56,12 @@ export class SiteDispatchModalComponent implements OnChanges {
   // Active tab: 'items' (Equipment Items) or 'customer' (Customer Allocation)
   activeTab: 'items' | 'customer' = 'items';
 
+  // Mobile-only guided wizard state (< 768px)
+  mobileStep: 'details' | 'items' | 'customer' | 'review' = 'details';
+  expandedMobileItemIdx = 0;
+  expandedMobileCustIdx = 0;
+  showTripDetails = false;
+
   remarks = '';
   customerRemarks = '';
 
@@ -72,6 +78,20 @@ export class SiteDispatchModalComponent implements OnChanges {
 
   get customersList(): InstallmentRow[] {
     return this.inventoryService.rawInstallments();
+  }
+
+  get recentSites(): string[] {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const d of this.inventoryService.groupedDispatches()) {
+      const s = (d.siteName || '').trim();
+      if (s && !seen.has(s.toLowerCase())) {
+        seen.add(s.toLowerCase());
+        result.push(s);
+        if (result.length >= 6) break;
+      }
+    }
+    return result;
   }
 
   get totalUnits(): number {
@@ -110,6 +130,10 @@ export class SiteDispatchModalComponent implements OnChanges {
     this.distanceKm = c.distanceKm || null;
     this.deliveryCharge = c.transportCost || 0;
     this.activeTab = 'items';
+    this.mobileStep = 'details';
+    this.expandedMobileItemIdx = 0;
+    this.expandedMobileCustIdx = 0;
+    this.showTripDetails = Boolean(this.driver || this.chargePerKm || this.distanceKm);
     this.remarks = c.remarks || '';
     this.customerRemarks = c.customerNotes || '';
     this.isSubmitting = false;
@@ -166,6 +190,10 @@ export class SiteDispatchModalComponent implements OnChanges {
     this.distanceKm = null;
     this.deliveryCharge = 0;
     this.activeTab = 'items';
+    this.mobileStep = 'details';
+    this.expandedMobileItemIdx = 0;
+    this.expandedMobileCustIdx = 0;
+    this.showTripDetails = false;
     this.remarks = '';
     this.customerRemarks = '';
     this.uploadedDocs.set([]);
@@ -224,11 +252,15 @@ export class SiteDispatchModalComponent implements OnChanges {
       unit: defaultItem?.Unit || 'Nos',
       availableStock: defaultItem?.inHandQty || 0
     });
+    this.expandedMobileItemIdx = this.itemsList.length - 1;
     this.recalculateCosts();
   }
 
   removeItemRow(index: number): void {
     this.itemsList.splice(index, 1);
+    if (this.expandedMobileItemIdx >= this.itemsList.length) {
+      this.expandedMobileItemIdx = Math.max(0, this.itemsList.length - 1);
+    }
     this.recalculateCosts();
   }
 
@@ -276,12 +308,99 @@ export class SiteDispatchModalComponent implements OnChanges {
       description: '',
       total: 0
     });
+    this.expandedMobileCustIdx = this.customerAllocations.length - 1;
     this.distributeDeliveryChargeToCustomers();
   }
 
   removeCustomerAllocation(index: number): void {
     this.customerAllocations.splice(index, 1);
+    if (this.expandedMobileCustIdx >= this.customerAllocations.length) {
+      this.expandedMobileCustIdx = Math.max(0, this.customerAllocations.length - 1);
+    }
     this.distributeDeliveryChargeToCustomers();
+  }
+
+  // --- Mobile UX Helpers ---
+  selectSiteName(name: string): void {
+    this.siteName = name;
+  }
+
+  getItemName(itemCode: string): string {
+    if (!itemCode) return 'Select Item';
+    const found = this.availableItemsWithStock.find(
+      i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase()
+    );
+    return found?.ItemName || itemCode;
+  }
+
+  getItemUnit(itemCode: string): string {
+    if (!itemCode) return 'Nos';
+    const found = this.availableItemsWithStock.find(
+      i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase()
+    );
+    return found?.Unit || 'Nos';
+  }
+
+  getItemStock(itemCode: string): number {
+    if (!itemCode) return 0;
+    const found = this.availableItemsWithStock.find(
+      i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase()
+    );
+    return found?.inHandQty || 0;
+  }
+
+  stepQty(row: DispatchItemEntry, delta: number): void {
+    const current = Number(row.qty) || 0;
+    row.qty = Math.max(1, current + delta);
+    this.recalculateCosts();
+  }
+
+  toggleMobileItemCard(idx: number): void {
+    this.expandedMobileItemIdx = this.expandedMobileItemIdx === idx ? -1 : idx;
+  }
+
+  toggleMobileCustCard(idx: number): void {
+    this.expandedMobileCustIdx = this.expandedMobileCustIdx === idx ? -1 : idx;
+  }
+
+  goToMobileStep(step: 'details' | 'items' | 'customer' | 'review', validateCurrent = false): void {
+    if (validateCurrent && this.mobileStep === 'details' && !this.siteName.trim()) {
+      this.toastService.warning('Please enter or select Site Name.');
+      return;
+    }
+    if (validateCurrent && this.mobileStep === 'items' && (step === 'customer' || step === 'review')) {
+      if (this.itemsList.length === 0) {
+        this.toastService.warning('Please add at least one item.');
+        return;
+      }
+      const invalidIdx = this.itemsList.findIndex(r => !r.itemCode || r.qty <= 0);
+      if (invalidIdx !== -1) {
+        this.expandedMobileItemIdx = invalidIdx;
+        this.toastService.warning('Please select a valid item and quantity > 0.');
+        return;
+      }
+    }
+    this.mobileStep = step;
+  }
+
+  nextMobileStep(): void {
+    if (this.mobileStep === 'details') {
+      this.goToMobileStep('items', true);
+    } else if (this.mobileStep === 'items') {
+      this.goToMobileStep('customer', true);
+    } else if (this.mobileStep === 'customer') {
+      this.goToMobileStep('review', false);
+    }
+  }
+
+  prevMobileStep(): void {
+    if (this.mobileStep === 'review') {
+      this.mobileStep = 'customer';
+    } else if (this.mobileStep === 'customer') {
+      this.mobileStep = 'items';
+    } else if (this.mobileStep === 'items') {
+      this.mobileStep = 'details';
+    }
   }
 
   onCustomerSelected(ca: CustomerAllocationEntry, cust?: InstallmentRow): void {
@@ -437,16 +556,20 @@ export class SiteDispatchModalComponent implements OnChanges {
 
   submitDispatch(): void {
     if (!this.siteName.trim()) {
+      this.mobileStep = 'details';
       this.toastService.warning('Please enter the Site / Project name.');
       return;
     }
     if (this.itemsList.length === 0) {
+      this.mobileStep = 'items';
       this.toastService.warning('Please add at least one equipment item to dispatch.');
       return;
     }
 
-    const invalid = this.itemsList.some(r => !r.itemCode || r.qty <= 0);
-    if (invalid) {
+    const invalidIdx = this.itemsList.findIndex(r => !r.itemCode || r.qty <= 0);
+    if (invalidIdx !== -1) {
+      this.mobileStep = 'items';
+      this.expandedMobileItemIdx = invalidIdx;
       this.toastService.warning('Please ensure all items have a valid product selected and quantity > 0.');
       return;
     }
