@@ -259,7 +259,6 @@
                   (change)="toggleSelectAll()">
               </th>
               <th class="ps-2">Equipment Item</th>
-              <th class="text-center" style="width: 105px;">Status</th>
               <th class="text-end" style="width: 175px;">Stock</th>
               <th class="text-end" style="width: 165px;">Rate (₹)</th>
               <th class="text-end" style="width: 120px;">Value</th>
@@ -269,14 +268,14 @@
           <tbody>
             @if (invService.isLoading()) {
               <tr>
-                <td colspan="7" class="text-center py-5 text-muted">
+                <td colspan="6" class="text-center py-5 text-muted">
                   <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                   Loading warehouse stock...
                 </td>
               </tr>
             } @else if (categorizedItems().length === 0) {
               <tr>
-                <td colspan="7" class="text-center py-5 text-muted">
+                <td colspan="6" class="text-center py-5 text-muted">
                   <app-icon name="boxes" class="fs-2 mb-2 text-secondary"></app-icon>
                   <div>No equipment records found matching the current filters.</div>
                 </td>
@@ -294,7 +293,7 @@
                       (change)="toggleSelectCategory(grp)">
                   </td>
 
-                  <td colspan="4" class="py-2 ps-2">
+                  <td colspan="3" class="py-2 ps-2">
                     <div class="d-flex align-items-center gap-2" (click)="$event.stopPropagation()">
                       <button 
                         type="button" 
@@ -404,17 +403,6 @@
                             </div>
                           </div>
                         </div>
-                      </td>
-
-                      <!-- Stock Status Badge -->
-                      <td class="text-center">
-                        @if (item.status === 'out-of-stock') {
-                          <span class="ledger-status-pill status-out">Out</span>
-                        } @else if (item.status === 'low-stock') {
-                          <span class="ledger-status-pill status-low">Low</span>
-                        } @else {
-                          <span class="ledger-status-pill status-ok">In Stock</span>
-                        }
                       </td>
 
                       <!-- Stock Cell (Click directly to edit) -->
