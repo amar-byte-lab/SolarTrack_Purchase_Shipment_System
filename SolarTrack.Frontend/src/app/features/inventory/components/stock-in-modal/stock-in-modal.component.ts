@@ -39,6 +39,8 @@ export interface InwardRowForm {
   deliveryPercent: number;
   isDeliveryManual?: boolean;
   costPerUnit: number;
+  priceInputMode?: 'unit' | 'totalWithGst' | 'totalExclGst';
+  showBreakdown?: boolean;
 }
 
 @Component({
@@ -73,8 +75,29 @@ export class StockInModalComponent implements OnChanges {
   itemsList: InwardRowForm[] = [];
   isSubmitting = false;
 
+  // Mobile-only guided step & accordion state (< 768px)
+  mobileStep: 'details' | 'items' | 'review' = 'details';
+  expandedMobileIdx = 0;
+
+  readonly gstOptions = [0, 5, 12, 18, 28];
+
   get availableItemsWithStock(): InventoryItemWithStock[] {
     return this.inventoryService.itemsWithStock();
+  }
+
+  get recentSuppliers(): string[] {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    const consignments = this.inventoryService.groupedInwards();
+    for (const c of consignments) {
+      const s = (c.supplier || '').trim();
+      if (s && s !== 'Unknown Supplier' && !seen.has(s.toLowerCase())) {
+        seen.add(s.toLowerCase());
+        result.push(s);
+        if (result.length >= 6) break;
+      }
+    }
+    return result;
   }
 
   get totalMaterialCost(): number {
@@ -110,6 +133,8 @@ export class StockInModalComponent implements OnChanges {
     this.transportCost = c.transportCost || 0;
     this.remarks = c.remarks || '';
     this.isSubmitting = false;
+    this.mobileStep = 'details';
+    this.expandedMobileIdx = 0;
 
     if (c.documents && c.documents.length > 0) {
       this.uploadedDocs.set(
@@ -163,6 +188,8 @@ export class StockInModalComponent implements OnChanges {
     this.remarks = '';
     this.uploadedDocs.set([]);
     this.isSubmitting = false;
+    this.mobileStep = 'details';
+    this.expandedMobileIdx = 0;
 
     this.itemsList = [];
 
@@ -225,14 +252,91 @@ export class StockInModalComponent implements OnChanges {
       deliveryShare: 0,
       deliveryPercent: 0,
       isDeliveryManual: false,
-      costPerUnit: Math.round(bp * 1.18 * 100) / 100
+      costPerUnit: Math.round(bp * 1.18 * 100) / 100,
+      priceInputMode: 'unit',
+      showBreakdown: false
     });
+    this.expandedMobileIdx = this.itemsList.length - 1;
     this.recalculateDeliveryShares();
   }
 
   removeItemRow(index: number): void {
     this.itemsList.splice(index, 1);
+    if (this.expandedMobileIdx >= this.itemsList.length) {
+      this.expandedMobileIdx = Math.max(0, this.itemsList.length - 1);
+    }
     this.recalculateDeliveryShares();
+  }
+
+  // --- Mobile UX Helpers ---
+  selectSupplier(name: string): void {
+    this.supplier = name;
+  }
+
+  getItemName(itemCode: string): string {
+    if (!itemCode) return 'Select Item';
+    const found = this.availableItemsWithStock.find(
+      i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase()
+    );
+    return found?.ItemName || itemCode;
+  }
+
+  getItemUnit(itemCode: string): string {
+    if (!itemCode) return 'Nos';
+    const found = this.availableItemsWithStock.find(
+      i => (i.ItemCode || '').toLowerCase() === itemCode.toLowerCase()
+    );
+    return found?.Unit || 'Nos';
+  }
+
+  stepQty(row: InwardRowForm, delta: number): void {
+    const current = Number(row.qty) || 0;
+    const next = Math.max(1, current + delta);
+    row.qty = next;
+    this.onPriceOrQtyChanged(row);
+  }
+
+  setPriceMode(row: InwardRowForm, mode: 'unit' | 'totalWithGst' | 'totalExclGst'): void {
+    row.priceInputMode = mode;
+  }
+
+  toggleMobileCard(idx: number): void {
+    this.expandedMobileIdx = this.expandedMobileIdx === idx ? -1 : idx;
+  }
+
+  goToMobileStep(step: 'details' | 'items' | 'review', validateCurrent = false): void {
+    if (validateCurrent && this.mobileStep === 'details' && !this.supplier.trim()) {
+      this.toastService.warning('Please enter or select Supplier name first.');
+      return;
+    }
+    if (validateCurrent && this.mobileStep === 'items' && step === 'review') {
+      if (this.itemsList.length === 0) {
+        this.toastService.warning('Please add at least one item.');
+        return;
+      }
+      const invalid = this.itemsList.some(r => !r.itemCode || r.qty <= 0);
+      if (invalid) {
+        this.toastService.warning('Please select a valid item and quantity > 0.');
+        return;
+      }
+    }
+    this.mobileStep = step;
+  }
+
+  nextMobileStep(): void {
+    if (this.mobileStep === 'details') {
+      this.goToMobileStep('items', true);
+    } else if (this.mobileStep === 'items') {
+      this.goToMobileStep('review', true);
+    }
+  }
+
+  prevMobileStep(): void {
+    if (this.mobileStep === 'review') {
+      this.mobileStep = 'items';
+    } else if (this.mobileStep === 'items') {
+      this.mobileStep = 'details';
+    }
   }
 
   onItemSelected(row: InwardRowForm, item: InventoryItemWithStock): void {
@@ -461,16 +565,20 @@ export class StockInModalComponent implements OnChanges {
 
   submitStockIn(): void {
     if (!this.supplier.trim()) {
+      this.mobileStep = 'details';
       this.toastService.warning('Please enter the Supplier / Vendor name.');
       return;
     }
     if (this.itemsList.length === 0) {
+      this.mobileStep = 'items';
       this.toastService.warning('Please add at least one item to stock in.');
       return;
     }
 
-    const invalid = this.itemsList.some(r => !r.itemCode || r.qty <= 0);
-    if (invalid) {
+    const invalidIdx = this.itemsList.findIndex(r => !r.itemCode || r.qty <= 0);
+    if (invalidIdx !== -1) {
+      this.mobileStep = 'items';
+      this.expandedMobileIdx = invalidIdx;
       this.toastService.warning('Please ensure all items have a valid product selected and quantity > 0.');
       return;
     }

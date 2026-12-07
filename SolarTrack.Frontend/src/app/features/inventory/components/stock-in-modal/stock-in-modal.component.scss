@@ -210,51 +210,244 @@
 
   .modal-footer {
     flex-shrink: 0;
-    padding: 0.65rem 0.75rem !important;
+    padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px)) !important;
     background: #ffffff !important;
     border-top: 1px solid #e2e8f0;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
-    display: flex !important;
-    gap: 0.5rem !important;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
+  }
 
-    .btn {
-      flex: 1 1 50%;
-      padding-top: 0.55rem !important;
-      padding-bottom: 0.55rem !important;
-      font-size: 0.85rem !important;
+  .mobile-footer-btn {
+    flex: 1 1 50%;
+    min-height: 44px !important;
+    border-radius: 10px !important;
+    font-size: 0.9rem !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  // Mobile 3-Step Guided Bar
+  .mobile-stepper-bar {
+    flex-shrink: 0;
+    background: #ffffff;
+  }
+
+  .mobile-stepper-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+
+  .mobile-step-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.35rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 0.74rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+
+    .step-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 0.68rem;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &.active {
+      background: #fff4ef;
+      border-color: var(--st-primary, #ff4500);
+      color: var(--st-primary, #ff4500);
+
+      .step-num {
+        background: var(--st-primary, #ff4500);
+        color: #ffffff;
+      }
+    }
+
+    &.completed {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      color: #15803d;
+
+      .step-num {
+        background: #16a34a;
+        color: #ffffff;
+      }
+    }
+  }
+
+  .mobile-section-card {
+    border-color: #e2e8f0 !important;
+  }
+
+  .mobile-field-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 0.35rem;
+  }
+
+  .mobile-input {
+    min-height: 44px !important;
+    height: 44px !important;
+    font-size: 0.95rem !important;
+    border-radius: 10px !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.5rem 0.75rem !important;
+
+    &:focus {
+      border-color: var(--st-primary, #ff4500) !important;
+      box-shadow: 0 0 0 3px rgba(255, 69, 0, 0.12) !important;
+    }
+  }
+
+  .supplier-chip {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 999px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: all 0.12s ease;
+
+    &.active {
+      background: #fff4ef;
+      border-color: var(--st-primary, #ff4500);
+      color: var(--st-primary, #ff4500);
     }
   }
 
   .mobile-item-card {
     background: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
-    border-radius: 10px !important;
-    padding: 0.75rem 0.85rem !important;
+    border-radius: 12px !important;
+    padding: 0 !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
 
-    .form-control, .form-select, .form-control-sm, .form-select-sm {
-      border-radius: 6px !important;
-      font-size: 0.8125rem !important;
-      min-height: 34px !important;
-      height: 34px !important;
-      padding: 4px 8px !important;
-      border: 1px solid #cbd5e1 !important;
-
-      &:focus {
-        border-color: var(--st-primary) !important;
-        box-shadow: 0 0 0 2px rgba(255, 69, 0, 0.15) !important;
-      }
+    &.is-expanded {
+      border-color: #cbd5e1 !important;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06) !important;
     }
+  }
 
-    .form-label {
-      font-size: 0.72rem !important;
-      color: #64748b !important;
-      margin-bottom: 2px !important;
-      font-weight: 600 !important;
+  .item-idx-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  // Qty Stepper
+  .qty-stepper-group {
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .qty-step-btn {
+    width: 46px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    &:active {
+      background: #e2e8f0;
     }
+  }
+
+  .qty-step-input {
+    flex: 1 1 auto;
+  }
+
+  // Price Mode Switcher
+  .price-mode-pills {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 2px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+
+  .mode-pill {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.25rem 0.5rem;
+    border-radius: 6px;
+
+    &.active {
+      background: #ffffff;
+      color: var(--st-primary, #ff4500);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+  }
+
+  // GST Quick Chips
+  .gst-chips-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.35rem;
+  }
+
+  .gst-chip {
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+
+    &.active {
+      background: #fff4ef;
+      border-color: var(--st-primary, #ff4500);
+      color: var(--st-primary, #ff4500);
+      font-weight: 700;
+    }
+  }
+
+  .mobile-calc-strip {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
   }
 
   .summary-valuation-bar {

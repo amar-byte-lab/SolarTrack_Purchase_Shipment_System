@@ -31,7 +31,7 @@ export interface CategoryTreeNode {
   host: {
     '[class.is-open]': 'isOpen()',
     '[style.position]': '"relative"',
-    '[style.z-index]': 'isOpen() ? "1080" : "auto"'
+    '[style.z-index]': 'isOpen() ? "1200" : "auto"'
   }
 })
 export class ItemTreeSelectComponent {

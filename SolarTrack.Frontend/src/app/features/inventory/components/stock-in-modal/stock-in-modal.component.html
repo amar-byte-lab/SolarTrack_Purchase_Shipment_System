@@ -15,491 +15,853 @@
         <button type="button" class="btn-close fs-9" aria-label="Close" (click)="onClose()"></button>
       </div>
 
+      <!-- Mobile 3-Step Guided Navigation Bar (< 768px only) -->
+      <div class="d-md-none mobile-stepper-bar bg-white border-bottom px-2.5 py-2">
+        <div class="mobile-stepper-grid">
+          <button
+            type="button"
+            class="mobile-step-pill"
+            [class.active]="mobileStep === 'details'"
+            [class.completed]="mobileStep !== 'details' && !!supplier.trim()"
+            (click)="goToMobileStep('details')">
+            <span class="step-num">
+              @if (mobileStep !== 'details' && supplier.trim()) {
+                <app-icon name="check" [size]="11"></app-icon>
+              } @else {
+                1
+              }
+            </span>
+            <span class="step-label">Info &amp; Bills</span>
+          </button>
+
+          <button
+            type="button"
+            class="mobile-step-pill"
+            [class.active]="mobileStep === 'items'"
+            [class.completed]="mobileStep === 'review' && itemsList.length > 0"
+            (click)="goToMobileStep('items')">
+            <span class="step-num">
+              @if (mobileStep === 'review' && itemsList.length > 0) {
+                <app-icon name="check" [size]="11"></app-icon>
+              } @else {
+                2
+              }
+            </span>
+            <span class="step-label">Items ({{ itemsList.length }})</span>
+          </button>
+
+          <button
+            type="button"
+            class="mobile-step-pill"
+            [class.active]="mobileStep === 'review'"
+            (click)="goToMobileStep('review')">
+            <span class="step-num">3</span>
+            <span class="step-label">Review &amp; Save</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Modal Body -->
       <div class="modal-body p-3 bg-slate-50">
         
-        <!-- Header Fields Card -->
-        <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
-          <div class="row g-2">
-            <div class="col-12 col-md-4">
-              <label class="form-label small fw-semibold text-secondary mb-1">Inward Date *</label>
-              <input type="date" class="form-control form-control-sm font-monospace fs-8" [(ngModel)]="date">
-            </div>
+        <!-- ══════════════════════════════════════════════════════════════ -->
+        <!-- DESKTOP VIEW (>= 768px): Full Table & Cards Layout             -->
+        <!-- ══════════════════════════════════════════════════════════════ -->
+        <div class="d-none d-md-block">
+          <!-- Header Fields Card -->
+          <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
+            <div class="row g-2">
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold text-secondary mb-1">Inward Date *</label>
+                <input type="date" class="form-control form-control-sm font-monospace fs-8" [(ngModel)]="date">
+              </div>
 
-            <div class="col-12 col-md-4">
-              <label class="form-label small fw-semibold text-secondary mb-1">Supplier *</label>
-              <input type="text" class="form-control form-control-sm fs-8 fw-semibold" [(ngModel)]="supplier" placeholder="e.g. Tata Solar, Growatt, Havells">
-            </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold text-secondary mb-1">Supplier *</label>
+                <input type="text" class="form-control form-control-sm fs-8 fw-semibold" [(ngModel)]="supplier" placeholder="e.g. Tata Solar, Growatt, Havells">
+              </div>
 
-            <div class="col-12 col-md-4">
-              <label class="form-label small fw-semibold text-secondary mb-1">
-                Delivery Cost (₹)
-              </label>
-              <input 
-                type="number" 
-                min="0" 
-                step="any" 
-                class="form-control form-control-sm text-end font-monospace fs-8" 
-                [(ngModel)]="transportCost" 
-                (ngModelChange)="onConsignmentTransportCostChanged()"
-                placeholder="0.00">
+              <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold text-secondary mb-1">
+                  Delivery Cost (₹)
+                </label>
+                <input 
+                  type="number" 
+                  min="0" 
+                  step="any" 
+                  class="form-control form-control-sm text-end font-monospace fs-8" 
+                  [(ngModel)]="transportCost" 
+                  (ngModelChange)="onConsignmentTransportCostChanged()"
+                  placeholder="0.00">
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Upload Invoices / Documents (Multiple Files with Rename & Delete) -->
-        <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
-          <div class="upload-section border rounded p-2.5 bg-light bg-opacity-50">
-            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <!-- Upload Invoices / Documents (Multiple Files with Rename & Delete) -->
+          <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
+            <div class="upload-section border rounded p-2.5 bg-light bg-opacity-50">
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="small fw-bold text-dark">
+                    Invoices
+                  </span>
+                </div>
+
+                <!-- Upload Button -->
+                <label class="btn btn-xs btn-outline-primary py-1 px-2.5 fs-8 mb-0 cursor-pointer d-inline-flex align-items-center gap-1 shadow-xs">
+                  <app-icon name="upload" [size]="13"></app-icon>
+                  <span>{{ uploadedDocs().length > 0 ? 'Add More Files' : 'Upload Multiple Files' }}</span>
+                  <input type="file" multiple (change)="onFilesSelected($event)" class="d-none">
+                </label>
+              </div>
+
+              <!-- Empty state when no files uploaded -->
+              @if (uploadedDocs().length === 0) {
+                <label class="d-block text-center p-3 border border-dashed rounded bg-white cursor-pointer upload-dropzone mb-0">
+                  <app-icon name="upload" [size]="20" class="text-secondary opacity-60 mb-1"></app-icon>
+                  <div class="small fw-semibold text-secondary">Click to Upload Files</div>
+                  <input type="file" multiple (change)="onFilesSelected($event)" class="d-none">
+                </label>
+              }
+
+              <!-- Uploaded Files List -->
+              @if (uploadedDocs().length > 0) {
+                <div class="uploaded-files-grid d-flex flex-column gap-1.5">
+                  @for (doc of uploadedDocs(); track doc.id; let docIdx = $index) {
+                    <div class="file-item-card d-flex align-items-center justify-content-between p-2 bg-white border rounded shadow-xs flex-wrap gap-2">
+                      
+                      <!-- File Icon & Name (or Inline Rename Input) -->
+                      <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                        <span class="file-icon-badge flex-shrink-0 text-primary bg-primary-subtle p-1 rounded">
+                          <app-icon name="file" [size]="14"></app-icon>
+                        </span>
+
+                        <!-- Inline Rename Mode: Full width input showing entire name -->
+                        @if (doc.isEditingName) {
+                          <div class="d-flex align-items-center gap-1 flex-grow-1 min-w-0 w-100">
+                            <input 
+                              type="text" 
+                              class="form-control form-control-sm py-1 px-2 fs-8 rename-input flex-grow-1" 
+                              [(ngModel)]="doc.tempName"
+                              (keydown.enter)="saveRenameDoc(doc, $event)"
+                              (keydown.escape)="cancelRenameDoc(doc, $event)"
+                              placeholder="Enter file name"
+                              autofocus>
+                            <button 
+                              type="button" 
+                              class="btn btn-xs btn-success py-1 px-2 flex-shrink-0" 
+                              (click)="saveRenameDoc(doc, $event)" 
+                              title="Save name">
+                              <app-icon name="check" [size]="12"></app-icon>
+                            </button>
+                            <button 
+                              type="button" 
+                              class="btn btn-xs btn-outline-secondary py-1 px-2 flex-shrink-0" 
+                              (click)="cancelRenameDoc(doc, $event)" 
+                              title="Cancel rename">
+                              <app-icon name="close" [size]="12"></app-icon>
+                            </button>
+                          </div>
+                        } @else {
+                          <!-- Normal Display Mode: Full name shown without truncation -->
+                          <div class="d-flex align-items-center gap-1.5 min-w-0 flex-grow-1">
+                            <span 
+                              class="fw-semibold text-dark fs-8 text-break file-display-name" 
+                              [title]="doc.name"
+                              (dblclick)="startRenameDoc(doc, $event)">
+                              {{ doc.name }}
+                            </span>
+                            <button 
+                              type="button" 
+                              class="btn btn-xs btn-link p-0 text-muted hover-primary rename-btn flex-shrink-0" 
+                              (click)="startRenameDoc(doc, $event)" 
+                              title="Rename this file">
+                              <app-icon name="edit" [size]="12"></app-icon>
+                            </button>
+                          </div>
+                        }
+                      </div>
+
+                      <!-- Right Actions: Size, Preview, Delete -->
+                      <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto">
+                        <span class="badge bg-light text-muted border font-monospace fs-9">
+                          {{ doc.sizeFormatted }}
+                        </span>
+
+                        <!-- Preview / Open -->
+                        <button 
+                          type="button" 
+                          class="btn btn-xs btn-outline-secondary p-1 border-0" 
+                          (click)="previewDoc(doc, $event)" 
+                          title="Preview / Open file">
+                          <app-icon name="eye" [size]="13"></app-icon>
+                        </button>
+
+                        <!-- Delete File Button -->
+                        <button 
+                          type="button" 
+                          class="btn btn-xs btn-outline-danger p-1 border-0" 
+                          (click)="removeDoc(docIdx, $event)" 
+                          title="Delete file">
+                          <app-icon name="trash" [size]="13"></app-icon>
+                        </button>
+                      </div>
+
+                    </div>
+                  }
+                </div>
+              }
+
+            </div>
+          </div>
+
+          <!-- Items Received Section -->
+          <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
+            <div class="d-flex justify-content-between align-items-center mb-2">
               <div class="d-flex align-items-center gap-2">
-                <span class="small fw-bold text-dark">
-                  Invoices
+                <span class="fw-bold text-dark fs-8 text-uppercase" style="letter-spacing: 0.03em;">
+                  Items Received ({{ itemsList.length }})
                 </span>
               </div>
-
-              <!-- Upload Button -->
-              <label class="btn btn-xs btn-outline-primary py-1 px-2.5 fs-8 mb-0 cursor-pointer d-inline-flex align-items-center gap-1 shadow-xs">
-                <app-icon name="upload" [size]="13"></app-icon>
-                <span>{{ uploadedDocs().length > 0 ? 'Add More Files' : 'Upload Multiple Files' }}</span>
-                <input type="file" multiple (change)="onFilesSelected($event)" class="d-none">
-              </label>
+              <button type="button" class="btn btn-sm btn-outline-success py-1 px-2.5 d-inline-flex align-items-center gap-1 fs-8" (click)="addItemRow()">
+                <app-icon name="plus" [size]="13"></app-icon>
+                <span>Add Item</span>
+              </button>
             </div>
 
-            <!-- Empty state when no files uploaded -->
-            @if (uploadedDocs().length === 0) {
-              <label class="d-block text-center p-3 border border-dashed rounded bg-white cursor-pointer upload-dropzone mb-0">
-                <app-icon name="upload" [size]="20" class="text-secondary opacity-60 mb-1"></app-icon>
-                <div class="small fw-semibold text-secondary">Click to Upload Files</div>
-                <input type="file" multiple (change)="onFilesSelected($event)" class="d-none">
-              </label>
-            }
-
-            <!-- Uploaded Files List -->
-            @if (uploadedDocs().length > 0) {
-              <div class="uploaded-files-grid d-flex flex-column gap-1.5">
-                @for (doc of uploadedDocs(); track doc.id; let docIdx = $index) {
-                  <div class="file-item-card d-flex align-items-center justify-content-between p-2 bg-white border rounded shadow-xs flex-wrap gap-2">
+            <!-- Desktop Items Table -->
+            <div class="table-responsive border rounded bg-white overflow-visible">
+              <table class="table table-sm align-middle table-bordered mb-0" style="font-size: 0.8rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th style="min-width: 230px;">ITEM</th>
+                    <th style="width: 70px;" class="text-center">QTY</th>
+                    <th style="width: 90px;" class="text-end">UNIT COST</th>
+                    <th style="width: 105px;" class="text-end">TOTAL</th>
+                    <th style="width: 75px;" class="text-center">GST %</th>
+                    <th style="width: 110px;" class="text-end">TOTAL+GST</th>
+                    <th style="width: 125px;" class="text-end">DELIVERY</th>
+                    <th style="width: 100px;" class="text-end">COST/UNIT</th>
+                    <th style="width: 32px;" class="text-center p-0"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let row of itemsList; let idx = index">
                     
-                    <!-- File Icon & Name (or Inline Rename Input) -->
-                    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
-                      <span class="file-icon-badge flex-shrink-0 text-primary bg-primary-subtle p-1 rounded">
-                        <app-icon name="file" [size]="14"></app-icon>
-                      </span>
+                    <!-- Item Select: Searchable Tree Dropdown with Available Stock -->
+                    <td class="p-1 position-relative" style="min-width: 230px;">
+                      <app-item-tree-select 
+                        [items]="availableItemsWithStock"
+                        [(selectedCode)]="row.itemCode"
+                        (itemSelected)="onItemSelected(row, $event)"
+                        placeholder="-- Select Item --">
+                      </app-item-tree-select>
+                    </td>
 
-                      <!-- Inline Rename Mode: Full width input showing entire name -->
-                      @if (doc.isEditingName) {
-                        <div class="d-flex align-items-center gap-1 flex-grow-1 min-w-0 w-100">
-                          <input 
-                            type="text" 
-                            class="form-control form-control-sm py-1 px-2 fs-8 rename-input flex-grow-1" 
-                            [(ngModel)]="doc.tempName"
-                            (keydown.enter)="saveRenameDoc(doc, $event)"
-                            (keydown.escape)="cancelRenameDoc(doc, $event)"
-                            placeholder="Enter file name"
-                            autofocus>
-                          <button 
-                            type="button" 
-                            class="btn btn-xs btn-success py-1 px-2 flex-shrink-0" 
-                            (click)="saveRenameDoc(doc, $event)" 
-                            title="Save name">
-                            <app-icon name="check" [size]="12"></app-icon>
-                          </button>
-                          <button 
-                            type="button" 
-                            class="btn btn-xs btn-outline-secondary py-1 px-2 flex-shrink-0" 
-                            (click)="cancelRenameDoc(doc, $event)" 
-                            title="Cancel rename">
-                            <app-icon name="close" [size]="12"></app-icon>
-                          </button>
-                        </div>
-                      } @else {
-                        <!-- Normal Display Mode: Full name shown without truncation -->
-                        <div class="d-flex align-items-center gap-1.5 min-w-0 flex-grow-1">
-                          <span 
-                            class="fw-semibold text-dark fs-8 text-break file-display-name" 
-                            [title]="doc.name"
-                            (dblclick)="startRenameDoc(doc, $event)">
-                            {{ doc.name }}
-                          </span>
-                          <button 
-                            type="button" 
-                            class="btn btn-xs btn-link p-0 text-muted hover-primary rename-btn flex-shrink-0" 
-                            (click)="startRenameDoc(doc, $event)" 
-                            title="Rename this file">
-                            <app-icon name="edit" [size]="12"></app-icon>
-                          </button>
-                        </div>
-                      }
-                    </div>
+                    <!-- Qty -->
+                    <td class="p-1">
+                      <input 
+                        type="number" 
+                        min="1" 
+                        step="any" 
+                        class="form-control form-control-sm text-center font-monospace fs-8 py-0.5" 
+                        [(ngModel)]="row.qty" 
+                        (ngModelChange)="onPriceOrQtyChanged(row)">
+                    </td>
 
-                    <!-- Right Actions: Size, Preview, Delete -->
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto">
-                      <span class="badge bg-light text-muted border font-monospace fs-9">
-                        {{ doc.sizeFormatted }}
-                      </span>
-
-                      <!-- Preview / Open -->
-                      <button 
-                        type="button" 
-                        class="btn btn-xs btn-outline-secondary p-1 border-0" 
-                        (click)="previewDoc(doc, $event)" 
-                        title="Preview / Open file">
-                        <app-icon name="eye" [size]="13"></app-icon>
-                      </button>
-
-                      <!-- Delete File Button -->
-                      <button 
-                        type="button" 
-                        class="btn btn-xs btn-outline-danger p-1 border-0" 
-                        (click)="removeDoc(docIdx, $event)" 
-                        title="Delete file">
-                        <app-icon name="trash" [size]="13"></app-icon>
-                      </button>
-                    </div>
-
-                  </div>
-                }
-              </div>
-            }
-
-          </div>
-        </div>
-
-        <!-- Items Received Section -->
-        <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <div class="d-flex align-items-center gap-2">
-              <span class="fw-bold text-dark fs-8 text-uppercase" style="letter-spacing: 0.03em;">
-                Items Received ({{ itemsList.length }})
-              </span>
-            </div>
-            <button type="button" class="btn btn-sm btn-outline-success py-1 px-2.5 d-inline-flex align-items-center gap-1 fs-8" (click)="addItemRow()">
-              <app-icon name="plus" [size]="13"></app-icon>
-              <span>Add Item</span>
-            </button>
-          </div>
-
-          <!-- Desktop Items Table (Hidden on Mobile) -->
-          <div class="d-none d-md-block table-responsive border rounded bg-white overflow-visible">
-            <table class="table table-sm align-middle table-bordered mb-0" style="font-size: 0.8rem;">
-              <thead class="table-light">
-                <tr>
-                  <th style="min-width: 230px;">ITEM</th>
-                  <th style="width: 70px;" class="text-center">QTY</th>
-                  <th style="width: 90px;" class="text-end">UNIT COST</th>
-                  <th style="width: 105px;" class="text-end">TOTAL</th>
-                  <th style="width: 75px;" class="text-center">GST %</th>
-                  <th style="width: 110px;" class="text-end">TOTAL+GST</th>
-                  <th style="width: 125px;" class="text-end">DELIVERY</th>
-                  <th style="width: 100px;" class="text-end">COST/UNIT</th>
-                  <th style="width: 32px;" class="text-center p-0"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let row of itemsList; let idx = index">
-                  
-                  <!-- Item Select: Searchable Tree Dropdown with Available Stock -->
-                  <td class="p-1 position-relative" style="min-width: 230px;">
-                    <app-item-tree-select 
-                      [items]="availableItemsWithStock"
-                      [(selectedCode)]="row.itemCode"
-                      (itemSelected)="onItemSelected(row, $event)"
-                      placeholder="-- Select Item --">
-                    </app-item-tree-select>
-                  </td>
-
-                  <!-- Qty -->
-                  <td class="p-1">
-                    <input 
-                      type="number" 
-                      min="1" 
-                      step="any" 
-                      class="form-control form-control-sm text-center font-monospace fs-8 py-0.5" 
-                      [(ngModel)]="row.qty" 
-                      (ngModelChange)="onPriceOrQtyChanged(row)">
-                  </td>
-
-                  <!-- Unit Cost -->
-                  <td class="p-1">
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fs-8 py-0.5" 
-                      [(ngModel)]="row.unitPrice" 
-                      (ngModelChange)="onPriceOrQtyChanged(row)">
-                  </td>
-
-                  <!-- Total Excl GST (Bidirectional Editable) -->
-                  <td class="p-1">
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fs-8 py-0.5" 
-                      [(ngModel)]="row.totalExclGst" 
-                      (ngModelChange)="onTotalExclGstChanged(row)"
-                      placeholder="0.00"
-                      title="Pre-tax Total. Editing this automatically calculates Unit Cost and Total+GST">
-                  </td>
-
-                  <!-- GST % -->
-                  <td class="p-1">
-                    <select class="form-select form-select-sm text-left fs-8 py-0.5" [(ngModel)]="row.gstRate" (ngModelChange)="onPriceOrQtyChanged(row)">
-                      <option [value]="0">0%</option>
-                      <option [value]="5">5%</option>
-                      <option [value]="12">12%</option>
-                      <option [value]="18">18%</option>
-                      <option [value]="28">28%</option>
-                    </select>
-                  </td>
-
-                  <!-- Total + GST (Bidirectional Editable) -->
-                  <td class="p-1">
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fw-bold fs-8 py-0.5 text-dark" 
-                      [(ngModel)]="row.totalWithGst" 
-                      (ngModelChange)="onTotalWithGstChanged(row)"
-                      placeholder="0.00"
-                      title="Total with GST. Editing this automatically calculates Unit Cost and Pre-tax Total">
-                  </td>
-
-                  <!-- Delivery Share: Proportionate to Total+GST, Editable with Auto-Adjustment for Rest -->
-                  <td class="p-1">
-                    <div class="d-flex align-items-center gap-1">
+                    <!-- Unit Cost -->
+                    <td class="p-1">
                       <input 
                         type="number" 
                         min="0" 
                         step="any" 
                         class="form-control form-control-sm text-end font-monospace fs-8 py-0.5" 
-                        [class.border-primary]="row.isDeliveryManual"
-                        [class.bg-primary-subtle]="row.isDeliveryManual"
-                        [(ngModel)]="row.deliveryShare" 
-                        (ngModelChange)="onDeliveryShareInput(row)"
+                        [(ngModel)]="row.unitPrice" 
+                        (ngModelChange)="onPriceOrQtyChanged(row)">
+                    </td>
+
+                    <!-- Total Excl GST (Bidirectional Editable) -->
+                    <td class="p-1">
+                      <input 
+                        type="number" 
+                        min="0" 
+                        step="any" 
+                        class="form-control form-control-sm text-end font-monospace fs-8 py-0.5" 
+                        [(ngModel)]="row.totalExclGst" 
+                        (ngModelChange)="onTotalExclGstChanged(row)"
                         placeholder="0.00"
-                        title="Delivery Share. Overriding this fixes this item's share and distributes remaining delivery cost across other items">
-                      @if (row.isDeliveryManual) {
-                        <button 
-                          type="button" 
-                          class="btn btn-xs btn-link p-0 text-muted hover-primary flex-shrink-0" 
-                          (click)="resetRowDeliveryToAuto(row)" 
-                          title="Reset to auto proportionate delivery share">
-                          <app-icon name="rotate-ccw" [size]="12"></app-icon>
-                        </button>
-                      }
-                    </div>
-                  </td>
+                        title="Pre-tax Total. Editing this automatically calculates Unit Cost and Total+GST">
+                    </td>
 
-                  <!-- Cost Per Unit (Delivered unit cost) -->
-                  <td class="text-end font-monospace fw-bold text-success fs-8 p-1">
-                    ₹{{ row.costPerUnit | number:'1.2-2' }}
-                  </td>
+                    <!-- GST % -->
+                    <td class="p-1">
+                      <select class="form-select form-select-sm text-left fs-8 py-0.5" [(ngModel)]="row.gstRate" (ngModelChange)="onPriceOrQtyChanged(row)">
+                        <option [value]="0">0%</option>
+                        <option [value]="5">5%</option>
+                        <option [value]="12">12%</option>
+                        <option [value]="18">18%</option>
+                        <option [value]="28">28%</option>
+                      </select>
+                    </td>
 
-                  <!-- Delete Row -->
-                  <td class="text-center p-0">
-                    <button type="button" class="btn btn-xs btn-outline-danger p-0.5 border-0" (click)="removeItemRow(idx)" title="Remove item row">
-                      <app-icon name="trash" [size]="12"></app-icon>
-                    </button>
-                  </td>
-                </tr>
+                    <!-- Total + GST (Bidirectional Editable) -->
+                    <td class="p-1">
+                      <input 
+                        type="number" 
+                        min="0" 
+                        step="any" 
+                        class="form-control form-control-sm text-end font-monospace fw-bold fs-8 py-0.5 text-dark" 
+                        [(ngModel)]="row.totalWithGst" 
+                        (ngModelChange)="onTotalWithGstChanged(row)"
+                        placeholder="0.00"
+                        title="Total with GST. Editing this automatically calculates Unit Cost and Pre-tax Total">
+                    </td>
 
-                <tr *ngIf="itemsList.length === 0">
-                  <td colspan="9" class="text-center py-4 text-muted fs-8">
-                    No items added yet. Click <strong>+ Add Item</strong> above to add received inventory.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                    <!-- Delivery Share: Proportionate to Total+GST, Editable with Auto-Adjustment for Rest -->
+                    <td class="p-1">
+                      <div class="d-flex align-items-center gap-1">
+                        <input 
+                          type="number" 
+                          min="0" 
+                          step="any" 
+                          class="form-control form-control-sm text-end font-monospace fs-8 py-0.5" 
+                          [class.border-primary]="row.isDeliveryManual"
+                          [class.bg-primary-subtle]="row.isDeliveryManual"
+                          [(ngModel)]="row.deliveryShare" 
+                          (ngModelChange)="onDeliveryShareInput(row)"
+                          placeholder="0.00"
+                          title="Delivery Share. Overriding this fixes this item's share and distributes remaining delivery cost across other items">
+                        @if (row.isDeliveryManual) {
+                          <button 
+                            type="button" 
+                            class="btn btn-xs btn-link p-0 text-muted hover-primary flex-shrink-0" 
+                            (click)="resetRowDeliveryToAuto(row)" 
+                            title="Reset to auto proportionate delivery share">
+                            <app-icon name="rotate-ccw" [size]="12"></app-icon>
+                          </button>
+                        }
+                      </div>
+                    </td>
 
-          <!-- Mobile Items Cards (Visible on Mobile only < 768px) -->
-          <div class="d-md-none mobile-items-container d-flex flex-column gap-2.5">
-            @for (row of itemsList; track $index; let idx = $index) {
-              <div class="mobile-item-card border rounded-3 p-3 bg-white shadow-xs">
-                <!-- Card Header -->
-                <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
-                  <span class="badge bg-light text-secondary border fw-semibold fs-9 px-2 py-0.5">Item #{{ idx + 1 }}</span>
-                  <button type="button" class="btn btn-xs text-danger py-0.5 px-1.5 border-0 d-inline-flex align-items-center gap-1 hover-danger" (click)="removeItemRow(idx)" title="Remove item row">
-                    <app-icon name="trash" [size]="12"></app-icon>
-                    <span class="fs-9 fw-semibold">Remove</span>
-                  </button>
-                </div>
+                    <!-- Cost Per Unit (Delivered unit cost) -->
+                    <td class="text-end font-monospace fw-bold text-success fs-8 p-1">
+                      ₹{{ row.costPerUnit | number:'1.2-2' }}
+                    </td>
 
-                <!-- Select Item Tree -->
-                <div class="mb-2.5">
-                  <label class="form-label text-secondary fw-semibold fs-9 text-uppercase mb-1" style="letter-spacing: 0.03em;">Item *</label>
-                  <app-item-tree-select 
-                    [items]="availableItemsWithStock"
-                    [(selectedCode)]="row.itemCode"
-                    (itemSelected)="onItemSelected(row, $event)"
-                    placeholder="-- Select Item --">
-                  </app-item-tree-select>
-                </div>
+                    <!-- Delete Row -->
+                    <td class="text-center p-0">
+                      <button type="button" class="btn btn-xs btn-outline-danger p-0.5 border-0" (click)="removeItemRow(idx)" title="Remove item row">
+                        <app-icon name="trash" [size]="12"></app-icon>
+                      </button>
+                    </td>
+                  </tr>
 
-                <!-- Qty and Unit Cost -->
-                <div class="row g-2 mb-2">
-                  <div class="col-4">
-                    <label class="form-label text-secondary fw-semibold fs-9 mb-1">Qty</label>
-                    <input 
-                      type="number" 
-                      min="1" 
-                      step="any" 
-                      class="form-control form-control-sm text-center font-monospace fs-8" 
-                      [(ngModel)]="row.qty" 
-                      (ngModelChange)="onPriceOrQtyChanged(row)">
-                  </div>
-                  <div class="col-8">
-                    <label class="form-label text-secondary fw-semibold fs-9 mb-1">Unit Cost (₹)</label>
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fs-8" 
-                      [(ngModel)]="row.unitPrice" 
-                      (ngModelChange)="onPriceOrQtyChanged(row)">
-                  </div>
-                </div>
-
-                <!-- Total Excl GST and GST % -->
-                <div class="row g-2 mb-2">
-                  <div class="col-7">
-                    <label class="form-label text-secondary fw-semibold fs-9 mb-1">Total Pre-GST (₹)</label>
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fs-8" 
-                      [(ngModel)]="row.totalExclGst" 
-                      (ngModelChange)="onTotalExclGstChanged(row)"
-                      placeholder="0.00">
-                  </div>
-                  <div class="col-5">
-                    <label class="form-label text-secondary fw-semibold fs-9 mb-1">GST Rate</label>
-                    <select class="form-select form-select-sm fs-8" [(ngModel)]="row.gstRate" (ngModelChange)="onPriceOrQtyChanged(row)">
-                      <option [value]="0">0%</option>
-                      <option [value]="5">5%</option>
-                      <option [value]="12">12%</option>
-                      <option [value]="18">18%</option>
-                      <option [value]="28">28%</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Total + GST and Delivery Share -->
-                <div class="row g-2 mb-2">
-                  <div class="col-6">
-                    <label class="form-label text-secondary fw-semibold fs-9 mb-1">Total + GST (₹)</label>
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fw-bold fs-8 text-dark" 
-                      [(ngModel)]="row.totalWithGst" 
-                      (ngModelChange)="onTotalWithGstChanged(row)"
-                      placeholder="0.00">
-                  </div>
-                  <div class="col-6">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                      <label class="form-label text-secondary fw-semibold fs-9 mb-0">Delivery (₹)</label>
-                      @if (row.isDeliveryManual) {
-                        <button 
-                          type="button" 
-                          class="btn btn-xs btn-link p-0 text-primary text-decoration-none fs-9" 
-                          (click)="resetRowDeliveryToAuto(row)" 
-                          title="Reset to auto">
-                          Auto
-                        </button>
-                      }
-                    </div>
-                    <input 
-                      type="number" 
-                      min="0" 
-                      step="any" 
-                      class="form-control form-control-sm text-end font-monospace fs-8" 
-                      [class.border-primary]="row.isDeliveryManual"
-                      [class.bg-primary-subtle]="row.isDeliveryManual"
-                      [(ngModel)]="row.deliveryShare" 
-                      (ngModelChange)="onDeliveryShareInput(row)"
-                      placeholder="0.00">
-                  </div>
-                </div>
-
-                <!-- Delivered Cost per Unit (Clean integrated row without bulky grey container) -->
-                <div class="d-flex align-items-center justify-content-between pt-2 mt-1 border-top">
-                  <span class="text-secondary fs-9 fw-semibold">Delivered Cost / Unit:</span>
-                  <span class="text-success fw-bold font-monospace fs-8">
-                    ₹{{ row.costPerUnit | number:'1.2-2' }}
-                  </span>
-                </div>
-              </div>
-            }
-
-            @if (itemsList.length === 0) {
-              <div class="text-center py-4 text-muted fs-8 border rounded-2 bg-white">
-                No items added yet. Click <strong>+ Add Item</strong> above.
-              </div>
-            }
-          </div>
-
-          <!-- Valuation Summary Bar -->
-          <div class="summary-valuation-bar rounded-3 mt-2.5 p-2.5 border">
-            <div class="summary-metrics-grid">
-              <div class="metric-row">
-                <span class="metric-title">Material:</span>
-                <span class="metric-val text-dark font-monospace fw-semibold">₹{{ totalMaterialCost | number:'1.2-2' }}</span>
-              </div>
-              <div class="metric-row">
-                <span class="metric-title">GST:</span>
-                <span class="metric-val text-dark font-monospace fw-semibold">₹{{ totalGst | number:'1.2-2' }}</span>
-              </div>
-              <div class="metric-row">
-                <span class="metric-title">Total:</span>
-                <span class="metric-val text-dark font-monospace fw-bold">₹{{ totalWithGstAll | number:'1.2-2' }}</span>
-              </div>
-              <div class="metric-row">
-                <span class="metric-title">Delivery:</span>
-                <span class="metric-val text-primary font-monospace fw-semibold">₹{{ transportCost | number:'1.2-2' }}</span>
-              </div>
+                  <tr *ngIf="itemsList.length === 0">
+                    <td colspan="9" class="text-center py-4 text-muted fs-8">
+                      No items added yet. Click <strong>+ Add Item</strong> above to add received inventory.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
-            <!-- Grand Inward Total -->
-            <div class="summary-grand-total">
-              <span class="grand-title">Grand Total:</span>
-              <span class="grand-val text-success font-monospace fw-bold">₹{{ grandInwardTotal | number:'1.2-2' }}</span>
+            <!-- Valuation Summary Bar -->
+            <div class="summary-valuation-bar rounded-3 mt-2.5 p-2.5 border">
+              <div class="summary-metrics-grid">
+                <div class="metric-row">
+                  <span class="metric-title">Material:</span>
+                  <span class="metric-val text-dark font-monospace fw-semibold">₹{{ totalMaterialCost | number:'1.2-2' }}</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-title">GST:</span>
+                  <span class="metric-val text-dark font-monospace fw-semibold">₹{{ totalGst | number:'1.2-2' }}</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-title">Total:</span>
+                  <span class="metric-val text-dark font-monospace fw-bold">₹{{ totalWithGstAll | number:'1.2-2' }}</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-title">Delivery:</span>
+                  <span class="metric-val text-primary font-monospace fw-semibold">₹{{ transportCost | number:'1.2-2' }}</span>
+                </div>
+              </div>
+
+              <!-- Grand Inward Total -->
+              <div class="summary-grand-total">
+                <span class="grand-title">Grand Total:</span>
+                <span class="grand-val text-success font-monospace fw-bold">₹{{ grandInwardTotal | number:'1.2-2' }}</span>
+              </div>
             </div>
+          </div>
+
+          <!-- Google Keep-style Note -->
+          <div class="inv-keep-note border rounded-2 p-2 bg-white">
+            <div class="d-flex align-items-center gap-1.5 mb-1 text-secondary fs-9 fw-semibold">
+              <span>Notes / Inward Remarks</span>
+            </div>
+            <textarea 
+              class="form-control border-0 p-1 fs-8 shadow-none" 
+              rows="2" 
+              [(ngModel)]="remarks" 
+              autocomplete="off"
+              placeholder="Write a note (vendor invoice number, delivery instructions, driver details...)"
+              style="resize: none;">
+            </textarea>
           </div>
         </div>
-        <!-- Google Keep-style Note -->
-        <div class="inv-keep-note border rounded-2 p-2 bg-white">
-          <div class="d-flex align-items-center gap-1.5 mb-1 text-secondary fs-9 fw-semibold">
-            <span>Notes / Inward Remarks</span>
-          </div>
-          <textarea 
-            class="form-control border-0 p-1 fs-8 shadow-none" 
-            rows="2" 
-            [(ngModel)]="remarks" 
-            autocomplete="off"
-            placeholder="Write a note (vendor invoice number, delivery instructions, driver details...)"
-            style="resize: none;">
-          </textarea>
+
+        <!-- ══════════════════════════════════════════════════════════════ -->
+        <!-- MOBILE VIEW (< 768px): 3-Step Guided Wizard + Easy Inputs      -->
+        <!-- ══════════════════════════════════════════════════════════════ -->
+        <div class="d-md-none mobile-wizard-body">
+
+          <!-- STEP 1: Info & Bills -->
+          @if (mobileStep === 'details') {
+            <div class="mobile-section-card bg-white border rounded-3 p-3 mb-2.5 shadow-xs">
+              <div class="mb-3">
+                <label class="mobile-field-label">Supplier *</label>
+                <input
+                  type="text"
+                  class="form-control mobile-input fw-semibold"
+                  [(ngModel)]="supplier"
+                  placeholder="Supplier name">
+                
+                @if (recentSuppliers.length > 0) {
+                  <div class="d-flex flex-wrap gap-1.5 mt-2">
+                    @for (sup of recentSuppliers; track sup) {
+                      <button
+                        type="button"
+                        class="supplier-chip"
+                        [class.active]="supplier.trim().toLowerCase() === sup.toLowerCase()"
+                        (click)="selectSupplier(sup)">
+                        {{ sup }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="row g-2.5">
+                <div class="col-6">
+                  <label class="mobile-field-label">Date *</label>
+                  <input type="date" class="form-control mobile-input font-monospace" [(ngModel)]="date">
+                </div>
+                <div class="col-6">
+                  <label class="mobile-field-label">Delivery Cost (₹)</label>
+                  <input
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    step="any"
+                    class="form-control mobile-input text-end font-monospace"
+                    [(ngModel)]="transportCost"
+                    (ngModelChange)="onConsignmentTransportCostChanged()"
+                    placeholder="0">
+                </div>
+              </div>
+            </div>
+
+            <!-- Compact Invoice Upload Card -->
+            <div class="mobile-section-card bg-white border rounded-3 p-3 shadow-xs">
+              <div class="d-flex align-items-center justify-content-between">
+                <div class="fw-bold text-dark fs-8">Invoices</div>
+                <label class="btn btn-sm btn-outline-primary py-1.5 px-3 fs-8 mb-0 cursor-pointer d-inline-flex align-items-center gap-1.5 rounded-pill">
+                  <app-icon name="upload" [size]="14"></app-icon>
+                  <span>{{ uploadedDocs().length > 0 ? 'Add More' : 'Upload' }}</span>
+                  <input type="file" multiple accept="image/*,.pdf" (change)="onFilesSelected($event)" class="d-none">
+                </label>
+              </div>
+
+              @if (uploadedDocs().length > 0) {
+                <div class="d-flex flex-column gap-1.5 mt-2">
+                  @for (doc of uploadedDocs(); track doc.id; let docIdx = $index) {
+                    <div class="file-item-card d-flex align-items-center justify-content-between p-2 bg-light border rounded-2 gap-2">
+                      <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                        <span class="file-icon-badge flex-shrink-0 text-primary bg-primary-subtle p-1 rounded">
+                          <app-icon name="file" [size]="14"></app-icon>
+                        </span>
+                        @if (doc.isEditingName) {
+                          <div class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
+                            <input
+                              type="text"
+                              class="form-control form-control-sm py-1 px-2 fs-8 rename-input flex-grow-1"
+                              [(ngModel)]="doc.tempName"
+                              (keydown.enter)="saveRenameDoc(doc, $event)"
+                              placeholder="File name">
+                            <button type="button" class="btn btn-xs btn-success py-1 px-2" (click)="saveRenameDoc(doc, $event)">
+                              <app-icon name="check" [size]="12"></app-icon>
+                            </button>
+                            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" (click)="cancelRenameDoc(doc, $event)">
+                              <app-icon name="close" [size]="12"></app-icon>
+                            </button>
+                          </div>
+                        } @else {
+                          <span class="fw-semibold text-dark fs-8 text-truncate" (click)="startRenameDoc(doc, $event)">{{ doc.name }}</span>
+                        }
+                      </div>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button" class="btn btn-xs btn-light border p-1.5" (click)="previewDoc(doc, $event)" title="Preview">
+                          <app-icon name="eye" [size]="14"></app-icon>
+                        </button>
+                        <button type="button" class="btn btn-xs btn-light border text-danger p-1.5" (click)="removeDoc(docIdx, $event)" title="Delete">
+                          <app-icon name="trash" [size]="14"></app-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <!-- STEP 2: Items Received -->
+          @if (mobileStep === 'items') {
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div class="fw-bold text-dark fs-8">Items ({{ itemsList.length }})</div>
+              <button type="button" class="btn btn-sm btn-success py-1.5 px-3 rounded-pill d-inline-flex align-items-center gap-1 fs-8 fw-semibold shadow-xs" (click)="addItemRow()">
+                <app-icon name="plus" [size]="14"></app-icon>
+                <span>Add Item</span>
+              </button>
+            </div>
+
+            <div class="d-flex flex-column gap-2">
+              @for (row of itemsList; track $index; let idx = $index) {
+                <div class="mobile-item-card border rounded-3 bg-white shadow-xs" [class.is-expanded]="expandedMobileIdx === idx">
+                  
+                  <!-- Accordion Header (Always visible) -->
+                  <div
+                    class="mobile-card-summary d-flex align-items-center justify-content-between p-2.5 cursor-pointer"
+                    (click)="toggleMobileCard(idx)">
+                    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                      <span class="item-idx-badge">{{ idx + 1 }}</span>
+                      <div class="min-w-0 flex-grow-1">
+                        <div class="fw-bold text-dark fs-8 text-truncate">
+                          {{ row.itemCode ? getItemName(row.itemCode) : 'Select Item' }}
+                        </div>
+                        <div class="text-secondary fs-9 font-monospace">
+                          {{ row.qty || 0 }} {{ getItemUnit(row.itemCode) }} × ₹{{ (row.unitPrice || 0) | number:'1.0-2' }} • {{ row.gstRate }}% GST
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                      <span class="fw-bold text-dark font-monospace fs-8">₹{{ (row.totalWithGst || 0) | number:'1.0-2' }}</span>
+                      <button
+                        type="button"
+                        class="btn btn-xs text-danger p-1 border-0"
+                        (click)="removeItemRow(idx); $event.stopPropagation()"
+                        title="Remove">
+                        <app-icon name="trash" [size]="14"></app-icon>
+                      </button>
+                      <app-icon
+                        [name]="expandedMobileIdx === idx ? 'chevron-up' : 'chevron-down'"
+                        [size]="16"
+                        class="text-secondary">
+                      </app-icon>
+                    </div>
+                  </div>
+
+                  <!-- Expanded Body -->
+                  @if (expandedMobileIdx === idx) {
+                    <div class="p-3 pt-2 border-top">
+                      
+                      <!-- Select Item -->
+                      <div class="mb-2.5">
+                        <label class="mobile-field-label">Item *</label>
+                        <app-item-tree-select
+                          [items]="availableItemsWithStock"
+                          [(selectedCode)]="row.itemCode"
+                          (itemSelected)="onItemSelected(row, $event)"
+                          placeholder="Select Item">
+                        </app-item-tree-select>
+                      </div>
+
+                      <!-- Quantity Stepper -->
+                      <div class="mb-2.5">
+                        <label class="mobile-field-label">Qty ({{ getItemUnit(row.itemCode) }}) *</label>
+                        <div class="qty-stepper-group">
+                          <button type="button" class="qty-step-btn" (click)="stepQty(row, -1)" aria-label="Decrease quantity">−</button>
+                          <input
+                            type="number"
+                            inputmode="decimal"
+                            min="1"
+                            step="any"
+                            class="form-control mobile-input text-center font-monospace fw-bold qty-step-input"
+                            [(ngModel)]="row.qty"
+                            (ngModelChange)="onPriceOrQtyChanged(row)">
+                          <button type="button" class="qty-step-btn" (click)="stepQty(row, 1)" aria-label="Increase quantity">+</button>
+                        </div>
+                      </div>
+
+                      <!-- Smart Price Input -->
+                      <div class="mb-2.5">
+                        <div class="d-flex align-items-center justify-content-between mb-1.5 flex-wrap gap-1">
+                          <label class="mobile-field-label mb-0">Price (₹)</label>
+                          <div class="price-mode-pills" role="group">
+                            <button
+                              type="button"
+                              class="mode-pill"
+                              [class.active]="(row.priceInputMode || 'unit') === 'unit'"
+                              (click)="setPriceMode(row, 'unit')">
+                              Per Unit
+                            </button>
+                            <button
+                              type="button"
+                              class="mode-pill"
+                              [class.active]="row.priceInputMode === 'totalWithGst'"
+                              (click)="setPriceMode(row, 'totalWithGst')">
+                              Total+GST
+                            </button>
+                            <button
+                              type="button"
+                              class="mode-pill"
+                              [class.active]="row.priceInputMode === 'totalExclGst'"
+                              (click)="setPriceMode(row, 'totalExclGst')">
+                              Pre-GST
+                            </button>
+                          </div>
+                        </div>
+
+                        @if ((row.priceInputMode || 'unit') === 'unit') {
+                          <input
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="any"
+                            class="form-control mobile-input text-end font-monospace fw-bold"
+                            [(ngModel)]="row.unitPrice"
+                            (ngModelChange)="onPriceOrQtyChanged(row)"
+                            placeholder="0.00">
+                        } @else if (row.priceInputMode === 'totalWithGst') {
+                          <input
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="any"
+                            class="form-control mobile-input text-end font-monospace fw-bold"
+                            [(ngModel)]="row.totalWithGst"
+                            (ngModelChange)="onTotalWithGstChanged(row)"
+                            placeholder="0.00">
+                        } @else {
+                          <input
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="any"
+                            class="form-control mobile-input text-end font-monospace fw-bold"
+                            [(ngModel)]="row.totalExclGst"
+                            (ngModelChange)="onTotalExclGstChanged(row)"
+                            placeholder="0.00">
+                        }
+                      </div>
+
+                      <!-- GST % Quick-Tap Chips -->
+                      <div class="mb-2.5">
+                        <label class="mobile-field-label">GST %</label>
+                        <div class="gst-chips-row">
+                          @for (g of gstOptions; track g) {
+                            <button
+                              type="button"
+                              class="gst-chip"
+                              [class.active]="+row.gstRate === g"
+                              (click)="row.gstRate = g; onPriceOrQtyChanged(row)">
+                              {{ g }}%
+                            </button>
+                          }
+                        </div>
+                      </div>
+
+                      <!-- Compact Calculated Footer -->
+                      <div class="mobile-calc-strip rounded-2 px-2.5 py-2 d-flex justify-content-between align-items-center">
+                        <span class="fs-9 fw-semibold text-secondary">
+                          Landed/unit: <strong class="text-success font-monospace">₹{{ (row.costPerUnit || 0) | number:'1.2-2' }}</strong>
+                        </span>
+                        <span class="fs-9 fw-semibold text-secondary">
+                          Total+GST: <strong class="text-dark font-monospace">₹{{ (row.totalWithGst || 0) | number:'1.2-2' }}</strong>
+                        </span>
+                      </div>
+
+                      <!-- Delivery Share Override Toggle -->
+                      <div class="mt-2">
+                        <button
+                          type="button"
+                          class="btn btn-link btn-sm p-0 text-decoration-none fs-9 text-secondary d-inline-flex align-items-center gap-1"
+                          (click)="row.showBreakdown = !row.showBreakdown">
+                          <span>Delivery: ₹{{ (row.deliveryShare || 0) | number:'1.2-2' }}</span>
+                          <app-icon [name]="row.showBreakdown ? 'chevron-up' : 'chevron-down'" [size]="12"></app-icon>
+                        </button>
+
+                        @if (row.showBreakdown) {
+                          <div class="mt-1.5 d-flex align-items-center gap-2">
+                            <input
+                              type="number"
+                              inputmode="decimal"
+                              min="0"
+                              step="any"
+                              class="form-control mobile-input text-end font-monospace flex-grow-1"
+                              [class.border-primary]="row.isDeliveryManual"
+                              [(ngModel)]="row.deliveryShare"
+                              (ngModelChange)="onDeliveryShareInput(row)"
+                              placeholder="0.00">
+                            @if (row.isDeliveryManual) {
+                              <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" (click)="resetRowDeliveryToAuto(row)">
+                                Auto
+                              </button>
+                            }
+                          </div>
+                        }
+                      </div>
+
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (itemsList.length === 0) {
+                <div class="text-center py-4 text-muted fs-8 border rounded-3 bg-white">
+                  No items added
+                </div>
+              }
+            </div>
+          }
+
+          <!-- STEP 3: Review & Save -->
+          @if (mobileStep === 'review') {
+            <div class="mobile-section-card bg-white border rounded-3 p-3 mb-2.5 shadow-xs">
+              <div class="d-flex justify-content-between align-items-start pb-2.5 mb-2.5 border-bottom">
+                <div>
+                  <div class="text-muted fs-9 text-uppercase fw-semibold">Supplier</div>
+                  <div class="fw-bold text-dark fs-7">{{ supplier || 'Not entered' }}</div>
+                </div>
+                <div class="text-end">
+                  <div class="text-muted fs-9 text-uppercase fw-semibold">Date</div>
+                  <div class="fw-semibold text-dark fs-8 font-monospace">{{ date }}</div>
+                </div>
+              </div>
+
+              <!-- Items Summary List -->
+              <div class="text-muted fs-9 text-uppercase fw-semibold mb-1.5">Items ({{ itemsList.length }})</div>
+              <div class="d-flex flex-column gap-1.5 mb-3">
+                @for (row of itemsList; track $index) {
+                  <div class="d-flex justify-content-between align-items-center py-1.5 border-bottom border-light">
+                    <div class="min-w-0 pe-2">
+                      <div class="fw-semibold text-dark fs-8 text-truncate">{{ getItemName(row.itemCode) }}</div>
+                      <div class="text-secondary fs-9 font-monospace">
+                        {{ row.qty }} {{ getItemUnit(row.itemCode) }} • Landed ₹{{ row.costPerUnit | number:'1.2-2' }}/unit
+                      </div>
+                    </div>
+                    <div class="fw-bold text-dark font-monospace fs-8 flex-shrink-0">
+                      ₹{{ row.totalWithGst | number:'1.2-2' }}
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Valuation Totals -->
+              <div class="summary-valuation-bar rounded-3 p-2.5 border">
+                <div class="summary-metrics-grid">
+                  <div class="metric-row">
+                    <span class="metric-title">Material</span>
+                    <span class="metric-val text-dark font-monospace fw-semibold">₹{{ totalMaterialCost | number:'1.2-2' }}</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-title">GST</span>
+                    <span class="metric-val text-dark font-monospace fw-semibold">₹{{ totalGst | number:'1.2-2' }}</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-title">Items Total</span>
+                    <span class="metric-val text-dark font-monospace fw-bold">₹{{ totalWithGstAll | number:'1.2-2' }}</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-title">Delivery</span>
+                    <span class="metric-val text-primary font-monospace fw-semibold">₹{{ transportCost | number:'1.2-2' }}</span>
+                  </div>
+                </div>
+
+                <div class="summary-grand-total">
+                  <span class="grand-title">Grand Total</span>
+                  <span class="grand-val text-success font-monospace fw-bold">₹{{ grandInwardTotal | number:'1.2-2' }}</span>
+                </div>
+              </div>
+
+              @if (uploadedDocs().length > 0) {
+                <div class="mt-2.5 text-secondary fs-9 d-flex align-items-center gap-1.5">
+                  <app-icon name="file" [size]="13" class="text-primary"></app-icon>
+                  <span>{{ uploadedDocs().length }} invoice file(s) attached</span>
+                </div>
+              }
+            </div>
+
+            <!-- Notes on Review Step -->
+            <div class="mobile-section-card bg-white border rounded-3 p-3 shadow-xs">
+              <label class="mobile-field-label">Notes</label>
+              <textarea
+                class="form-control mobile-input"
+                rows="2"
+                [(ngModel)]="remarks"
+                autocomplete="off"
+                placeholder="Add note..."
+                style="height: auto !important; min-height: 60px !important;">
+              </textarea>
+            </div>
+          }
+
         </div>
 
       </div>
 
       <!-- Modal Footer -->
-      <div class="modal-footer py-2 px-3 border-top bg-light d-flex justify-content-end gap-2">
-        <button type="button" class="btn btn-sm btn-secondary px-3 fs-8" (click)="onClose()">Cancel</button>
-        <button 
-          type="button" 
-          class="btn btn-sm btn-success px-4 fw-semibold fs-8 d-inline-flex align-items-center gap-1" 
-          (click)="submitStockIn()" 
-          [disabled]="isSubmitting">
-          <app-icon *ngIf="!isSubmitting" name="check" [size]="13"></app-icon>
-          <span>{{ isSubmitting ? (editConsignment ? 'Updating...' : 'Recording...') : (editConsignment ? 'Update Consignment' : 'Confirm Stock In') }}</span>
-        </button>
+      <div class="modal-footer py-2 px-3 border-top bg-light">
+        <!-- Desktop Footer -->
+        <div class="d-none d-md-flex w-100 justify-content-end gap-2">
+          <button type="button" class="btn btn-sm btn-secondary px-3 fs-8" (click)="onClose()">Cancel</button>
+          <button 
+            type="button" 
+            class="btn btn-sm btn-success px-4 fw-semibold fs-8 d-inline-flex align-items-center gap-1" 
+            (click)="submitStockIn()" 
+            [disabled]="isSubmitting">
+            <app-icon *ngIf="!isSubmitting" name="check" [size]="13"></app-icon>
+            <span>{{ isSubmitting ? (editConsignment ? 'Updating...' : 'Recording...') : (editConsignment ? 'Update Consignment' : 'Confirm Stock In') }}</span>
+          </button>
+        </div>
+
+        <!-- Mobile Sticky Wizard Footer -->
+        <div class="d-flex d-md-none flex-column w-100 gap-1.5">
+          <div class="d-flex justify-content-between align-items-center px-0.5">
+            <span class="text-secondary fs-9 fw-semibold">{{ itemsList.length }} item(s)</span>
+            <span class="fs-8 fw-bold text-dark">
+              Total: <span class="text-success font-monospace">₹{{ grandInwardTotal | number:'1.2-2' }}</span>
+            </span>
+          </div>
+
+          <div class="d-flex gap-2 w-100">
+            @if (mobileStep === 'details') {
+              <button type="button" class="btn btn-outline-secondary mobile-footer-btn" (click)="onClose()">Cancel</button>
+              <button type="button" class="btn btn-primary mobile-footer-btn fw-semibold" (click)="nextMobileStep()">
+                Next: Items →
+              </button>
+            } @else if (mobileStep === 'items') {
+              <button type="button" class="btn btn-outline-secondary mobile-footer-btn" (click)="prevMobileStep()">
+                ← Info
+              </button>
+              <button type="button" class="btn btn-primary mobile-footer-btn fw-semibold" (click)="nextMobileStep()">
+                Review &amp; Save →
+              </button>
+            } @else {
+              <button type="button" class="btn btn-outline-secondary mobile-footer-btn" (click)="prevMobileStep()">
+                ← Items
+              </button>
+              <button
+                type="button"
+                class="btn btn-success mobile-footer-btn fw-bold d-inline-flex align-items-center justify-content-center gap-1.5"
+                (click)="submitStockIn()"
+                [disabled]="isSubmitting">
+                <app-icon *ngIf="!isSubmitting" name="check" [size]="15"></app-icon>
+                <span>{{ isSubmitting ? 'Saving...' : (editConsignment ? 'Update' : 'Confirm Save') }}</span>
+              </button>
+            }
+          </div>
+        </div>
       </div>
 
     </div>
