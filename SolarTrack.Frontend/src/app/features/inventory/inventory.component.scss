@@ -598,6 +598,18 @@
 .fs-8 {
   font-size: 0.78rem;
 }
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.sortable-date-th {
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: #e2e8f0 !important;
+  }
+}
+
 .doc-dropdown-popover {
   position: absolute;
   top: calc(100% + 4px);

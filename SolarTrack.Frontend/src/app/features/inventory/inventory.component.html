@@ -822,7 +822,15 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-nowrap">Date</th>
+              <th
+                class="text-nowrap cursor-pointer user-select-none sortable-date-th"
+                (click)="toggleDispatchDateSort()"
+                title="Click to sort by Date">
+                <span class="d-inline-flex align-items-center gap-1">
+                  <span>Date</span>
+                  <app-icon [name]="dispatchDateSort() === 'desc' ? 'chevron-down' : 'chevron-up'" [size]="13" class="text-primary"></app-icon>
+                </span>
+              </th>
               <th>Site</th>
               <th class="text-nowrap">Vehicle</th>
               <th class="text-end text-nowrap">Distance</th>
@@ -947,7 +955,15 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-nowrap">Date</th>
+              <th
+                class="text-nowrap cursor-pointer user-select-none sortable-date-th"
+                (click)="toggleInwardDateSort()"
+                title="Click to sort by Date">
+                <span class="d-inline-flex align-items-center gap-1">
+                  <span>Date</span>
+                  <app-icon [name]="inwardDateSort() === 'desc' ? 'chevron-down' : 'chevron-up'" [size]="13" class="text-primary"></app-icon>
+                </span>
+              </th>
               <th>Supplier</th>
               <th class="text-end text-nowrap">Grand Total</th>
               <th class="text-center text-nowrap d-none d-md-table-cell">Document</th>

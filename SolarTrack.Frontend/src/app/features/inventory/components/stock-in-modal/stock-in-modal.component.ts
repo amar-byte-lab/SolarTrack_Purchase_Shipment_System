@@ -221,7 +221,7 @@ export class StockInModalComponent implements OnChanges {
             deliveryShare: 0,
             deliveryPercent: 0,
             isDeliveryManual: false,
-            costPerUnit: Math.round(bp * 1.18 * 100) / 100
+            costPerUnit: bp
           });
         }
       });
@@ -257,7 +257,7 @@ export class StockInModalComponent implements OnChanges {
       deliveryShare: 0,
       deliveryPercent: 0,
       isDeliveryManual: false,
-      costPerUnit: Math.round(bp * 1.18 * 100) / 100,
+      costPerUnit: bp,
       priceInputMode: 'unit',
       showBreakdown: false
     });
@@ -491,15 +491,15 @@ export class StockInModalComponent implements OnChanges {
       r.deliveryShare = share;
     });
 
-    // Compute deliveryPercent and effective costPerUnit for all items
+    // Compute deliveryPercent and effective costPerUnit (Pre-GST unit cost + delivery share) for all items
     const currentTotalDelivery = Math.max(1, Number(this.transportCost) || 1);
     this.itemsList.forEach(r => {
       const q = Math.max(0, Number(r.qty) || 0);
       r.deliveryPercent = Math.round(((Number(r.deliveryShare) || 0) / currentTotalDelivery) * 1000) / 10;
       if (q > 0) {
-        r.costPerUnit = Math.round(((Number(r.totalWithGst) + (Number(r.deliveryShare) || 0)) / q) * 100) / 100;
+        r.costPerUnit = Math.round(((Number(r.totalExclGst) + (Number(r.deliveryShare) || 0)) / q) * 100) / 100;
       } else {
-        r.costPerUnit = Number(r.costWithGst) || 0;
+        r.costPerUnit = Number(r.unitPrice) || 0;
       }
     });
   }

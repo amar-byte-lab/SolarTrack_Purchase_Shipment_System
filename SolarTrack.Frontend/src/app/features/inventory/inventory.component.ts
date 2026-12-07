@@ -188,33 +188,55 @@ export class InventoryComponent implements OnInit {
     });
   });
 
+  // Date Sorting for Dispatches & Inwards
+  dispatchDateSort = signal<'desc' | 'asc'>('desc');
+  inwardDateSort = signal<'desc' | 'asc'>('desc');
+
+  toggleDispatchDateSort(): void {
+    this.dispatchDateSort.update(dir => dir === 'desc' ? 'asc' : 'desc');
+  }
+
+  toggleInwardDateSort(): void {
+    this.inwardDateSort.update(dir => dir === 'desc' ? 'asc' : 'desc');
+  }
+
+  private sortByDate<T extends { date: string }>(rows: T[], dir: 'desc' | 'asc'): T[] {
+    return [...rows].sort((a, b) => {
+      const tA = a.date ? new Date(a.date).getTime() : 0;
+      const tB = b.date ? new Date(b.date).getTime() : 0;
+      return dir === 'desc' ? tB - tA : tA - tB;
+    });
+  }
+
   // Filtered Dispatches
   filteredDispatches = computed(() => {
     let list = this.invService.groupedDispatches();
     const query = this.searchTerm().trim().toLowerCase();
-    if (!query) return list;
-
-    return list.filter(g =>
-      (g.siteName || '').toLowerCase().includes(query) ||
-      (g.vehicle || '').toLowerCase().includes(query) ||
-      (g.remarks || '').toLowerCase().includes(query) ||
-      g.items.some(i => (i.itemName || '').toLowerCase().includes(query) || (i.itemCode || '').toLowerCase().includes(query)) ||
-      g.customerAllocations.some(c => (c.customerName || '').toLowerCase().includes(query))
-    );
+    if (query) {
+      list = list.filter(g =>
+        (g.siteName || '').toLowerCase().includes(query) ||
+        (g.vehicle || '').toLowerCase().includes(query) ||
+        (g.remarks || '').toLowerCase().includes(query) ||
+        g.items.some(i => (i.itemName || '').toLowerCase().includes(query) || (i.itemCode || '').toLowerCase().includes(query)) ||
+        g.customerAllocations.some(c => (c.customerName || '').toLowerCase().includes(query))
+      );
+    }
+    return this.sortByDate(list, this.dispatchDateSort());
   });
 
   // Filtered Inwards
   filteredInwards = computed(() => {
     let list = this.invService.groupedInwards();
     const query = this.searchTerm().trim().toLowerCase();
-    if (!query) return list;
-
-    return list.filter(g =>
-      (g.supplier || '').toLowerCase().includes(query) ||
-      (g.location || '').toLowerCase().includes(query) ||
-      (g.remarks || '').toLowerCase().includes(query) ||
-      g.items.some(i => (i.itemName || '').toLowerCase().includes(query) || (i.itemCode || '').toLowerCase().includes(query))
-    );
+    if (query) {
+      list = list.filter(g =>
+        (g.supplier || '').toLowerCase().includes(query) ||
+        (g.location || '').toLowerCase().includes(query) ||
+        (g.remarks || '').toLowerCase().includes(query) ||
+        g.items.some(i => (i.itemName || '').toLowerCase().includes(query) || (i.itemCode || '').toLowerCase().includes(query))
+      );
+    }
+    return this.sortByDate(list, this.inwardDateSort());
   });
 
   ngOnInit(): void {
