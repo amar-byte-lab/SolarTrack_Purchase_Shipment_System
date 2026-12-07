@@ -23,6 +23,7 @@ export interface ApplianceItem {
   dayBackupHours?: number;
   nightBackupHours?: number;
   isHeavy?: boolean;
+  loadType?: 'normal' | 'motor'; // 'normal' (1.25x factor) or 'motor' (2.5x factor)
   ratedWatts?: number;
   acTon?: string;
   acType?: 'inverter' | 'non-inverter';
@@ -282,6 +283,59 @@ export interface SystemCostEstimation {
   totalCost: number;
 }
 
+export interface SizingCalculationDetail {
+  // System Type & Energy inputs
+  systemType: SystemType;
+  eDayKwh: number;
+  eNightKwh: number;
+  eBackupKwh: number;
+  eTotalKwh: number;
+  
+  // 1. Battery Specification Calculations
+  batteryFormulaTitle: string;
+  batteryFormulaDesc: string;
+  batteryCalculationStep: string;
+  
+  // Li Specs (DOD = 0.9, Volt = 51.2)
+  dodLi: number;
+  voltLi: number;
+  bCapacityLiKwh: number; // Etotal / (0.9 * DOD)
+  bSizeLiAh: number; // (Bcapacity * 1000) / Volt
+  recommendedLiPack: string;
+  recommendedLiAh: number;
+  
+  // Tubular Specs (DOD = 0.6, Volt = 48)
+  dodTubular: number;
+  voltTubular: number;
+  bCapacityTubularKwh: number; // Etotal / (0.9 * DOD)
+  bSizeTubularAh: number; // (Bcapacity * 1000) / Volt
+  recommendedTubularBank: string;
+  recommendedTubularAh: number;
+  recommendedTubularUnits: number;
+
+  // 2. Inverter Specification Calculations
+  normalWatts: number;
+  motorWatts: number;
+  loadWatts: number; // (Normal_Watt * 1.25) + (Motor_Watt * 2.5)
+  loadKw: number; // Load_Watt / 1000
+  
+  monthlyUnits: number;
+  solarKw: number; // Monthly_Units / 120
+  
+  invKw: number; // Ongrid: Solar_kW; Without Solar: Load_kW; Offgrid & Hybrid: Higher of (Load_kW or Solar_kW)
+  invKva: number; // Inv_kW / 0.8
+  inverterFormulaTitle: string;
+  inverterFormulaDesc: string;
+  inverterCalculationStep: string;
+  
+  systemDcVoltage: number; // Inv <= 1.5 kVA: 12V | 2 - 3 kVA: 24V | 3 - 6 kVA: 48V
+  voltageRuleDesc: string;
+  
+  recommendedInverterKva: number;
+  recommendedInverterKw: number;
+  recommendedInverterDesc: string;
+}
+
 export interface FullSizingResult {
   systemType: SystemType;
   systemLabel: string;
@@ -325,4 +379,5 @@ export interface FullSizingResult {
   operatingAdvisory?: OperatingAdvisory;
   batteryReserveAdvisory?: BatteryReserveAdvisory;
   costEstimation?: SystemCostEstimation;
+  calculationDetail: SizingCalculationDetail;
 }

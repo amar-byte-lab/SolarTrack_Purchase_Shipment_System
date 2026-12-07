@@ -249,10 +249,9 @@ export const WORKFLOW_STAGES = [
   { key: 'AgreementDate', name: 'Agreement', num: 2, colorClass: 'stage-tag-2' },
   { key: 'MaterialDispatchedDate', name: 'Dispatched', num: 3, colorClass: 'stage-tag-3' },
   { key: 'InstallationDate', name: 'Installation', num: 4, colorClass: 'stage-tag-4' },
-  { key: 'NetMeter', name: 'NetMeter', num: 5, colorClass: 'stage-tag-5' },
-  { key: 'InspectionDate', name: 'Inspection', num: 6, colorClass: 'stage-tag-6' },
-  { key: 'MeterConnectedDate', name: 'Connection', num: 7, colorClass: 'stage-tag-7' },
-  { key: 'CommissioningDate', name: 'Subsidy', num: 8, colorClass: 'stage-tag-8' }
+  { key: 'InspectionDate', name: 'Inspection', num: 5, colorClass: 'stage-tag-6' },
+  { key: 'MeterConnectedDate', name: 'Connection', num: 6, colorClass: 'stage-tag-7' },
+  { key: 'CommissioningDate', name: 'Subsidy', num: 7, colorClass: 'stage-tag-8' }
 ];
 
 export function getRowHighestStageIdx(r: any): number {
@@ -262,13 +261,11 @@ export function getRowHighestStageIdx(r: any): number {
       work = JSON.parse(r.BrokerNumber.split('|work:')[1].split('|')[0]) || {};
     } catch (e) {}
   }
-  const isNm = Boolean(r.NetMeterPaid === true || r.NetMeterPaid === 'true' || r.NetMeterPaid === 1 || r.NetMeterDate || work.NetMeterDate);
   const stages = [
     Boolean(r.LoginDate || work.LoginDate),
     Boolean(r.AgreementDate || work.AgreementDate),
     Boolean(r.MaterialDispatchedDate || work.MaterialDispatchedDate),
     Boolean(r.InstallationDate || work.InstallationDate),
-    isNm,
     Boolean(r.InspectionDate || work.InspectionDate),
     Boolean(r.MeterConnectedDate || work.MeterConnectedDate),
     Boolean(r.CommissioningDate || work.CommissioningDate)

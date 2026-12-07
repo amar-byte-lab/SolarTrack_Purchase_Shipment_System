@@ -55,6 +55,23 @@
         </div>
       </div>
 
+      <!-- NetMeter Column Toggle Checkbox (with paid count in brackets) -->
+      <label
+        class="form-check form-check-inline mb-0 d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 border bg-white cursor-pointer netmeter-filter-check"
+        [class.active]="summaryService.showNetMeterColumn()"
+        for="chk_sum_netmeter_paid"
+        title="Show/hide NetMeter column in table">
+        <input
+          class="form-check-input m-0 cursor-pointer"
+          type="checkbox"
+          id="chk_sum_netmeter_paid"
+          [checked]="summaryService.showNetMeterColumn()"
+          (change)="toggleNetMeterColumn($any($event.target).checked)">
+        <span class="fs-8 fw-semibold text-nowrap">
+          NetMeter Paid ({{ summaryService.netMeterPaidCount() }})
+        </span>
+      </label>
+
       <button 
         type="button" 
         class="btn btn-sm btn-link text-muted text-decoration-none py-1 px-1.5 fs-8" 
@@ -88,7 +105,7 @@
     </ng-container>
   </div>
 
-  <!-- Row 3: Workflow Stage Filters (All 8 Stages) (Horizontal Scrollable Strip) -->
+  <!-- Row 3: Workflow Stage Filters (Horizontal Scrollable Strip) -->
   <div class="mw-chips-scroll-strip mw-stage-strip mb-1 d-flex gap-1 overflow-auto py-0.5">
     <ng-container *ngFor="let s of summaryService.stageStats()">
       <button 
@@ -123,7 +140,6 @@
       [class.pay-tag-full]="p.key === 'FullyPaid'"
       [class.pay-tag-partial]="p.key === 'PartiallyPaid'"
       [class.pay-tag-unpaid]="p.key === 'Unpaid'"
-      [class.pay-tag-netmeter]="p.key === 'NetMeterPaid'"
       [class.active]="p.active"
       (click)="togglePaymentFilter(p.key)">
       {{ p.label }}

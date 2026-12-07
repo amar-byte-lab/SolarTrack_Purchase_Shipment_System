@@ -58,7 +58,7 @@ export class SummaryTableComponent {
 
   // Status Edit column state
   editingStatusSlNo = signal<number | null>(null);
-  statusEditDrafts: { [slNo: number]: { status: string; netMeterInput: string } } = {};
+  statusEditDrafts: { [slNo: number]: string } = {};
   savingStatusSlNos = signal<Set<number>>(new Set());
 
   // Customer Cost column state
@@ -71,12 +71,16 @@ export class SummaryTableComponent {
   pendingEditDrafts: { [slNo: number]: number | string } = {};
   savingPendingSlNos = signal<Set<number>>(new Set());
 
+  // NetMeter inline column state (shown when NetMeter checkbox is checked)
+  editingNetMeterSlNo = signal<number | null>(null);
+  netMeterDrafts: { [slNo: number]: number | string } = {};
+  savingNetMeterSlNos = signal<Set<number>>(new Set());
+
   readonly statusOptions: string[] = [
     'Login',
     'Agreement',
     'Dispatched',
     'Installation',
-    'Net Meter',
     'Inspection',
     'Connection',
     'Subsidy'
@@ -196,7 +200,8 @@ export class SummaryTableComponent {
 
   get visibleColumnsCount(): number {
     const actionsCount = this.authService.isAdmin() ? 1 : 0;
-    return this.summaryService.columns().filter(c => c.visible).length + actionsCount;
+    const netMeterColCount = this.summaryService.showNetMeterColumn() ? 1 : 0;
+    return this.summaryService.columns().filter(c => c.visible).length + actionsCount + netMeterColCount;
   }
 
   // Status Edit column helpers
@@ -210,35 +215,16 @@ export class SummaryTableComponent {
 
   getStatusDraftValue(item: SummaryTableRow): string {
     const draft = this.statusEditDrafts[item.slNo];
-    if (draft) return draft.status;
-    const stage = item.stageName;
-    return (stage === 'NetMeter' || stage === 'Net Meter') ? 'Net Meter' : stage;
+    if (draft) return draft;
+    return item.stageName;
   }
 
   onStatusSelectChange(slNo: number, newStatus: string): void {
-    if (!this.statusEditDrafts[slNo]) {
-      this.statusEditDrafts[slNo] = { status: newStatus, netMeterInput: '' };
-    } else {
-      this.statusEditDrafts[slNo].status = newStatus;
-    }
-  }
-
-  isNetMeterSelected(slNo: number): boolean {
-    const st = this.statusEditDrafts[slNo]?.status;
-    return st === 'Net Meter' || st === 'NetMeter';
+    this.statusEditDrafts[slNo] = newStatus;
   }
 
   startStatusEdit(item: SummaryTableRow): void {
-    const rawVal = item.stageName;
-    const normalized = (rawVal === 'NetMeter' || rawVal === 'Net Meter') ? 'Net Meter' : rawVal;
-    const nmPayment = item.row.NetMeterPayment != null && (item.row.NetMeterPayment as any) !== '' 
-      ? String(item.row.NetMeterPayment) 
-      : (item.fin?.meter ? String(item.fin.meter) : '');
-
-    this.statusEditDrafts[item.slNo] = {
-      status: normalized,
-      netMeterInput: nmPayment
-    };
+    this.statusEditDrafts[item.slNo] = item.stageName;
     this.editingStatusSlNo.set(item.slNo);
   }
 
@@ -251,14 +237,14 @@ export class SummaryTableComponent {
 
   saveStatusEdit(item: SummaryTableRow): void {
     const slNo = item.slNo;
-    const draft = this.statusEditDrafts[slNo];
-    if (!draft) return;
+    const newStatus = this.statusEditDrafts[slNo];
+    if (!newStatus) return;
 
     const currentSaving = new Set(this.savingStatusSlNos());
     currentSaving.add(slNo);
     this.savingStatusSlNos.set(currentSaving);
 
-    this.summaryService.updateWorkflowStatus(slNo, draft.status, draft.netMeterInput).subscribe({
+    this.summaryService.updateWorkflowStatus(slNo, newStatus).subscribe({
       next: () => {
         const saving = new Set(this.savingStatusSlNos());
         saving.delete(slNo);
@@ -270,7 +256,7 @@ export class SummaryTableComponent {
         const month = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
         const dateStr = `${day}-${month}-${year}`;
-        this.toastService.success(`Status updated to "${draft.status}" with date (${dateStr}) successfully!`);
+        this.toastService.success(`Status updated to "${newStatus}" with date (${dateStr}) successfully!`);
         this.summaryService.loadAllData().subscribe();
       },
       error: (err) => {
@@ -394,6 +380,68 @@ export class SummaryTableComponent {
         saving.delete(slNo);
         this.savingPendingSlNos.set(saving);
         this.toastService.error('Error updating pending amount: ' + (err.message || 'Server error'));
+      }
+    });
+  }
+
+  // NetMeter inline column helpers
+  isNetMeterEditing(slNo: number): boolean {
+    return this.editingNetMeterSlNo() === slNo;
+  }
+
+  isSavingNetMeter(slNo: number): boolean {
+    return this.savingNetMeterSlNos().has(slNo);
+  }
+
+  startNetMeterEdit(item: SummaryTableRow): void {
+    this.netMeterDrafts[item.slNo] = item.fin.meter;
+    this.editingNetMeterSlNo.set(item.slNo);
+  }
+
+  cancelNetMeterEdit(slNo: number): void {
+    delete this.netMeterDrafts[slNo];
+    if (this.editingNetMeterSlNo() === slNo) {
+      this.editingNetMeterSlNo.set(null);
+    }
+  }
+
+  saveNetMeterRow(item: SummaryTableRow): void {
+    const slNo = item.slNo;
+    const rawVal = this.netMeterDrafts[slNo];
+    const amount = (rawVal === '' || rawVal === null || rawVal === undefined) ? 0 : Number(rawVal);
+    if (isNaN(amount) || amount < 0) {
+      this.toastService.warning('Please enter a valid NetMeter amount.');
+      return;
+    }
+
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const today = `${year}-${month}-${day}`;
+
+    const isPaid = amount > 0;
+    const dateVal = isPaid ? (item.row.NetMeterDate || today) : '';
+
+    const currentSaving = new Set(this.savingNetMeterSlNos());
+    currentSaving.add(slNo);
+    this.savingNetMeterSlNos.set(currentSaving);
+
+    this.summaryService.saveNetMeter(slNo, amount, dateVal, isPaid).subscribe({
+      next: () => {
+        const saving = new Set(this.savingNetMeterSlNos());
+        saving.delete(slNo);
+        this.savingNetMeterSlNos.set(saving);
+
+        this.cancelNetMeterEdit(slNo);
+        this.toastService.success(`NetMeter updated to ${this.fmtCurr(amount)} successfully!`);
+        this.summaryService.loadAllData().subscribe();
+      },
+      error: (err) => {
+        const saving = new Set(this.savingNetMeterSlNos());
+        saving.delete(slNo);
+        this.savingNetMeterSlNos.set(saving);
+        this.toastService.error('Error updating NetMeter: ' + (err.message || 'Server error'));
       }
     });
   }

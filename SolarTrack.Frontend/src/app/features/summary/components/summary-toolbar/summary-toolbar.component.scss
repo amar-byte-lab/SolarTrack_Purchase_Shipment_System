@@ -194,6 +194,30 @@
   }
 }
 
+.netmeter-filter-check {
+  min-height: 29px;
+  border-color: #cbd5e1 !important;
+  color: #2b3820;
+  transition: all 0.18s var(--st-ease-spring);
+  user-select: none;
+
+  &:hover {
+    border-color: var(--st-primary) !important;
+    background-color: rgba(255, 69, 0, 0.04) !important;
+  }
+
+  &.active {
+    background-color: rgba(255, 69, 0, 0.1) !important;
+    border-color: var(--st-primary) !important;
+    color: var(--st-primary);
+  }
+
+  .form-check-input:checked {
+    background-color: var(--st-primary);
+    border-color: var(--st-primary);
+  }
+}
+
 .sum-partner-dropdown-menu {
   position: absolute;
   top: 100%;

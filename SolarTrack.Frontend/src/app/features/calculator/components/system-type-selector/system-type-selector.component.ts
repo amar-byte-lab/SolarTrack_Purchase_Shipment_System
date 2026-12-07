@@ -21,29 +21,29 @@ export class SystemTypeSelectorComponent {
   readonly currentSystemMeta = computed(() => {
     const type = this.calc.systemType();
     switch (type) {
-      case 'off-grid':
-        return {
-          title: 'Off-Grid Solar',
-          desc: 'Solar with battery storage for off-grid power.'
-        };
-      case 'on-grid':
-        return {
-          title: 'On-Grid Solar',
-          desc: 'Direct grid-tied net-metering solar without batteries.'
-        };
       case 'hybrid':
         return {
           title: 'Hybrid Solar',
           desc: 'Solar + Grid + Battery backup combined smartly.'
         };
+      case 'off-grid':
+        return {
+          title: 'Offgrid Solar',
+          desc: '100% Autonomous Solar with battery storage (Off-Grid).'
+        };
+      case 'on-grid':
+        return {
+          title: 'Ongrid Solar',
+          desc: 'Direct grid-tied net-metering solar without batteries.'
+        };
       case 'without-solar':
         return {
-          title: 'Without Solar (Home UPS)',
-          desc: 'Inverter + Battery bank for power backup from grid.'
+          title: 'UPS / Normal (Without Solar)',
+          desc: 'Grid-charged Inverter & Battery backup (Home UPS).'
         };
       default:
         return {
-          title: 'Off-Grid Solar',
+          title: 'Offgrid Solar',
           desc: 'Solar with battery storage for off-grid power.'
         };
     }

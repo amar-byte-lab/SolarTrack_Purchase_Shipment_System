@@ -96,6 +96,10 @@ export class SummaryToolbarComponent {
     }
   }
 
+  toggleNetMeterColumn(checked: boolean): void {
+    this.summaryService.showNetMeterColumn.set(checked);
+  }
+
   clearFilters(): void {
     this.summaryService.searchText.set('');
     this.summaryService.selectedPartners.set([]);

@@ -194,7 +194,7 @@ export class CostAnalysisComponent implements OnInit {
     const district = this.selectedDistrict();
 
     let total = 0;
-    const stageCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+    const stageCounts = new Array(WORKFLOW_STAGES.length).fill(0);
 
     all.forEach(r => {
       if (excluded.has(r.slNo)) return;
@@ -223,7 +223,7 @@ export class CostAnalysisComponent implements OnInit {
       }
 
       total++;
-      if (r.stageIdx >= 0 && r.stageIdx < 8) {
+      if (r.stageIdx >= 0 && r.stageIdx < WORKFLOW_STAGES.length) {
         stageCounts[r.stageIdx]++;
       }
     });

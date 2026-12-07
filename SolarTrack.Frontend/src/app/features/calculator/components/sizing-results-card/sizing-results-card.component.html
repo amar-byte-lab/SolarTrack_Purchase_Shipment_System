@@ -67,6 +67,162 @@
     }
   </div>
 
+  <!-- ============================================================== -->
+  <!-- STEP-BY-STEP ENGINEERING CALCULATION & RECOMMENDATIONS PANEL    -->
+  <!-- ============================================================== -->
+  <div class="card border border-primary-subtle rounded-3 p-3 p-md-3.5 mb-3 shadow-2xs bg-white" id="secSizingCalculationDetails">
+    <!-- Panel Header -->
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 mb-2.5 border-bottom">
+      <div class="d-flex align-items-center gap-2">
+        <span class="fs-5">📐</span>
+        <div>
+          <h6 class="fw-bold text-dark mb-0 fs-6">Sizing Engineering Calculation & Formula Breakdown (ଗଣନା ବିବରଣୀ)</h6>
+          <span class="text-muted fs-8">Detailed mathematical calculation formulas & recommended equipment sizing</span>
+        </div>
+      </div>
+      <span class="badge bg-primary text-white fs-8 py-1.5 px-2.5">
+        {{ calc.result().systemLabel }}
+      </span>
+    </div>
+
+    <div class="row g-3">
+      <!-- 1. BATTERY SPECIFICATION CALCULATION -->
+      <div class="col-lg-6 col-12">
+        <div class="p-3 bg-light rounded-3 border h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
+              <span class="fw-bold text-success fs-7">
+                🔋 1. Battery Specification Calculation
+              </span>
+              <span class="badge bg-success-subtle text-success fs-9 border border-success-subtle">
+                {{ calc.result().calculationDetail.batteryFormulaTitle }}
+              </span>
+            </div>
+
+            @if (calc.systemType() === 'on-grid') {
+              <div class="p-3 bg-white rounded-2 border text-center text-muted fs-8 my-2">
+                <span class="fs-4 d-block mb-1">⚡</span>
+                <strong class="text-dark d-block">Zero Battery Required for On-Grid Solar</strong>
+                <span>All daytime solar generation directly offsets grid consumption or exports via net-metering.</span>
+              </div>
+            } @else {
+              <!-- Formula Box -->
+              <div class="p-2.5 bg-white rounded-2 border mb-2 font-mono fs-8">
+                <div class="text-muted fs-9 fw-semibold mb-1">Total Daily Storage Energy (Etotal):</div>
+                <div class="text-success fw-bold fs-7 mb-1">{{ calc.result().calculationDetail.batteryFormulaDesc }}</div>
+                <div class="text-secondary fs-9">{{ calc.result().calculationDetail.batteryCalculationStep }}</div>
+              </div>
+
+              <!-- Capacity & Sizing Formulas -->
+              <div class="p-2.5 bg-white rounded-2 border mb-2.5 font-mono fs-8">
+                <div class="text-muted fs-9 fw-semibold mb-1">Capacity & Ah Calculation Formulas:</div>
+                <div class="text-dark fw-bold mb-1">Bcapacity (in kWh) = Etotal / (0.9 × DOD)</div>
+                <div class="text-dark fw-bold">Bsize in Ah = (Bcapacity × 1000) / Volt</div>
+              </div>
+
+              <!-- Options Grid: Li vs Tubular -->
+              <div class="row g-2">
+                <!-- Option A: Lithium (Li) -->
+                <div class="col-12 col-sm-6">
+                  <div class="p-2.5 bg-success-subtle rounded-2 border border-success-subtle h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                      <strong class="text-success fs-8">Option A: Lithium (Li)</strong>
+                      <span class="badge bg-success text-white fs-9">DOD: 90%</span>
+                    </div>
+                    <ul class="list-unstyled fs-8 mb-2 d-flex flex-column gap-1 text-dark font-mono">
+                      <li>• DOD = 0.9 | Volt = 51.2V</li>
+                      <li>• Bcapacity = <strong>{{ calc.result().calculationDetail.bCapacityLiKwh }} kWh</strong></li>
+                      <li>• Bsize = <strong>{{ calc.result().calculationDetail.bSizeLiAh }} Ah</strong></li>
+                    </ul>
+                    <div class="pt-1.5 border-top border-success-subtle">
+                      <span class="fs-9 text-muted d-block">Recommended Li Pack:</span>
+                      <strong class="text-dark fs-8 d-block">{{ calc.result().calculationDetail.recommendedLiPack }}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Option B: Tubular -->
+                <div class="col-12 col-sm-6">
+                  <div class="p-2.5 bg-white rounded-2 border h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                      <strong class="text-dark fs-8">Option B: Tubular</strong>
+                      <span class="badge bg-secondary text-white fs-9">DOD: 60%</span>
+                    </div>
+                    <ul class="list-unstyled fs-8 mb-2 d-flex flex-column gap-1 text-secondary font-mono">
+                      <li>• DOD = 0.6 | Volt = 48V</li>
+                      <li>• Bcapacity = <strong>{{ calc.result().calculationDetail.bCapacityTubularKwh }} kWh</strong></li>
+                      <li>• Bsize = <strong>{{ calc.result().calculationDetail.bSizeTubularAh }} Ah</strong></li>
+                    </ul>
+                    <div class="pt-1.5 border-top">
+                      <span class="fs-9 text-muted d-block">Recommended Bank:</span>
+                      <strong class="text-dark fs-8 d-block">{{ calc.result().calculationDetail.recommendedTubularBank }}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. INVERTER SPECIFICATION CALCULATION -->
+      <div class="col-lg-6 col-12">
+        <div class="p-3 bg-light rounded-3 border h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
+              <span class="fw-bold text-primary fs-7">
+                ⚡ 2. Inverter Specification Calculation
+              </span>
+              <span class="badge bg-primary-subtle text-primary fs-9 border border-primary-subtle">
+                {{ calc.result().calculationDetail.inverterFormulaTitle }}
+              </span>
+            </div>
+
+            <!-- Connected Load Formula -->
+            <div class="p-2.5 bg-white rounded-2 border mb-2 font-mono fs-8">
+              <div class="text-muted fs-9 fw-semibold mb-1">Connected Load Calculation:</div>
+              <div class="text-primary fw-bold fs-7 mb-1">Load_Watt = (Normal_Watt × 1.25) + (Motor_Watt × 2.5)</div>
+              <div class="text-secondary fs-9 mb-1">
+                = ({{ calc.result().calculationDetail.normalWatts }}W × 1.25) + ({{ calc.result().calculationDetail.motorWatts }}W × 2.5) = {{ calc.result().calculationDetail.loadWatts }} W
+              </div>
+              <div class="text-dark fw-bold">Load_kW = Load_Watt / 1000 = {{ calc.result().calculationDetail.loadKw }} kW</div>
+            </div>
+
+            <!-- Inverter Sizing Calculation Step -->
+            <div class="p-2.5 bg-white rounded-2 border mb-2 font-mono fs-8">
+              <div class="text-muted fs-9 fw-semibold mb-1">Inverter Sizing Calculation:</div>
+              <div class="text-primary fw-bold mb-1">{{ calc.result().calculationDetail.inverterFormulaDesc }}</div>
+              <div class="text-dark fs-9">{{ calc.result().calculationDetail.inverterCalculationStep }}</div>
+            </div>
+
+            <!-- DC Voltage Selection Rule -->
+            <div class="p-2.5 bg-white rounded-2 border mb-2.5 fs-8">
+              <div class="text-muted fs-9 fw-semibold mb-1">DC Bus Voltage Rules:</div>
+              <div class="d-flex flex-wrap gap-1.5 font-mono fs-9 text-secondary mb-1.5">
+                <span class="badge bg-light text-dark border">Inv ≤ 1.5 kVA: 12V</span>
+                <span class="badge bg-light text-dark border">Inv 2 – 3 kVA: 24V</span>
+                <span class="badge bg-light text-dark border">Inv 3 – 6 kVA: 48V</span>
+              </div>
+              <div class="d-flex align-items-center justify-content-between p-1.5 bg-primary-subtle rounded-2 text-primary font-mono fw-bold fs-8">
+                <span>Selected System DC Voltage:</span>
+                <span>{{ calc.result().calculationDetail.systemDcVoltage }}V DC</span>
+              </div>
+            </div>
+
+            <!-- Inverter Recommendation Box -->
+            <div class="p-2.5 bg-primary text-white rounded-2 shadow-2xs">
+              <span class="fs-9 text-white-50 uppercase tracking-wider d-block fw-semibold">Recommended Inverter Rating:</span>
+              <div class="fs-7 fw-bold mt-0.5 font-mono">
+                {{ calc.result().calculationDetail.recommendedInverterDesc }}
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- HERO CARDS GRID -->
   <div class="row g-2.5 g-md-3 align-items-stretch">
     

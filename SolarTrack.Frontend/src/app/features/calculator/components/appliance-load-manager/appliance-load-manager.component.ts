@@ -178,6 +178,32 @@ export class ApplianceLoadManagerComponent {
     return total;
   });
 
+  onNormalWattsChange(val: any): void {
+    const num = val !== null && val !== undefined && val !== '' && !isNaN(Number(val)) ? Number(val) : null;
+    this.calc.setCustomNormalWatts(num);
+  }
+
+  onMotorWattsChange(val: any): void {
+    const num = val !== null && val !== undefined && val !== '' && !isNaN(Number(val)) ? Number(val) : null;
+    this.calc.setCustomMotorWatts(num);
+  }
+
+  resetNormalMotorWatts(): void {
+    this.calc.setCustomNormalWatts(null);
+    this.calc.setCustomMotorWatts(null);
+  }
+
+  toggleLoadType(appId: string): void {
+    this.calc.toggleApplianceLoadType(appId);
+    this.localAppliances.update(arr => arr.map(a => {
+      if (a.id === appId) {
+        const cur = a.loadType || 'normal';
+        return { ...a, loadType: cur === 'normal' ? 'motor' : 'normal' };
+      }
+      return a;
+    }));
+  }
+
   readonly localDayConnectedLoadW = computed(() => {
     let total = 0;
     for (const app of this.localAppliances()) {

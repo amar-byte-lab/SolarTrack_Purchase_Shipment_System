@@ -1,9 +1,88 @@
 <div class="step-card h-100 p-3.5 p-md-4 mb-0" id="secApplianceSummary">
   <div>
     <!-- Header -->
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3.5 pb-1">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-1">
       <div>
         <h6 class="fw-bold text-dark mb-0 fs-6">Appliances & Load</h6>
+      </div>
+      <div class="d-flex align-items-center gap-1.5">
+        <span class="badge bg-primary text-white fs-9 font-mono">
+          Load: {{ calc.result().calculationDetail.loadKw }} kW
+        </span>
+      </div>
+    </div>
+
+    <!-- Connected Load & Surge Multiplier Summary Card -->
+    <div class="p-2.5 rounded-3 bg-light border border-primary-subtle mb-3 shadow-2xs">
+      <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom flex-wrap gap-1">
+        <div class="d-flex align-items-center gap-1.5">
+          <span class="badge bg-primary text-white fs-9">Load Sizing</span>
+          <span class="fw-bold text-dark fs-8">Load_Watt = (Normal_Watt × 1.25) + (Motor_Watt × 2.5)</span>
+        </div>
+        @if (calc.customNormalWatts() !== null || calc.customMotorWatts() !== null) {
+          <button type="button" class="btn btn-link p-0 text-warning text-decoration-none fs-9 fw-semibold" 
+            (click)="resetNormalMotorWatts()" title="Reset to auto-calculated load">
+            Reset ↺
+          </button>
+        }
+      </div>
+
+      <div class="row g-2 text-center">
+        <!-- Normal Load Box -->
+        <div class="col-6 col-sm-3">
+          <div class="p-1.5 bg-white rounded-2 border shadow-2xs h-100">
+            <span class="text-secondary fs-9 d-block fw-semibold">Normal (×1.25)</span>
+            <div class="input-group input-group-sm my-1">
+              <input 
+                type="number" 
+                min="0" 
+                class="form-control form-control-sm text-center fw-bold fs-8" 
+                [ngModel]="calc.result().calculationDetail.normalWatts"
+                (ngModelChange)="onNormalWattsChange($event)">
+              <span class="input-group-text px-1 fs-9 bg-light">W</span>
+            </div>
+            <span class="text-primary fs-9 fw-bold d-block">{{ (calc.result().calculationDetail.normalWatts * 1.25).toFixed(0) }} W</span>
+          </div>
+        </div>
+
+        <!-- Motor Load Box -->
+        <div class="col-6 col-sm-3">
+          <div class="p-1.5 bg-white rounded-2 border shadow-2xs h-100">
+            <span class="text-secondary fs-9 d-block fw-semibold">Motor (×2.5)</span>
+            <div class="input-group input-group-sm my-1">
+              <input 
+                type="number" 
+                min="0" 
+                class="form-control form-control-sm text-center fw-bold fs-8" 
+                [ngModel]="calc.result().calculationDetail.motorWatts"
+                (ngModelChange)="onMotorWattsChange($event)">
+              <span class="input-group-text px-1 fs-9 bg-light">W</span>
+            </div>
+            <span class="text-warning fs-9 fw-bold d-block">{{ (calc.result().calculationDetail.motorWatts * 2.5).toFixed(0) }} W</span>
+          </div>
+        </div>
+
+        <!-- Total Sized Load Watt -->
+        <div class="col-6 col-sm-3">
+          <div class="p-1.5 bg-white rounded-2 border shadow-2xs h-100 d-flex flex-column justify-content-center">
+            <span class="text-secondary fs-9 d-block fw-semibold">Load_Watt</span>
+            <span class="text-dark fw-bold fs-7 font-mono">{{ calc.result().calculationDetail.loadWatts }} W</span>
+            <span class="text-primary fw-bold fs-9 font-mono">{{ calc.result().calculationDetail.loadKw }} kW</span>
+          </div>
+        </div>
+
+        <!-- Energy Allocation -->
+        <div class="col-6 col-sm-3">
+          <div class="p-1.5 bg-white rounded-2 border shadow-2xs h-100 d-flex flex-column justify-content-center">
+            <span class="text-secondary fs-9 d-block fw-semibold">Energy Breakdown</span>
+            <div class="fs-9 text-dark font-mono">
+              ☀️ Day: {{ calc.result().calculationDetail.eDayKwh }} kWh
+            </div>
+            <div class="fs-9 text-dark font-mono">
+              🌙 Night: {{ calc.result().calculationDetail.eNightKwh }} kWh
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -328,6 +407,7 @@
                   <th class="p-1 text-start">Appliance</th>
                   <th class="p-1 text-center" style="width: 60px;">Qty</th>
                   <th class="p-1 text-center" style="width: 70px;">Unit Watt</th>
+                  <th class="p-1 text-center" style="width: 95px;">Load Type</th>
                   @if (calc.systemType() === 'off-grid' || calc.systemType() === 'hybrid') {
                     <th class="p-1 text-center" style="width: 80px;" title="Day: 9am–4pm (max 7h)">☀️ 9am–4pm</th>
                     <th class="p-1 text-center" style="width: 80px;" title="Night: 4pm–9am (max 17h)">🌙 4pm–9am</th>
@@ -363,6 +443,19 @@
                     </td>
                     <td class="p-1 text-center fs-8 text-secondary">
                       {{ app.watts }} W
+                    </td>
+                    <td class="p-1 text-center">
+                      <button 
+                        type="button" 
+                        class="btn btn-xs py-0.5 px-1.5 rounded-pill fs-9 fw-bold border"
+                        [class.bg-primary-subtle]="app.loadType !== 'motor'"
+                        [class.text-primary]="app.loadType !== 'motor'"
+                        [class.bg-warning-subtle]="app.loadType === 'motor'"
+                        [class.text-dark]="app.loadType === 'motor'"
+                        (click)="toggleLoadType(app.id)"
+                        [title]="app.loadType === 'motor' ? 'Motor Load (2.5x surge) - Click to toggle' : 'Normal Load (1.25x surge) - Click to toggle'">
+                        {{ app.loadType === 'motor' ? '⚡ Motor 2.5x' : '💡 Normal 1.25x' }}
+                      </button>
                     </td>
                     @if (calc.systemType() === 'off-grid' || calc.systemType() === 'hybrid') {
                       <td class="p-1 text-center">

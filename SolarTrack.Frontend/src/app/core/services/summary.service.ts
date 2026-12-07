@@ -69,6 +69,7 @@ export class SummaryService {
   readonly selectedDistricts = signal<string[]>([]);
   readonly selectedStage = signal<string>('ALL');
   readonly selectedPaymentFilters = signal<string[]>([]);
+  readonly showNetMeterColumn = signal<boolean>(false);
   readonly columns = signal<SummaryColumn[]>(DEFAULT_SUMMARY_COLUMNS);
 
   // Loading State
@@ -279,9 +280,9 @@ export class SummaryService {
       return true;
     });
 
-    const stageCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+    const stageCounts = new Array(WORKFLOW_STAGES.length).fill(0);
     rows.forEach(r => {
-      if (r.stageIdx >= 0 && r.stageIdx < 8) {
+      if (r.stageIdx >= 0 && r.stageIdx < WORKFLOW_STAGES.length) {
         stageCounts[r.stageIdx]++;
       }
     });
@@ -299,7 +300,7 @@ export class SummaryService {
       badgeClass: 'stage-tag-all'
     });
 
-    // 8 Workflow stages
+    // Workflow stages (without NetMeter)
     WORKFLOW_STAGES.forEach((st, idx) => {
       items.push({
         stage: st.key,
@@ -339,14 +340,11 @@ export class SummaryService {
     let fully = 0;
     let partial = 0;
     let unpaid = 0;
-    let nmPaid = 0;
 
     rows.forEach(r => {
       if (r.fin.payCategory === 'Fully Paid') fully++;
       else if (r.fin.payCategory === 'Partial Paid') partial++;
       else unpaid++;
-
-      if (r.isNetMeterPaid) nmPaid++;
     });
 
     const isTotalActive = selectedPay.length === 0;
@@ -355,9 +353,34 @@ export class SummaryService {
       { key: 'ALL', label: `Total (${rows.length})`, count: rows.length, active: isTotalActive },
       { key: 'FullyPaid', label: `Fully Paid (${fully})`, count: fully, active: selectedPay.includes('FullyPaid') },
       { key: 'PartiallyPaid', label: `Partially Paid (${partial})`, count: partial, active: selectedPay.includes('PartiallyPaid') },
-      { key: 'Unpaid', label: `Unpaid (${unpaid})`, count: unpaid, active: selectedPay.includes('Unpaid') },
-      { key: 'NetMeterPaid', label: `NetMeter Paid (${nmPaid})`, count: nmPaid, active: selectedPay.includes('NetMeterPaid') }
+      { key: 'Unpaid', label: `Unpaid (${unpaid})`, count: unpaid, active: selectedPay.includes('Unpaid') }
     ];
+  });
+
+  // Independent NetMeter Paid count matching active search, partner, district, stage, and payment filters
+  readonly netMeterPaidCount = computed<number>(() => {
+    const base = this.allParsedRows();
+    const search = this.searchText().toLowerCase().trim();
+    const partners = this.selectedPartners();
+    const districts = this.selectedDistricts();
+    const stage = this.selectedStage();
+    const paymentFilters = this.selectedPaymentFilters();
+    const excluded = this.excludedSlNos();
+
+    let nmPaid = 0;
+    for (const r of base) {
+      if (excluded.has(r.slNo)) continue;
+      if (search && !this.matchesSearch(r.row, search)) continue;
+      if (partners.length > 0 && !this.matchesPartner(r.row, partners)) continue;
+      if (districts.length > 0 && !this.matchesDistrict(r.row, districts)) continue;
+      if (stage !== 'ALL') {
+        const targetIdx = WORKFLOW_STAGES.findIndex(st => st.key === stage);
+        if (targetIdx >= 0 && r.stageIdx !== targetIdx) continue;
+      }
+      if (paymentFilters.length > 0 && !this.matchesPayment(r, paymentFilters)) continue;
+      if (r.isNetMeterPaid) nmPaid++;
+    }
+    return nmPaid;
   });
 
   // Grouped rows for summary table: Unpaid, Partial Paid, Fully Paid
@@ -907,6 +930,7 @@ export class SummaryService {
     this.selectedDistricts.set([]);
     this.selectedStage.set('ALL');
     this.selectedPaymentFilters.set([]);
+    this.showNetMeterColumn.set(false);
   }
 
   // Row exclusion management
@@ -1022,6 +1046,16 @@ export class SummaryService {
           const expNew = `|expenses:${JSON.stringify(expObj)}`;
           brokerNumber = brokerNumber.slice(0, expIdx) + expNew + (expEnd !== -1 ? brokerNumber.slice(expEnd) : '');
         } catch {}
+      } else {
+        const expObj: any = {};
+        if (patch.NetMeterPayment !== undefined) expObj.net_meter_payment = Number(patch.NetMeterPayment) || 0;
+        if (patch.NetMeterPaid !== undefined) expObj.net_meter_paid = Boolean(patch.NetMeterPaid);
+        const workIdx = brokerNumber.indexOf('|work:');
+        if (workIdx !== -1) {
+          brokerNumber = brokerNumber.slice(0, workIdx) + `|expenses:${JSON.stringify(expObj)}` + brokerNumber.slice(workIdx);
+        } else {
+          brokerNumber += `|expenses:${JSON.stringify(expObj)}`;
+        }
       }
     }
 
@@ -1072,20 +1106,18 @@ export class SummaryService {
   }
 
   // Update Workflow Status directly from StatusEdit column with current date
-  updateWorkflowStatus(slNo: number, newStatus: string, netMeterInput?: string | number): Observable<any> {
+  updateWorkflowStatus(slNo: number, newStatus: string): Observable<any> {
     const d = new Date();
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     const today = `${year}-${month}-${day}`;
-    const isNm = newStatus === 'Net Meter' || newStatus === 'NetMeter';
 
     const stageKeys: (keyof InstallmentRow)[] = [
       'LoginDate',
       'AgreementDate',
       'MaterialDispatchedDate',
       'InstallationDate',
-      'NetMeterDate',
       'InspectionDate',
       'MeterConnectedDate',
       'CommissioningDate'
@@ -1096,14 +1128,12 @@ export class SummaryService {
       'Agreement',
       'Dispatched',
       'Installation',
-      'NetMeter',
       'Inspection',
       'Connection',
       'Subsidy'
     ];
 
-    const normStatus = isNm ? 'NetMeter' : newStatus;
-    const targetIdx = stageNames.findIndex(s => s.toLowerCase() === normStatus.toLowerCase());
+    const targetIdx = stageNames.findIndex(s => s.toLowerCase() === newStatus.toLowerCase());
 
     const patch: any = {
       Status: newStatus
@@ -1111,24 +1141,7 @@ export class SummaryService {
 
     const existing = this.rawInstallmentsSignal().find(r => Number(r.SlNo) === Number(slNo) || String(r.SlNo) === String(slNo));
 
-    if (isNm) {
-      patch.NetMeterPaid = true;
-      patch.NetMeterDate = today;
-      if (netMeterInput !== undefined && netMeterInput !== null && String(netMeterInput).trim() !== '') {
-        const parsed = Number(netMeterInput);
-        if (!isNaN(parsed)) {
-          patch.NetMeterPayment = parsed;
-        }
-      }
-      // Ensure LoginDate has a date if not already set
-      if (existing && !existing.LoginDate) {
-        patch.LoginDate = today;
-      }
-      // Clear stages after NetMeter
-      patch.InspectionDate = null;
-      patch.MeterConnectedDate = null;
-      patch.CommissioningDate = null;
-    } else if (targetIdx !== -1) {
+    if (targetIdx !== -1) {
       const targetKey = stageKeys[targetIdx];
       // Save current date on selected milestone stage
       patch[targetKey] = today;
@@ -1138,13 +1151,10 @@ export class SummaryService {
         patch.LoginDate = today;
       }
 
-      // Clear all stages after targetIdx
+      // Clear all stages after targetIdx (NetMeter remains independent)
       for (let i = targetIdx + 1; i < stageKeys.length; i++) {
         const k = stageKeys[i];
         patch[k] = null;
-        if (k === 'NetMeterDate') {
-          patch.NetMeterPaid = false;
-        }
       }
     }
 
@@ -1370,26 +1380,12 @@ export class SummaryService {
     const isFullyPaid = r.fin.payCategory === 'Fully Paid';
     const isPartiallyPaid = r.fin.payCategory === 'Partial Paid';
     const isUnpaid = r.fin.payCategory === 'Unpaid';
-    const isNetMeterPaid = r.isNetMeterPaid;
 
-    const hasMainFilters = payFilters.some(f => f === 'FullyPaid' || f === 'PartiallyPaid' || f === 'Unpaid');
-    const hasNetMeterFilter = payFilters.includes('NetMeterPaid');
-
-    let mainMatch = true;
-    if (hasMainFilters) {
-      mainMatch = (
-        (payFilters.includes('FullyPaid') && isFullyPaid) ||
-        (payFilters.includes('PartiallyPaid') && isPartiallyPaid) ||
-        (payFilters.includes('Unpaid') && isUnpaid)
-      );
-    }
-
-    let nmMatch = true;
-    if (hasNetMeterFilter) {
-      nmMatch = isNetMeterPaid;
-    }
-
-    return mainMatch && nmMatch;
+    return (
+      (payFilters.includes('FullyPaid') && isFullyPaid) ||
+      (payFilters.includes('PartiallyPaid') && isPartiallyPaid) ||
+      (payFilters.includes('Unpaid') && isUnpaid)
+    );
   }
 
   private transformToSummaryRow(r: InstallmentRow, payMap: Map<number, number>): SummaryTableRow {
@@ -1403,7 +1399,6 @@ export class SummaryService {
     else if (stageName === 'Agreement') stageClass = 'stage-badge-agreement';
     else if (stageName === 'Dispatched') stageClass = 'stage-badge-dispatched';
     else if (stageName === 'Installation') stageClass = 'stage-badge-installation';
-    else if (stageName === 'NetMeter') stageClass = 'stage-badge-netmeter';
     else if (stageName === 'Inspection') stageClass = 'stage-badge-inspection';
     else if (stageName === 'Connection') stageClass = 'stage-badge-connection';
     else if (stageName === 'Subsidy') stageClass = 'stage-badge-subsidy';
@@ -1411,13 +1406,20 @@ export class SummaryService {
     // Module & Inverter Make
     const { moduleMake, inverterMake } = this.parseBrandSpecs(r);
 
-    // Is NetMeter Paid
+    // Is NetMeter Paid (independent of Status)
     let isNm = Boolean(r.NetMeterPaid === true || (r.NetMeterPaid as any) === 'true' || (r.NetMeterPaid as any) === 1 || r.NetMeterDate);
     if (!isNm && r.BrokerNumber && r.BrokerNumber.includes('|expenses:')) {
       try {
         const jsonStr = r.BrokerNumber.split('|expenses:')[1].split('|')[0];
         const expenses = JSON.parse(jsonStr);
         if (expenses && expenses.net_meter_paid) isNm = true;
+      } catch (e) {}
+    }
+    if (!isNm && r.BrokerNumber && r.BrokerNumber.includes('|work:')) {
+      try {
+        const workJson = r.BrokerNumber.split('|work:')[1].split('|')[0];
+        const workObj = JSON.parse(workJson);
+        if (workObj && (workObj.NetMeterDate || workObj.NetMeterPaid === true)) isNm = true;
       } catch (e) {}
     }
 

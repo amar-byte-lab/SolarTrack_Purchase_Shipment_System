@@ -459,6 +459,11 @@ tr.row-workflow-active .mw-workflow-btn {
   text-align: right !important;
 }
 
+.th-col-netmeter-edit, .td-col-netmeter-edit, .tfoot-col-netmeter-edit {
+  min-width: 145px !important;
+  text-align: right !important;
+}
+
 .cost-input-group {
   height: 28px;
   width: 110px;

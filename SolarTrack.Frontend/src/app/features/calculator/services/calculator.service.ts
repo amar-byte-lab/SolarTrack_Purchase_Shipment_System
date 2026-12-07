@@ -16,7 +16,8 @@ import {
   BldcOptimizationTip,
   OperatingAdvisory,
   BatteryReserveAdvisory,
-  SystemCostEstimation
+  SystemCostEstimation,
+  SizingCalculationDetail
 } from '../models/calculator.model';
 
 @Injectable({
@@ -89,6 +90,39 @@ export class CalculatorService {
   // Custom user-edited energy overrides (kWh/day)
   readonly customBackupEnergyKwh = signal<number | null>(null);
   readonly customDailyDemandKwh = signal<number | null>(null);
+
+  // Custom user-edited Normal Watts & Motor Watts overrides
+  readonly customNormalWatts = signal<number | null>(null);
+  readonly customMotorWatts = signal<number | null>(null);
+
+  setCustomNormalWatts(val: number | null) {
+    const num = val !== null && !isNaN(Number(val)) && Number(val) >= 0 ? Number(val) : null;
+    this.customNormalWatts.set(num);
+  }
+
+  setCustomMotorWatts(val: number | null) {
+    const num = val !== null && !isNaN(Number(val)) && Number(val) >= 0 ? Number(val) : null;
+    this.customMotorWatts.set(num);
+  }
+
+  toggleApplianceLoadType(appId: string) {
+    this.appliances.update(arr => arr.map(a => {
+      if (a.id === appId) {
+        const current = a.loadType || 'normal';
+        return { ...a, loadType: current === 'normal' ? 'motor' : 'normal' };
+      }
+      return a;
+    }));
+  }
+
+  setApplianceLoadType(appId: string, type: 'normal' | 'motor') {
+    this.appliances.update(arr => arr.map(a => {
+      if (a.id === appId) {
+        return { ...a, loadType: type };
+      }
+      return a;
+    }));
+  }
 
   setCustomBackupEnergy(val: number | null) {
     const num = val !== null && !isNaN(Number(val)) && Number(val) > 0 ? Number(val) : null;
@@ -466,31 +500,162 @@ export class CalculatorService {
     const safetyMarginPct = Math.max(0, Number(params.safetyMarginPct) || 25);
     let requiredContinuousW = 0;
 
-    if (sysTypeKey === 'on-grid') {
-      // On-Grid GTI: Inverter sizes strictly to match Solar PV Array (DC/AC ~1.15)
-      // Home appliances run in parallel from solar + grid.
-      if (solarResult && solarResult.actualArrayKwp > 0) {
-        requiredContinuousW = Math.max(1000, Math.round((solarResult.actualArrayKwp / 1.2) * 1000));
-      } else {
-        requiredContinuousW = Math.max(1000, Math.round(sanctionedLoadKw * 1000));
+    // Normal & Motor Load Separation (for Load_Watt = Normal_Watt * 1.25 + Motor_Watt * 2.5)
+    let autoNormalWatts = 0;
+    let autoMotorWatts = 0;
+
+    rawAppliances.forEach(app => {
+      if (app.checked === false) return;
+      const qty = Math.max(0, Math.floor(Number(app.qty !== undefined ? app.qty : app.defaultQty) || 0));
+      if (qty <= 0) return;
+      let watts = Math.max(0, Number(app.watts) || 0);
+      if (app.id === 'ac' || (app.isHeavy && app.name && app.name.toLowerCase().includes('ac'))) {
+        const acTon = app.acTon || this.acConfig().ton || '1.5';
+        if (app.acActualWatts && Number(app.acActualWatts) > 0) {
+          watts = Math.max(1, Number(app.acActualWatts));
+        } else if (!watts || watts === 0) {
+          const tonWattsMap: Record<string, number> = { '0.5': 600, '1': 1200, '1.5': 1800, '2': 2400 };
+          watts = tonWattsMap[acTon] || 1800;
+        }
+      } else if (app.id === 'pump' || (app.isHeavy && app.name && app.name.toLowerCase().includes('pump'))) {
+        const pumpHp = app.pumpHp || this.pumpConfig().pumpHp || '1';
+        if (!watts || watts === 0) {
+          const hpWattsMap: Record<string, number> = { '0.5': 373, '1': 746, '1.5': 1119, '2': 1492 };
+          watts = hpWattsMap[pumpHp] || 746;
+        }
       }
-    } else if (sysTypeKey === 'off-grid') {
-      // Off-Grid Solar PCU: Sized to supply simultaneous running loads (+ 25% safety margin)
-      const offGridRunningW = backupLoadW > 0 ? backupLoadW : 1000;
-      requiredContinuousW = Math.round(offGridRunningW * 1.25);
-    } else if (sysTypeKey === 'hybrid') {
-      // Hybrid Inverter: Must support grid-tied solar export AND emergency backup load during power outage
-      const backupRunningW = backupLoadW > 0 ? backupLoadW : 1000;
-      const backupDrivenW = Math.round(backupRunningW * 1.25);
-      const solarDrivenW = solarResult && solarResult.actualArrayKwp > 0
-        ? Math.round((solarResult.actualArrayKwp / 1.15) * 1000)
-        : 0;
-      requiredContinuousW = Math.max(backupDrivenW, solarDrivenW);
+      const isMotor = app.loadType === 'motor' || (app.loadType === undefined && (app.isHeavy || app.id === 'pump' || app.id === 'ac' || app.id === 'fridge' || app.id === 'wm'));
+      if (isMotor) {
+        autoMotorWatts += watts * qty;
+      } else {
+        autoNormalWatts += watts * qty;
+      }
+    });
+
+    const normalWatts = this.customNormalWatts() !== null ? this.customNormalWatts()! : autoNormalWatts;
+    const motorWatts = this.customMotorWatts() !== null ? this.customMotorWatts()! : autoMotorWatts;
+    const loadWatts = Math.round((normalWatts * 1.25) + (motorWatts * 2.5));
+    const loadKw = Math.round((loadWatts / 1000) * 100) / 100;
+
+    // Solar_kW = Monthly_Units / 120
+    const solarKw = Math.round((monthlyUnitsVal / 120) * 100) / 100;
+
+    let invKw = 0;
+    let invKva = 0;
+    let inverterFormulaTitle = '';
+    let inverterFormulaDesc = '';
+    let inverterCalculationStep = '';
+
+    if (sysTypeKey === 'on-grid') {
+      // Ongrid: Solar_kW = Monthly_Units / 120, Inv_kW = Solar_kW, Inv_kVA = Inv_kW / 0.8
+      inverterFormulaTitle = 'Ongrid Inverter Sizing';
+      inverterFormulaDesc = 'Solar_kW = Monthly_Units / 120, Inv_kW = Solar_kW, Inv_kVA = Inv_kW / 0.8';
+      invKw = solarKw > 0 ? solarKw : Math.max(1.0, loadKw);
+      invKva = Math.round((invKw / 0.8) * 100) / 100;
+      inverterCalculationStep = `Solar_kW = ${monthlyUnitsVal} / 120 = ${solarKw} kW ➔ Inv_kW = ${invKw} kW ➔ Inv_kVA = ${invKw} / 0.8 = ${invKva} kVA`;
+      requiredContinuousW = Math.round(invKw * 1000);
+    } else if (sysTypeKey === 'without-solar') {
+      // Without Solar: Load_Watt = (Normal_Watt * 1.25) + (Motor_Watt * 2.5), Load_kW = Load_Watt / 1000, Inv_kVA = Load_kW / 0.8
+      inverterFormulaTitle = 'Without Solar (Home UPS) Inverter Sizing';
+      inverterFormulaDesc = 'Load_Watt = (Normal_Watt * 1.25) + (Motor_Watt * 2.5), Load_kW = Load_Watt / 1000, Inv_kVA = Load_kW / 0.8';
+      invKw = loadKw > 0 ? loadKw : 0.8;
+      invKva = Math.round((invKw / 0.8) * 100) / 100;
+      inverterCalculationStep = `Load_Watt = (${normalWatts}W × 1.25) + (${motorWatts}W × 2.5) = ${loadWatts}W (${loadKw} kW) ➔ Inv_kVA = ${invKw} / 0.8 = ${invKva} kVA (Inv_kW = ${invKw} kW)`;
+      requiredContinuousW = loadWatts;
     } else {
-      // Without-solar (Home UPS): Sized strictly on backup appliances load with safety margin
-      const upsLoadW = backupLoadW > 0 ? backupLoadW : 500;
-      requiredContinuousW = Math.round(upsLoadW * 1.25);
+      // Offgrid & Hybrid: Inv_kW = Higher of (Load_kW or Solar_kW), Inv_kVA = Inv_kW / 0.8
+      inverterFormulaTitle = sysTypeKey === 'hybrid' ? 'Hybrid Inverter Sizing' : 'Offgrid Inverter Sizing';
+      inverterFormulaDesc = 'Inv_kW = Higher of (Load_kW or Solar_kW), Inv_kVA = Inv_kW / 0.8';
+      const effectiveSolarKw = solarKw > 0 ? solarKw : (solarResult ? solarResult.actualArrayKwp : 0);
+      invKw = Math.round(Math.max(loadKw, effectiveSolarKw, 1.0) * 100) / 100;
+      invKva = Math.round((invKw / 0.8) * 100) / 100;
+      inverterCalculationStep = `Load_kW = ${loadKw} kW, Solar_kW = ${effectiveSolarKw} kW ➔ Inv_kW = Higher(${loadKw}, ${effectiveSolarKw}) = ${invKw} kW ➔ Inv_kVA = ${invKw} / 0.8 = ${invKva} kVA`;
+      requiredContinuousW = Math.round(invKw * 1000);
     }
+
+    // Inverter DC Voltage rule:
+    // For Inv <= 1.5 kVA : Volt = 12V
+    // For Inv 2 - 3 kVA  : Volt = 24V
+    // For Inv 3 - 6 kVA  : Volt = 48V
+    let systemDcVoltage = 48;
+    let voltageRuleDesc = '';
+
+    if (invKva <= 1.5) {
+      systemDcVoltage = 12;
+      voltageRuleDesc = 'For Inv <= 1.5 kVA : Volt = 12V';
+    } else if (invKva <= 3.0) {
+      systemDcVoltage = 24;
+      voltageRuleDesc = 'For Inv 2 – 3 kVA : Volt = 24V';
+    } else if (invKva <= 6.0) {
+      systemDcVoltage = 48;
+      voltageRuleDesc = 'For Inv 3 – 6 kVA : Volt = 48V';
+    } else {
+      systemDcVoltage = 48;
+      voltageRuleDesc = 'For Inv > 6 kVA : Volt = 48V (Commercial High DC Bus)';
+    }
+
+    const standardKvaList = [0.9, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 5.0, 6.0, 7.5, 10.0, 12.0, 15.0, 20.0, 25.0];
+    const recommendedInverterKva = standardKvaList.find(k => k >= invKva) || Math.ceil(invKva);
+    const recommendedInverterKw = Math.round(recommendedInverterKva * 0.8 * 100) / 100;
+    const recommendedInverterDesc = `${recommendedInverterKva} kVA / ${recommendedInverterKw} kW @ ${systemDcVoltage}V DC Pure Sine Wave Inverter`;
+
+    // 1. Battery Specification Calculations:
+    const eDayKwh = Math.round((dayBackupEnergyWh / 1000) * 100) / 100;
+    const eNightKwh = Math.round((nightBackupEnergyWh / 1000) * 100) / 100;
+    const eBackupKwh = Math.round(((backupLoadW > 0 ? backupLoadW : normalWatts) * backupHours / 1000) * 100) / 100;
+
+    let eTotalKwh = 0;
+    let batteryFormulaTitle = '';
+    let batteryFormulaDesc = '';
+    let batteryCalculationStep = '';
+
+    if (sysTypeKey === 'hybrid') {
+      batteryFormulaTitle = 'Hybrid Battery Specification';
+      batteryFormulaDesc = 'Etotal = Eday (1 + 0.30) + Enight (1 + 0.20)';
+      eTotalKwh = Math.round((eDayKwh * 1.30 + eNightKwh * 1.20) * 100) / 100;
+      batteryCalculationStep = `Etotal = (${eDayKwh} × 1.30) + (${eNightKwh} × 1.20) = ${(eDayKwh * 1.30).toFixed(2)} + ${(eNightKwh * 1.20).toFixed(2)} = ${eTotalKwh} kWh`;
+    } else if (sysTypeKey === 'off-grid') {
+      batteryFormulaTitle = 'Offgrid Battery Specification';
+      batteryFormulaDesc = 'Etotal = Eday (1 + 0.40) + Enight (1 + 0.20)';
+      eTotalKwh = Math.round((eDayKwh * 1.40 + eNightKwh * 1.20) * 100) / 100;
+      batteryCalculationStep = `Etotal = (${eDayKwh} × 1.40) + (${eNightKwh} × 1.20) = ${(eDayKwh * 1.40).toFixed(2)} + ${(eNightKwh * 1.20).toFixed(2)} = ${eTotalKwh} kWh`;
+    } else if (sysTypeKey === 'without-solar') {
+      batteryFormulaTitle = 'UPS / Normal Battery Specification';
+      batteryFormulaDesc = 'Etotal = Ebackup * (1 + 0.20)';
+      eTotalKwh = Math.round((eBackupKwh * 1.20) * 100) / 100;
+      batteryCalculationStep = `Etotal = ${eBackupKwh} × 1.20 = ${eTotalKwh} kWh (Backup Duration: ${backupHours} hrs)`;
+    } else {
+      batteryFormulaTitle = 'Ongrid (No Battery)';
+      batteryFormulaDesc = 'No Battery Required for On-Grid Net-Metering System';
+      eTotalKwh = 0;
+      batteryCalculationStep = 'Zero battery requirement (direct grid export & net-metering)';
+    }
+
+    // Lithium (Li): DOD = 0.9, Volt = 51.2
+    const dodLi = 0.9;
+    const voltLi = 51.2;
+    const bCapacityLiKwh = eTotalKwh > 0 ? Math.round((eTotalKwh / (0.9 * dodLi)) * 100) / 100 : 0;
+    const bSizeLiAh = bCapacityLiKwh > 0 ? Math.round(((bCapacityLiKwh * 1000) / voltLi) * 10) / 10 : 0;
+    const standardLiAhList = [50, 100, 150, 200, 250, 300, 400];
+    const recommendedLiAh = standardLiAhList.find(ah => ah >= bSizeLiAh) || (Math.ceil(bSizeLiAh / 50) * 50);
+    const recommendedLiPack = `${voltLi}V ${recommendedLiAh}Ah LiFePO4 Pack (~${((voltLi * recommendedLiAh) / 1000).toFixed(1)} kWh)`;
+
+    // Tubular: DOD = 0.6, Volt = 48
+    const dodTubular = 0.6;
+    const voltTubular = 48;
+    const bCapacityTubularKwh = eTotalKwh > 0 ? Math.round((eTotalKwh / (0.9 * dodTubular)) * 100) / 100 : 0;
+    const bSizeTubularAh = bCapacityTubularKwh > 0 ? Math.round(((bCapacityTubularKwh * 1000) / voltTubular) * 10) / 10 : 0;
+
+    let tubularUnitAh = 150;
+    if (bSizeTubularAh > 150 && bSizeTubularAh <= 200) tubularUnitAh = 200;
+    else if (bSizeTubularAh > 200 && bSizeTubularAh <= 240) tubularUnitAh = 240;
+    else if (bSizeTubularAh > 240) tubularUnitAh = 200;
+
+    const tubularSeriesCount = systemDcVoltage / 12;
+    const tubularParallelStrings = Math.max(1, Math.ceil(bSizeTubularAh / tubularUnitAh));
+    const recommendedTubularUnits = tubularSeriesCount * tubularParallelStrings;
+    const recommendedTubularAh = tubularUnitAh * tubularParallelStrings;
+    const recommendedTubularBank = `${recommendedTubularUnits} Nos × 12V ${tubularUnitAh}Ah C10 (${systemDcVoltage}V Bank: ${tubularSeriesCount} in series × ${tubularParallelStrings} parallel)`;
 
     const requiredPeakSurgeW = (sysTypeKey === 'on-grid')
       ? requiredContinuousW // GTI does not handle motor starting inrush; grid absorbs it
@@ -649,6 +814,48 @@ export class CalculatorService {
       }
     }
 
+    // Synchronize inverterMatch with exact formula results
+    inverterMatch.kVA = Math.max(inverterMatch.kVA, recommendedInverterKva);
+    inverterMatch.kW = Math.max(inverterMatch.kW, recommendedInverterKw);
+    if (sysTypeKey !== 'on-grid') {
+      inverterMatch.batteryVoltage = systemDcVoltage;
+    }
+
+    if (batteryLithium && bCapacityLiKwh > 0) {
+      batteryLithium.systemVoltage = voltLi;
+      batteryLithium.requiredAh = bSizeLiAh;
+      batteryLithium.systemBankAh = recommendedLiAh;
+      batteryLithium.totalInstalledKwh = Math.round(((voltLi * recommendedLiAh) / 1000) * 10) / 10;
+      batteryLithium.usableKwh = Math.round((batteryLithium.totalInstalledKwh * 0.90) * 10) / 10;
+      batteryLithium.singleBatteryVolt = voltLi;
+      batteryLithium.singleBatteryAh = recommendedLiAh;
+      batteryLithium.singleBatteryKwh = batteryLithium.totalInstalledKwh;
+      batteryLithium.configurationText = recommendedLiPack;
+    }
+
+    if (batteryTubular && bCapacityTubularKwh > 0) {
+      batteryTubular.systemVoltage = systemDcVoltage;
+      batteryTubular.requiredAh = bSizeTubularAh;
+      batteryTubular.systemBankAh = recommendedTubularAh;
+      batteryTubular.singleBatteryAh = tubularUnitAh;
+      batteryTubular.totalUnits = recommendedTubularUnits;
+      batteryTubular.series = tubularSeriesCount;
+      batteryTubular.parallel = tubularParallelStrings;
+      batteryTubular.totalInstalledKwh = Math.round(((systemDcVoltage * recommendedTubularAh) / 1000) * 10) / 10;
+      batteryTubular.usableKwh = Math.round((batteryTubular.totalInstalledKwh * 0.60) * 10) / 10;
+      batteryTubular.configurationText = recommendedTubularBank;
+    }
+
+    if (sysMeta.requiresBattery) {
+      if (chosenBatteryType === 'tubular') {
+        batteryResult = batteryTubular;
+      } else if (chosenBatteryType === 'flat-plate') {
+        batteryResult = batteryFlatPlate;
+      } else {
+        batteryResult = batteryLithium;
+      }
+    }
+
     // 7. Electrical Engineering Calculations (Inverter, Solar Stringing, BOS, BLDC Tip)
     inverterMatch.powerFactor = 0.8;
     inverterMatch.continuousRunningW = connectedLoadW;
@@ -733,7 +940,7 @@ export class CalculatorService {
 
     // Protection & BOS Checklist
     const is3Phase = connectionPhase === '3-Phase';
-    const invKw = inverterMatch.kW || 5;
+    const bosInvKw = inverterMatch.kW || 5;
     const invVolt = inverterMatch.batteryVoltage || 0;
     const nStrings = solarResult?.parallelStrings || 1;
     const voc = solarResult?.stringVoc || 200;
@@ -743,8 +950,8 @@ export class CalculatorService {
       : 'Type II 600V DC SPD (In 20kA, Imax 40kA)';
 
     const acMcbRating = is3Phase
-      ? (invKw > 15 ? '63A 4-Pole 10kA' : (invKw > 10 ? '40A 4-Pole 10kA' : '32A 4-Pole 10kA'))
-      : (invKw > 5 ? '40A 2-Pole 10kA' : '32A 2-Pole 10kA');
+      ? (bosInvKw > 15 ? '63A 4-Pole 10kA' : (bosInvKw > 10 ? '40A 4-Pole 10kA' : '32A 4-Pole 10kA'))
+      : (bosInvKw > 5 ? '40A 2-Pole 10kA' : '32A 2-Pole 10kA');
 
     const acSpdRating = is3Phase
       ? 'Type II 4-Pole 415V AC SPD (In 20kA / Imax 40kA)'
@@ -920,6 +1127,46 @@ export class CalculatorService {
     warnings.push(...acWarnings);
     warnings.push(...pumpWarnings);
 
+    const calculationDetail: SizingCalculationDetail = {
+      systemType: sysTypeKey,
+      eDayKwh,
+      eNightKwh,
+      eBackupKwh,
+      eTotalKwh,
+      batteryFormulaTitle,
+      batteryFormulaDesc,
+      batteryCalculationStep,
+      dodLi,
+      voltLi,
+      bCapacityLiKwh,
+      bSizeLiAh,
+      recommendedLiPack,
+      recommendedLiAh,
+      dodTubular,
+      voltTubular,
+      bCapacityTubularKwh,
+      bSizeTubularAh,
+      recommendedTubularBank,
+      recommendedTubularAh,
+      recommendedTubularUnits,
+      normalWatts,
+      motorWatts,
+      loadWatts,
+      loadKw,
+      monthlyUnits: monthlyUnitsVal,
+      solarKw,
+      invKw,
+      invKva,
+      inverterFormulaTitle,
+      inverterFormulaDesc,
+      inverterCalculationStep,
+      systemDcVoltage,
+      voltageRuleDesc,
+      recommendedInverterKva,
+      recommendedInverterKw,
+      recommendedInverterDesc
+    };
+
     return {
       systemType: sysTypeKey,
       systemLabel: sysMeta.label,
@@ -962,7 +1209,8 @@ export class CalculatorService {
       bldcTip,
       operatingAdvisory,
       batteryReserveAdvisory,
-      costEstimation
+      costEstimation,
+      calculationDetail
     };
   }
 
