@@ -602,39 +602,40 @@ export class InventoryService {
     this.isLoading.set(true);
     let itemsFetchOk = false;
     let settingsFetchOk = false;
+    const cb = Date.now();
 
     return forkJoin({
-      items: this.http.get<any>('/api/get?table=inventory_items').pipe(
+      items: this.http.get<any>(`/api/get?table=inventory_items&_t=${cb}`).pipe(
         map(r => {
           itemsFetchOk = true;
           return (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InventoryItem[];
         }),
         catchError(() => of([] as InventoryItem[]))
       ),
-      settings: this.http.get<any>('/api/get?table=settings').pipe(
+      settings: this.http.get<any>(`/api/get?table=settings&_t=${cb}`).pipe(
         map(r => {
           settingsFetchOk = true;
           return (Array.isArray(r) ? r : (r?.data || r?.value || [])) as Array<{ Key: string; Value?: string }>;
         }),
         catchError(() => of([] as Array<{ Key: string; Value?: string }>))
       ),
-      inwards: this.http.get<any>('/api/get?table=inventory_inwards').pipe(
+      inwards: this.http.get<any>(`/api/get?table=inventory_inwards&_t=${cb}`).pipe(
         map(r => (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InventoryInwardRow[]),
         catchError(() => of([] as InventoryInwardRow[]))
       ),
-      dispatches: this.http.get<any>('/api/get?table=inventory_dispatches').pipe(
+      dispatches: this.http.get<any>(`/api/get?table=inventory_dispatches&_t=${cb}`).pipe(
         map(r => (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InventoryDispatchRow[]),
         catchError(() => of([] as InventoryDispatchRow[]))
       ),
-      installments: this.http.get<any>('/api/get?table=installments').pipe(
+      installments: this.http.get<any>(`/api/get?table=installments&_t=${cb}`).pipe(
         map(r => (Array.isArray(r) ? r : (r?.data || r?.value || [])) as InstallmentRow[]),
         catchError(() => of([] as InstallmentRow[]))
       ),
-      shipments: this.http.get<any>('/api/get?table=shipments').pipe(
+      shipments: this.http.get<any>(`/api/get?table=shipments&_t=${cb}`).pipe(
         map(r => (Array.isArray(r) ? r : (r?.data || r?.value || []))),
         catchError(() => of([]))
       ),
-      materials: this.http.get<any>('/api/get?table=materials').pipe(
+      materials: this.http.get<any>(`/api/get?table=materials&_t=${cb}`).pipe(
         map(r => (Array.isArray(r) ? r : (r?.data || r?.value || []))),
         catchError(() => of([]))
       )
@@ -734,6 +735,9 @@ export class InventoryService {
     const delta = Number((newStock - currentStock).toFixed(4));
     const todayStr = new Date().toISOString().split('T')[0];
 
+    let insertedInward: InventoryInwardRow | null = null;
+    let insertedDispatch: InventoryDispatchRow | null = null;
+
     const requests: Observable<any>[] = [
       this.http.post(
         `/api/update?table=inventory_items&matchField=ItemCode&matchValue=${encodeURIComponent(itemCode)}`,
@@ -743,7 +747,7 @@ export class InventoryService {
 
     if (delta > 0) {
       const inwardId = 'INW_ADJ_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-      const inwardRow = {
+      insertedInward = {
         InwardID: inwardId,
         Date: todayStr,
         Supplier: 'Stock Adjustment',
@@ -756,14 +760,16 @@ export class InventoryService {
         ConsignmentTransportCost: 0,
         TotalCost: Number((delta * newRate).toFixed(2)),
         Location: currentItem?.Location || 'Main Godown',
-        Remarks: 'Inline Stock Adjustment',
-        CreatedAt: new Date().toISOString()
+        Remarks: 'Inline Stock Adjustment'
       };
-      requests.push(this.http.post('/api/insert?table=inventory_inwards', inwardRow));
+      requests.push(this.http.post('/api/insert?table=inventory_inwards', {
+        ...insertedInward,
+        CreatedAt: new Date().toISOString()
+      }));
     } else if (delta < 0) {
       const dispatchQty = Math.abs(delta);
       const dispatchId = 'DSP_ADJ_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-      const dispatchRow = {
+      insertedDispatch = {
         DispatchID: dispatchId,
         Date: todayStr,
         ChallanNo: 'ADJ-' + Date.now().toString().slice(-6),
@@ -773,13 +779,27 @@ export class InventoryService {
         UnitBuyingPrice: newRate,
         DispatchedCost: Number((dispatchQty * newRate).toFixed(2)),
         TransportCost: 0,
-        Remarks: 'Inline Stock Adjustment',
-        CreatedAt: new Date().toISOString()
+        Remarks: 'Inline Stock Adjustment'
       };
-      requests.push(this.http.post('/api/insert?table=inventory_dispatches', dispatchRow));
+      requests.push(this.http.post('/api/insert?table=inventory_dispatches', {
+        ...insertedDispatch,
+        CreatedAt: new Date().toISOString()
+      }));
     }
 
     return forkJoin(requests).pipe(
+      tap(() => {
+        // Immediately reflect updated rate and stock in local signals
+        this.rawItems.update(list =>
+          list.map(i => i.ItemCode.toLowerCase() === itemCode.toLowerCase() ? { ...i, BuyingPrice: newRate } : i)
+        );
+        if (insertedInward) {
+          this.rawInwards.update(list => [...list, insertedInward!]);
+        }
+        if (insertedDispatch) {
+          this.rawDispatches.update(list => [...list, insertedDispatch!]);
+        }
+      }),
       switchMap(() => this.loadAllData())
     );
   }

@@ -29,11 +29,14 @@ public class DatabaseController : ControllerBase
 
     [HttpGet("api/get")]
     [HttpPost("api/get")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetTable([FromQuery] string table)
     {
         if (string.IsNullOrWhiteSpace(table))
             return BadRequest(new { error = "table query parameter is required" });
 
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+        Response.Headers.Pragma = "no-cache";
         var data = await _db.GetTableAsync(table);
         return Ok(data);
     }
