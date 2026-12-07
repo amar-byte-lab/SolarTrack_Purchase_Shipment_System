@@ -62,6 +62,11 @@ export class SiteDispatchModalComponent implements OnChanges {
   expandedMobileCustIdx = 0;
   showTripDetails = false;
 
+  // Row Drag-and-Drop Reorder state
+  dragArmedIdx: number | null = null;
+  dragSourceIdx: number | null = null;
+  dragOverIdx: number | null = null;
+
   remarks = '';
   customerRemarks = '';
 
@@ -262,6 +267,54 @@ export class SiteDispatchModalComponent implements OnChanges {
       this.expandedMobileItemIdx = Math.max(0, this.itemsList.length - 1);
     }
     this.recalculateCosts();
+  }
+
+  // --- Row Drag-and-Drop / Reordering ---
+  moveItemRow(fromIdx: number, toIdx: number): void {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= this.itemsList.length || toIdx >= this.itemsList.length) {
+      return;
+    }
+    const [moved] = this.itemsList.splice(fromIdx, 1);
+    this.itemsList.splice(toIdx, 0, moved);
+    if (this.expandedMobileItemIdx === fromIdx) {
+      this.expandedMobileItemIdx = toIdx;
+    }
+  }
+
+  onRowDragStart(idx: number, event: DragEvent): void {
+    if (this.dragArmedIdx !== idx) {
+      event.preventDefault();
+      return;
+    }
+    this.dragSourceIdx = idx;
+    this.dragOverIdx = idx;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(idx));
+    }
+  }
+
+  onRowDragOver(idx: number, event: DragEvent): void {
+    if (this.dragSourceIdx === null) return;
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverIdx = idx;
+  }
+
+  onRowDrop(idx: number, event: DragEvent): void {
+    event.preventDefault();
+    if (this.dragSourceIdx !== null && this.dragSourceIdx !== idx) {
+      this.moveItemRow(this.dragSourceIdx, idx);
+    }
+    this.onRowDragEnd();
+  }
+
+  onRowDragEnd(): void {
+    this.dragArmedIdx = null;
+    this.dragSourceIdx = null;
+    this.dragOverIdx = null;
   }
 
   onItemChanged(row: DispatchItemEntry): void {

@@ -261,9 +261,10 @@
 
               <!-- Desktop Items Table -->
               <div class="table-responsive border rounded bg-white overflow-visible">
-                <table class="table table-sm align-middle table-bordered mb-0" style="font-size: 0.8rem;">
+                <table class="table table-sm align-middle table-bordered mb-0 dispatch-desktop-table" style="font-size: 0.8rem;">
                   <thead class="table-light">
                     <tr>
+                      <th style="width: 28px; min-width: 28px;" class="text-center p-0"></th>
                       <th style="min-width: 200px;">ITEM</th>
                       <th style="width: 100px;" class="text-center">QTY</th>
                       <th style="width: 120px;" class="text-end">COST / UNIT</th>
@@ -272,7 +273,22 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr *ngFor="let row of itemsList; let idx = index">
+                    <tr
+                      *ngFor="let row of itemsList; let idx = index"
+                      [attr.draggable]="dragArmedIdx === idx ? 'true' : null"
+                      [class.drag-source-row]="dragSourceIdx === idx"
+                      [class.drag-over-row]="dragOverIdx === idx && dragSourceIdx !== null && dragSourceIdx !== idx"
+                      (dragstart)="onRowDragStart(idx, $event)"
+                      (dragover)="onRowDragOver(idx, $event)"
+                      (drop)="onRowDrop(idx, $event)"
+                      (dragend)="onRowDragEnd()">
+                      <td
+                        class="drag-handle-cell text-center p-0"
+                        (pointerdown)="dragArmedIdx = idx"
+                        (pointerup)="dragArmedIdx = null"
+                        title="Drag to reorder">
+                        <span class="drag-grip">⋮⋮</span>
+                      </td>
                       <td class="p-1 position-relative" style="min-width: 250px;">
                         <app-item-tree-select 
                           [items]="availableItemsWithStock"
@@ -310,7 +326,7 @@
                     </tr>
 
                     <tr *ngIf="itemsList.length === 0">
-                      <td colspan="5" class="text-center py-3 text-muted fs-8">
+                      <td colspan="6" class="text-center py-3 text-muted fs-8">
                         No items selected for dispatch. Click <strong>+ Add Item</strong> above.
                       </td>
                     </tr>
@@ -631,8 +647,26 @@
                       </div>
                     </div>
 
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                    <div class="d-flex align-items-center gap-1.5 flex-shrink-0 ms-2">
                       <span class="fw-bold text-dark font-monospace fs-8">₹{{ (row.dispatchedCost || 0) | number:'1.0-2' }}</span>
+                      @if (itemsList.length > 1) {
+                        <button
+                          type="button"
+                          class="btn btn-xs text-secondary p-1 border-0"
+                          [disabled]="idx === 0"
+                          (click)="moveItemRow(idx, idx - 1); $event.stopPropagation()"
+                          title="Move up">
+                          <app-icon name="chevron-up" [size]="14"></app-icon>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-xs text-secondary p-1 border-0"
+                          [disabled]="idx === itemsList.length - 1"
+                          (click)="moveItemRow(idx, idx + 1); $event.stopPropagation()"
+                          title="Move down">
+                          <app-icon name="chevron-down" [size]="14"></app-icon>
+                        </button>
+                      }
                       <button
                         type="button"
                         class="btn btn-xs text-danger p-1 border-0"

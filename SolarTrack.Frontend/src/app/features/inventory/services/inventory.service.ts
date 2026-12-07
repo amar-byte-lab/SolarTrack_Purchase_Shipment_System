@@ -857,8 +857,9 @@ export class InventoryService {
     const primaryDocName = header.documents?.[0]?.name || header.docName || null;
     const primaryDocData = header.documents?.[0]?.data || header.docData || null;
 
+    const batchTs = Date.now();
     const rowsToInsert: any[] = itemsList.map((item, idx) => {
-      const inwardId = 'INW_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).substring(2, 6);
+      const inwardId = 'INW_' + batchTs + '_' + String(idx).padStart(3, '0') + '_' + Math.random().toString(36).substring(2, 6);
       return {
         InwardID: inwardId,
         Date: header.date,
@@ -1020,8 +1021,9 @@ export class InventoryService {
     const primaryDocName = header.documents?.[0]?.name || header.docName || null;
     const primaryDocData = header.documents?.[0]?.data || header.docData || null;
 
+    const batchTs = Date.now();
     const rowsToInsert: any[] = itemsList.map((item, idx) => {
-      const dispatchId = 'DSP_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).substring(2, 6);
+      const dispatchId = 'DSP_' + batchTs + '_' + String(idx).padStart(3, '0') + '_' + Math.random().toString(36).substring(2, 6);
       return {
         DispatchID: dispatchId,
         Date: header.date,
