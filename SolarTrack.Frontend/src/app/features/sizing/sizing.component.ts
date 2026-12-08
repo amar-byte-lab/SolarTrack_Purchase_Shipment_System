@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { jsPDF } from 'jspdf';
@@ -25,6 +25,7 @@ import {
   styleUrls: ['./sizing.component.scss']
 })
 export class SizingComponent implements OnInit, OnDestroy {
+  @ViewChild('plantSvg') plantSvgRef?: ElementRef<Element>;
   private sizingService = inject(SizingService);
   private calcTrigger$ = new Subject<void>();
   private calcSub?: Subscription;
@@ -69,9 +70,13 @@ export class SizingComponent implements OnInit, OnDestroy {
 
   // Execution & Results
   isCalculating = signal<boolean>(false);
+  isExportingPdf = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
   result = signal<SizingResponse | null>(null);
   activeSection = signal<'all' | 'pv' | 'bess' | 'cables' | 'earthing'>('all');
+  isDiagramModalOpen = signal<boolean>(false);
+  isYieldModalOpen = signal<boolean>(false);
+  diagramImageUrl = signal<string | null>(null);
 
   readonly capacityQuickPresets = [
     { label: '1kW', kw: 1 },
@@ -251,123 +256,355 @@ export class SizingComponent implements OnInit, OnDestroy {
     return active === 'all' || active === section;
   }
 
+  wrapSvgLines(text: string, maxChars: number, maxLines = 2): string[] {
+    const clean = (text || '').trim();
+    if (!clean) return [''];
+    const words = clean.split(/\s+/);
+    const lines: string[] = [];
+    let current = '';
+
+    for (const w of words) {
+      const candidate = current ? `${current} ${w}` : w;
+      if (candidate.length <= maxChars) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = w.length > maxChars ? w.slice(0, maxChars - 1) + '…' : w;
+        if (lines.length >= maxLines) break;
+      }
+    }
+    if (current && lines.length < maxLines) {
+      lines.push(current);
+    }
+    if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length + 2) {
+      const last = lines[maxLines - 1];
+      if (!last.endsWith('…')) {
+        lines[maxLines - 1] = last.slice(0, Math.max(1, maxChars - 1)) + '…';
+      }
+    }
+    return lines;
+  }
+
+  findCable(keyword: string) {
+    const r = this.result();
+    if (!r) return null;
+    return r.cables.find(c => c.circuit.toLowerCase().includes(keyword.toLowerCase())) || null;
+  }
+
+  findCableShort(keyword: string): string {
+    const c = this.findCable(keyword);
+    if (!c) return 'N/A';
+    return `${c.size_mm2}mm² ${c.material} (${c.runs}) | ${c.voltage_drop_pct}% ΔV`;
+  }
+
+  findProtection(keyword: string): string {
+    const r = this.result();
+    if (!r) return '';
+    const found = r.earthing_and_protection.protection_devices.find(p =>
+      p.item.toLowerCase().includes(keyword.toLowerCase())
+    );
+    return found ? found.spec : '';
+  }
+
+  private renderDiagramToPng(): Promise<string | null> {
+    const svgEl = this.plantSvgRef?.nativeElement;
+    if (!svgEl) return Promise.resolve(null);
+
+    return new Promise((resolve) => {
+      const serializer = new XMLSerializer();
+      const svgStr = serializer.serializeToString(svgEl);
+      const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2880;
+        canvas.height = 1720;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/png'));
+        } else {
+          resolve(null);
+        }
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  }
+
+  openDiagramModal(): void {
+    const r = this.result();
+    if (!r || !this.plantSvgRef?.nativeElement) return;
+
+    this.diagramImageUrl.set(null);
+    this.isDiagramModalOpen.set(true);
+    void this.renderDiagramToPng().then((png) => {
+      if (png) this.diagramImageUrl.set(png);
+    });
+  }
+
+  closeDiagramModal(): void {
+    this.isDiagramModalOpen.set(false);
+  }
+
+  openYieldModal(): void {
+    if (!this.result()) return;
+    this.isYieldModalOpen.set(true);
+  }
+
+  closeYieldModal(): void {
+    this.isYieldModalOpen.set(false);
+  }
+
+  downloadDiagramPng(): void {
+    const r = this.result();
+    const pngUrl = this.diagramImageUrl();
+    if (!r || !pngUrl) return;
+    const link = document.createElement('a');
+    link.href = pngUrl;
+    link.download = `SolarTrack_Plant_Circuit_Diagram_${r.summary.recommended_dc_kwp}kWp_${r.summary.system_type}.png`;
+    link.click();
+  }
+
   barHeightPct(kwh: number): number {
     return Math.max(8, Math.round((kwh / this.maxMonthlyKwh()) * 100));
   }
 
-  exportEngineeringPdf(): void {
+  async exportEngineeringPdf(): Promise<void> {
     const r = this.result();
-    if (!r) return;
+    if (!r || this.isExportingPdf()) return;
 
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    let y = 16;
-    const lineH = 5.4;
-
-    const checkPage = (needed = 18) => {
-      if (y + needed > 282) {
-        doc.addPage();
-        y = 16;
+    this.isExportingPdf.set(true);
+    try {
+      const diagramPng = this.diagramImageUrl() || (await this.renderDiagramToPng());
+      if (diagramPng && !this.diagramImageUrl()) {
+        this.diagramImageUrl.set(diagramPng);
       }
-    };
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.text('SolarTrack Engineering Sizing Report (pvlib-python)', 14, y);
-    y += 5.5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text(`Generated: ${new Date().toLocaleString()} | pvlib v${this.pvlibVersion() || '0.16'} | Standards: IS / CEA / IEC`, 14, y);
-    y += 7;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      let y = 16;
+      const lineH = 5.4;
 
-    const pdfSafe = (text: string): string =>
-      (text ?? '')
-        .replace(/×/g, 'x')
-        .replace(/—/g, '-')
-        .replace(/–/g, '-')
-        .replace(/²/g, '2')
-        .replace(/Ω/g, 'Ohm')
-        .replace(/₂/g, '2');
+      const checkPage = (needed = 18) => {
+        if (y + needed > 282) {
+          doc.addPage('a4', 'portrait');
+          y = 16;
+        }
+      };
 
-    const addSection = (title: string, rows: [string, string][]) => {
-      checkPage(22);
+      const pdfSafe = (text: string): string =>
+        (text ?? '')
+          .replace(/×/g, 'x')
+          .replace(/—/g, '-')
+          .replace(/–/g, '-')
+          .replace(/²/g, '2')
+          .replace(/Ω/g, 'Ohm')
+          .replace(/₂/g, '2');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text('SolarTrack Engineering Sizing Report', 14, y);
+      y += 5.5;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(
+        pdfSafe(`Generated: ${new Date().toLocaleString()} | Standards: IS / CEA / IEC`),
+        14,
+        y
+      );
+      y += 7;
+
+      const addSection = (title: string, rows: [string, string][]) => {
+        checkPage(22);
+        doc.setFillColor(240, 244, 236);
+        doc.rect(14, y - 4, 182, 6.5, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text(pdfSafe(title), 16, y + 0.5);
+        y += 7;
+
+        const keyX = 16;
+        const keyWidth = 56;
+        const valX = 76;
+        const valWidth = 118;
+        const rowLineH = 4.3;
+
+        doc.setFontSize(8.8);
+        for (const [k, v] of rows) {
+          doc.setFont('helvetica', 'bold');
+          const wrappedKey: string[] = doc.splitTextToSize(pdfSafe(`${k}:`), keyWidth);
+          doc.setFont('helvetica', 'normal');
+          const wrappedVal: string[] = doc.splitTextToSize(pdfSafe(v), valWidth);
+
+          const rowHeight = Math.max(lineH, wrappedKey.length * rowLineH, wrappedVal.length * rowLineH) + 1.4;
+          checkPage(rowHeight + 2);
+
+          doc.setFont('helvetica', 'bold');
+          doc.text(wrappedKey, keyX, y);
+          doc.setFont('helvetica', 'normal');
+          doc.text(wrappedVal, valX, y);
+          y += rowHeight;
+        }
+        y += 2.5;
+      };
+
+      const reportIrrSource = (r.summary.irradiance_source || '')
+        .replace(/\(via\s*pvlib\.iotools\)/gi, '')
+        .replace(/\bpvlib\b\s*/gi, '')
+        .trim();
+
+      addSection('1. Site & System Summary', [
+        ['Topology', this.formatSystemTypeLabel(r.summary.system_type)],
+        ['Location', `${r.summary.location_name} (${r.summary.latitude}°, ${r.summary.longitude}°)`],
+        ['Tilt / Azimuth', `${r.summary.tilt_deg}° / ${r.summary.azimuth_deg}° (${reportIrrSource})`],
+        ['DC / AC Rating', `${r.summary.recommended_dc_kwp} kWp DC / ${r.summary.recommended_ac_kw} kW AC (Ratio ${r.summary.dc_ac_ratio})`],
+        ['Grid Interface', r.summary.grid_interface],
+        ['Annual / Daily Yield', `${r.summary.annual_generation_kwh.toLocaleString()} kWh/yr (${r.summary.daily_avg_generation_kwh} kWh/day)`],
+        ['PR / CUF / Area', `${r.summary.performance_ratio_pct}% PR | ${r.summary.cuf_pct}% CUF | ~${r.summary.required_area_sqft.toLocaleString()} sq.ft`]
+      ]);
+
+      addSection('2. PV Array & Inverter', [
+        ['PV Module', `${r.pv_array.module_name} (${r.pv_array.total_modules} Nos)`],
+        ['Strings', `${r.pv_array.total_strings} × ${r.pv_array.modules_per_string} Modules`],
+        ['Cold Voc / Hot Vmp', `${r.pv_array.string_voc_cold_v}V (Max ${r.pv_array.inverter_max_dc_v}V) | ${r.pv_array.string_vmp_hot_v}V (${r.pv_array.inverter_mppt_window_v})`],
+        ['Inverter', `${r.inverter.count} × ${r.inverter.unit_rating_kw} kW — ${r.inverter.topology_label}`],
+        ['Grid / Transformer', r.inverter.transformer_note]
+      ]);
+
+      addSection('3. BESS Storage', [
+        ['Status', r.bess.required ? `Required — ${r.bess.reason}` : `Not Required — ${r.bess.reason}`],
+        ...(r.bess.required
+          ? ([
+              ['Chemistry / DoD', `${r.bess.chemistry} (${r.bess.dod_pct}% DoD, ${r.bess.c_rate})`],
+              ['Bank Sizing', `${r.bess.installed_kwh} kWh Installed (${r.bess.usable_kwh} kWh Usable) @ ${r.bess.system_voltage_v}V DC (${r.bess.total_ah_at_bus_v} Ah)`],
+              ['Configuration', r.bess.configuration],
+              ['BMS / PCS', r.bess.bms_pcs_note]
+            ] as [string, string][])
+          : [])
+      ]);
+
+      addSection(
+        '4. Wire & Cable Sizing',
+        r.cables.map(c => [
+          c.circuit,
+          `${c.cable_type} | ${c.runs} | ${c.design_current_a}A | V-Drop ${c.voltage_drop_pct}% (${c.standard})`
+        ])
+      );
+
+      addSection('5. Earthing & Protection (IS 3043 / IEC 62305)', [
+        ['Earth Pits', `${r.earthing_and_protection.total_earth_pits} Total (DC: ${r.earthing_and_protection.dc_earth_pits}, AC: ${r.earthing_and_protection.ac_earth_pits}, LA: ${r.earthing_and_protection.la_earth_pits}, Trf: ${r.earthing_and_protection.transformer_earth_pits})`],
+        ['Electrode', r.earthing_and_protection.electrode_spec],
+        ['Strips', `DC: ${r.earthing_and_protection.dc_earthing_conductor} | AC: ${r.earthing_and_protection.ac_earthing_conductor}`],
+        ['Lightning', `${r.earthing_and_protection.lightning_protection} | ${r.earthing_and_protection.la_down_conductor}`],
+        ...r.earthing_and_protection.protection_devices.map(p => [p.item, p.spec] as [string, string])
+      ]);
+
+      // Section 6: Monthly Solar Generation (Vector Bar Chart + Table)
+      checkPage(92);
       doc.setFillColor(240, 244, 236);
       doc.rect(14, y - 4, 182, 6.5, 'F');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      doc.text(pdfSafe(title), 16, y + 0.5);
-      y += 7;
+      doc.text(
+        pdfSafe(`6. Monthly Solar Generation (kWh) - Annual ${r.summary.annual_generation_kwh.toLocaleString()} kWh/yr`),
+        16,
+        y + 0.5
+      );
+      y += 8;
 
-      const keyX = 16;
-      const keyWidth = 56;
-      const valX = 76;
-      const valWidth = 118;
-      const rowLineH = 4.3;
+      const chartX = 16;
+      const chartW = 178;
+      const chartH = 38;
+      const maxKwh = Math.max(...r.monthly_generation.map(m => m.kwh), 1);
+      const slotW = chartW / 12;
+      const barW = 8.5;
 
-      doc.setFontSize(8.8);
-      for (const [k, v] of rows) {
-        doc.setFont('helvetica', 'bold');
-        const wrappedKey: string[] = doc.splitTextToSize(pdfSafe(`${k}:`), keyWidth);
+      doc.setDrawColor(215, 224, 206);
+      doc.rect(chartX - 2, y, chartW + 4, chartH + 14);
+
+      r.monthly_generation.forEach((m, idx) => {
+        const cx = chartX + idx * slotW + slotW / 2;
+        const bx = cx - barW / 2;
+        const fillH = Math.max(3, (m.kwh / maxKwh) * (chartH - 7));
+        const trackTop = y + 6;
+        const trackH = chartH - 7;
+
+        // Track
+        doc.setFillColor(235, 240, 230);
+        doc.rect(bx, trackTop, barW, trackH, 'F');
+
+        // Fill
+        doc.setFillColor(255, 69, 0);
+        doc.rect(bx, trackTop + (trackH - fillH), barW, fillH, 'F');
+
+        // kWh value above bar
         doc.setFont('helvetica', 'normal');
-        const wrappedVal: string[] = doc.splitTextToSize(pdfSafe(v), valWidth);
+        doc.setFontSize(6.5);
+        doc.setTextColor(59, 71, 49);
+        doc.text(Math.round(m.kwh).toLocaleString(), cx, trackTop - 1.5, { align: 'center' });
 
-        const rowHeight = Math.max(lineH, wrappedKey.length * rowLineH, wrappedVal.length * rowLineH) + 1.4;
-        checkPage(rowHeight + 2);
-
+        // Month label below bar
         doc.setFont('helvetica', 'bold');
-        doc.text(wrappedKey, keyX, y);
+        doc.setFontSize(7.5);
+        doc.setTextColor(24, 33, 19);
+        doc.text(m.month, cx, trackTop + trackH + 4.5, { align: 'center' });
+      });
+
+      y += chartH + 18;
+
+      // Compact 3x4 Monthly Breakdown Grid
+      const colW = 59;
+      r.monthly_generation.forEach((m, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const gx = 16 + col * (colW + 1.5);
+        const gy = y + row * 6.5;
+        const pct = r.summary.annual_generation_kwh > 0 ? ((m.kwh / r.summary.annual_generation_kwh) * 100).toFixed(1) : '0.0';
+        doc.setFillColor(248, 250, 245);
+        doc.rect(gx, gy - 3.8, colW, 5.5, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(24, 33, 19);
+        doc.text(`${m.month}:`, gx + 2, gy);
         doc.setFont('helvetica', 'normal');
-        doc.text(wrappedVal, valX, y);
-        y += rowHeight;
+        doc.text(`${Math.round(m.kwh).toLocaleString()} kWh (${pct}%)`, gx + 14, gy);
+      });
+
+      // Section 7: Full Plant Single-Line Circuit Diagram (Dedicated Landscape A4 Page)
+      if (diagramPng) {
+        doc.addPage('a4', 'landscape');
+        doc.setFillColor(24, 33, 19);
+        doc.rect(12, 10, 273, 10, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.5);
+        doc.setTextColor(255, 255, 255);
+        doc.text(
+          pdfSafe(`7. Full Plant Single-Line Circuit Diagram - ${r.summary.recommended_dc_kwp} kWp ${this.formatSystemTypeLabel(r.summary.system_type)} (${r.summary.grid_interface})`),
+          16,
+          16.5
+        );
+        doc.setTextColor(24, 33, 19);
+        doc.addImage(diagramPng, 'PNG', 12, 23, 273, 163.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(94, 107, 84);
+        doc.text(
+          pdfSafe(`Site: ${r.summary.location_name} | Specific Yield: ${r.summary.specific_yield_kwh_kwp_yr} kWh/kWp/yr | PR: ${r.summary.performance_ratio_pct}% | Total Earth Pits: ${r.earthing_and_protection.total_earth_pits}`),
+          12,
+          193
+        );
       }
-      y += 2.5;
-    };
 
-    addSection('1. Site & System Summary', [
-      ['Topology', this.formatSystemTypeLabel(r.summary.system_type)],
-      ['Location', `${r.summary.location_name} (${r.summary.latitude}°, ${r.summary.longitude}°)`],
-      ['Tilt / Azimuth', `${r.summary.tilt_deg}° / ${r.summary.azimuth_deg}° (${r.summary.irradiance_source})`],
-      ['DC / AC Rating', `${r.summary.recommended_dc_kwp} kWp DC / ${r.summary.recommended_ac_kw} kW AC (Ratio ${r.summary.dc_ac_ratio})`],
-      ['Grid Interface', r.summary.grid_interface],
-      ['Annual / Daily Yield', `${r.summary.annual_generation_kwh.toLocaleString()} kWh/yr (${r.summary.daily_avg_generation_kwh} kWh/day)`],
-      ['PR / CUF / Area', `${r.summary.performance_ratio_pct}% PR | ${r.summary.cuf_pct}% CUF | ~${r.summary.required_area_sqft.toLocaleString()} sq.ft`]
-    ]);
-
-    addSection('2. PV Array & Inverter', [
-      ['PV Module', `${r.pv_array.module_name} (${r.pv_array.total_modules} Nos)`],
-      ['Strings', `${r.pv_array.total_strings} × ${r.pv_array.modules_per_string} Modules`],
-      ['Cold Voc / Hot Vmp', `${r.pv_array.string_voc_cold_v}V (Max ${r.pv_array.inverter_max_dc_v}V) | ${r.pv_array.string_vmp_hot_v}V (${r.pv_array.inverter_mppt_window_v})`],
-      ['Inverter', `${r.inverter.count} × ${r.inverter.unit_rating_kw} kW — ${r.inverter.topology_label}`],
-      ['Grid / Transformer', r.inverter.transformer_note]
-    ]);
-
-    addSection('3. BESS Storage', [
-      ['Status', r.bess.required ? `Required — ${r.bess.reason}` : `Not Required — ${r.bess.reason}`],
-      ...(r.bess.required
-        ? ([
-            ['Chemistry / DoD', `${r.bess.chemistry} (${r.bess.dod_pct}% DoD, ${r.bess.c_rate})`],
-            ['Bank Sizing', `${r.bess.installed_kwh} kWh Installed (${r.bess.usable_kwh} kWh Usable) @ ${r.bess.system_voltage_v}V DC (${r.bess.total_ah_at_bus_v} Ah)`],
-            ['Configuration', r.bess.configuration],
-            ['BMS / PCS', r.bess.bms_pcs_note]
-          ] as [string, string][])
-        : [])
-    ]);
-
-    addSection(
-      '4. Wire & Cable Sizing',
-      r.cables.map(c => [
-        c.circuit,
-        `${c.cable_type} | ${c.runs} | ${c.design_current_a}A | V-Drop ${c.voltage_drop_pct}% (${c.standard})`
-      ])
-    );
-
-    addSection('5. Earthing & Protection (IS 3043 / IEC 62305)', [
-      ['Earth Pits', `${r.earthing_and_protection.total_earth_pits} Total (DC: ${r.earthing_and_protection.dc_earth_pits}, AC: ${r.earthing_and_protection.ac_earth_pits}, LA: ${r.earthing_and_protection.la_earth_pits}, Trf: ${r.earthing_and_protection.transformer_earth_pits})`],
-      ['Electrode', r.earthing_and_protection.electrode_spec],
-      ['Strips', `DC: ${r.earthing_and_protection.dc_earthing_conductor} | AC: ${r.earthing_and_protection.ac_earthing_conductor}`],
-      ['Lightning', `${r.earthing_and_protection.lightning_protection} | ${r.earthing_and_protection.la_down_conductor}`],
-      ...r.earthing_and_protection.protection_devices.map(p => [p.item, p.spec] as [string, string])
-    ]);
-
-    doc.save(`SolarTrack_Sizing_${r.summary.recommended_dc_kwp}kWp_${r.summary.system_type}.pdf`);
+      doc.save(`SolarTrack_Sizing_${r.summary.recommended_dc_kwp}kWp_${r.summary.system_type}.pdf`);
+    } finally {
+      this.isExportingPdf.set(false);
+    }
   }
 }

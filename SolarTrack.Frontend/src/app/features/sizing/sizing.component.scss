@@ -97,15 +97,17 @@
   :host {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 1 auto;
+    height: 100%;
     min-height: 0;
   }
 
   .sizing-page {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 92px);
-    min-height: 520px;
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
     padding: 0;
     overflow: hidden;
   }
@@ -128,6 +130,7 @@
   }
 
   .config-panel {
+    height: 100%;
     max-height: 100%;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -148,7 +151,7 @@
     min-height: 0;
     overflow-y: auto;
     padding-right: 6px;
-    padding-bottom: 10px;
+    padding-bottom: 4px;
     scrollbar-width: thin;
     scrollbar-color: rgba(24, 33, 19, 0.24) transparent;
 
@@ -385,6 +388,90 @@
   border: 1px solid var(--st-border, rgba(24, 33, 19, 0.12));
 }
 
+.svg-render-staging {
+  position: fixed;
+  left: -99999px;
+  top: -99999px;
+  width: 1440px;
+  height: 860px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.diagram-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  background: rgba(13, 18, 10, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.diagram-modal-dialog {
+  width: min(1240px, 100%);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: var(--st-radius-card, 20px);
+  box-shadow: 0 24px 64px rgba(13, 18, 10, 0.35);
+}
+
+.diagram-modal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--st-border, rgba(24, 33, 19, 0.12));
+  background: rgba(243, 245, 238, 0.75);
+}
+
+.diagram-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  background: #f4f6f0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.diagram-modal-img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(24, 33, 19, 0.14);
+  box-shadow: 0 8px 24px rgba(24, 33, 19, 0.08);
+  background: #ffffff;
+}
+
+.yield-modal-dialog {
+  width: min(920px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: var(--st-radius-card, 20px);
+  box-shadow: 0 24px 64px rgba(13, 18, 10, 0.35);
+}
+
+.yield-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  background: #f4f6f0;
+}
+
 .badge-pill {
   display: inline-block;
   padding: 2px 8px;
@@ -417,15 +504,24 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 6px;
   align-items: end;
-  height: 155px;
+  height: auto;
+  min-height: 150px;
   padding-top: 8px;
+  padding-bottom: 4px;
+
+  &.monthly-chart-lg {
+    min-height: 210px;
+
+    .bar-track {
+      height: 155px;
+    }
+  }
 }
 
 .bar-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: 100%;
   justify-content: flex-end;
 }
 
@@ -490,7 +586,8 @@
   }
   .monthly-chart {
     gap: 3px;
-    height: 135px;
+    height: auto;
+    min-height: 120px;
   }
   .bar-track {
     height: 82px;

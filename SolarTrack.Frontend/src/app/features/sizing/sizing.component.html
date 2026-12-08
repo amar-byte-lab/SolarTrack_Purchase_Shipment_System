@@ -4,7 +4,6 @@
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h4 class="mb-0 page-heading">Solar Sizing</h4>
-        <span class="range-chip font-mono">1 kW – 1 MW</span>
         <span
           class="status-pill"
           [class.status-online]="pvlibStatus() === 'online'"
@@ -20,9 +19,17 @@
           <button type="button" class="btn btn-sm btn-outline-primary" (click)="checkHealthAndLoadPresets()">Retry</button>
         }
         @if (result()) {
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="exportEngineeringPdf()">
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="openYieldModal()">
+            <app-icon name="summary" [size]="14"></app-icon>
+            <span>Monthly Yield</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="openDiagramModal()">
+            <app-icon name="circuit" [size]="14"></app-icon>
+            <span>Circuit Diagram</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="isExportingPdf()" (click)="exportEngineeringPdf()">
             <app-icon name="download" [size]="14"></app-icon>
-            <span>PDF</span>
+            <span>{{ isExportingPdf() ? 'Exporting...' : 'PDF' }}</span>
           </button>
         }
         <button type="button" class="btn btn-sm btn-primary" [disabled]="isCalculating()" (click)="calculateSizing()">
@@ -356,7 +363,7 @@
           </div>
         </div>
 
-        <!-- Section Filter Bar (All visible by default) -->
+        <!-- Section Filter Bar -->
         <div class="section-filter-bar mb-3">
           <div class="erp-tabs scrollable-tabs" role="tablist">
             <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'all'" (click)="activeSection.set('all')">
@@ -365,7 +372,7 @@
             </button>
             <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'pv'" (click)="activeSection.set('pv')">
               <app-icon name="sun" [size]="14"></app-icon>
-              <span>PV &amp; Yield</span>
+              <span>PV &amp; Inverter</span>
             </button>
             <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'bess'" (click)="activeSection.set('bess')">
               <app-icon name="battery-charging" [size]="14"></app-icon>
@@ -425,26 +432,6 @@
                       <tr><td>Transformer</td><td class="text-end fs-9">{{ r.inverter.transformer_note }}</td></tr>
                     </tbody>
                   </table>
-                </div>
-              </div>
-
-              <div class="col-12">
-                <div class="st-card p-3">
-                  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-1">
-                    <h6 class="section-title mb-0">Monthly Yield (kWh) · Tilt {{ r.summary.tilt_deg }}°</h6>
-                    <span class="font-mono fs-9 text-muted">{{ r.summary.location_name }} · {{ r.summary.irradiance_source }}</span>
-                  </div>
-                  <div class="monthly-chart">
-                    @for (m of r.monthly_generation; track m.month) {
-                      <div class="bar-col">
-                        <div class="bar-value font-mono">{{ m.kwh | number:'1.0-0' }}</div>
-                        <div class="bar-track">
-                          <div class="bar-fill" [style.height.%]="barHeightPct(m.kwh)"></div>
-                        </div>
-                        <div class="bar-label font-mono">{{ m.month }}</div>
-                      </div>
-                    }
-                  </div>
                 </div>
               </div>
             </div>
@@ -614,6 +601,348 @@
               </div>
             </div>
           }
+
+        </div>
+
+        <!-- Offscreen Spacious SVG Canvas (1440x860) rendered to high-res PNG for Modal Popup -->
+        <div class="svg-render-staging" aria-hidden="true">
+          <svg #plantSvg viewBox="0 0 1440 860" width="1440" height="860" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#182113"/>
+              </marker>
+              <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff4500"/>
+              </marker>
+              <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
+              </marker>
+            </defs>
+
+            <!-- Outer Canvas & Header -->
+            <rect x="8" y="8" width="1424" height="844" rx="16" fill="#fcfdf9" stroke="#cbd5c0" stroke-width="2"/>
+            <rect x="8" y="8" width="1424" height="62" rx="16" fill="#182113"/>
+            <rect x="8" y="48" width="1424" height="22" fill="#182113"/>
+            <text x="28" y="34" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+              SOLAR PV PLANT CIRCUIT DIAGRAM — {{ r.summary.recommended_dc_kwp }} kWp {{ formatSystemTypeLabel(r.summary.system_type).toUpperCase() }}
+            </text>
+            <text x="28" y="56" fill="#c1d0b1" font-family="Consolas, monospace" font-size="12">
+              Site: {{ r.summary.location_name }} ({{ r.summary.latitude }}°, {{ r.summary.longitude }}°) | Yield: {{ r.summary.annual_generation_kwh | number:'1.0-0' }} kWh/yr | PR: {{ r.summary.performance_ratio_pct }}% | CUF: {{ r.summary.cuf_pct }}%
+            </text>
+            <text x="1412" y="42" text-anchor="end" fill="#ff7847" font-family="Consolas, monospace" font-size="13" font-weight="700">
+              {{ r.summary.grid_interface }} | IS / CEA / IEC
+            </text>
+
+            <!-- ================= 1. SOLAR PV ARRAY (x=24..254, w=230) ================= -->
+            <g>
+              <rect x="24" y="96" width="230" height="248" rx="12" fill="#fff7f3" stroke="#ff4500" stroke-width="2"/>
+              <rect x="24" y="96" width="230" height="32" rx="12" fill="#ff4500"/>
+              <rect x="24" y="114" width="230" height="14" fill="#ff4500"/>
+              <text x="139" y="117" text-anchor="middle" fill="#ffffff" font-family="Consolas, monospace" font-size="13" font-weight="700">1. SOLAR PV ARRAY</text>
+
+              <rect x="89" y="142" width="100" height="44" rx="4" fill="#ffe5dc" stroke="#b33000" stroke-width="1.6"/>
+              <line x1="122" y1="142" x2="122" y2="186" stroke="#b33000" stroke-width="1.2"/>
+              <line x1="156" y1="142" x2="156" y2="186" stroke="#b33000" stroke-width="1.2"/>
+              <line x1="89" y1="164" x2="189" y2="164" stroke="#b33000" stroke-width="1.2"/>
+
+              <text x="139" y="208" text-anchor="middle" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">
+                {{ r.pv_array.total_modules }} x {{ r.pv_array.module_wp }} Wp ({{ r.summary.recommended_dc_kwp }} kWp)
+              </text>
+              <text x="139" y="229" text-anchor="middle" fill="#b33000" font-family="Consolas, monospace" font-size="12" font-weight="700">
+                {{ r.pv_array.total_strings }} Strings x {{ r.pv_array.modules_per_string }} Mod/Str
+              </text>
+              <text x="139" y="250" text-anchor="middle" fill="#3b4731" font-family="Consolas, monospace" font-size="11">
+                Vmp: {{ r.pv_array.string_vmp_stc_v }}V (Hot {{ r.pv_array.string_vmp_hot_v }}V)
+              </text>
+              <text x="139" y="270" text-anchor="middle" fill="#3b4731" font-family="Consolas, monospace" font-size="11">
+                Voc(cold): {{ r.pv_array.string_voc_cold_v }}V &lt;= {{ r.pv_array.inverter_max_dc_v }}V
+              </text>
+              <text x="139" y="290" text-anchor="middle" fill="#5e6b54" font-family="Consolas, monospace" font-size="10.5">
+                Tilt {{ r.summary.tilt_deg }}° | Azimuth {{ r.summary.azimuth_deg }}°
+              </text>
+              <text x="139" y="310" text-anchor="middle" fill="#5e6b54" font-family="Consolas, monospace" font-size="10.5">
+                Area: ~{{ r.summary.required_area_sqft | number:'1.0-0' }} sq.ft
+              </text>
+            </g>
+
+            <!-- Connector 1: String DC Cable (x=254..326) -->
+            <line x1="254" y1="210" x2="326" y2="210" stroke="#dc2626" stroke-width="3" marker-end="url(#arrowOrange)"/>
+            <line x1="254" y1="228" x2="326" y2="228" stroke="#182113" stroke-width="3" marker-end="url(#arrowDark)"/>
+            <rect x="257" y="154" width="66" height="44" rx="6" fill="#fff2ed" stroke="#ff4500" stroke-width="1.2"/>
+            <text x="290" y="170" text-anchor="middle" fill="#b33000" font-family="Consolas, monospace" font-size="9.5" font-weight="700">STR DC</text>
+            <text x="290" y="183" text-anchor="middle" fill="#182113" font-family="Consolas, monospace" font-size="9.5">{{ findCable('PV String')?.size_mm2 }}mm² {{ findCable('PV String')?.material }}</text>
+            <text x="290" y="194" text-anchor="middle" fill="#059669" font-family="Consolas, monospace" font-size="8.5">{{ findCable('PV String')?.voltage_drop_pct }}% dV</text>
+
+            <!-- ================= 2. DCDB / AJB PROTECTION (x=326..560, w=234) ================= -->
+            <g>
+              <rect x="326" y="96" width="234" height="248" rx="12" fill="#ffffff" stroke="#3b4731" stroke-width="2"/>
+              <rect x="326" y="96" width="234" height="32" rx="12" fill="#3b4731"/>
+              <rect x="326" y="114" width="234" height="14" fill="#3b4731"/>
+              <text x="443" y="117" text-anchor="middle" fill="#ffffff" font-family="Consolas, monospace" font-size="12.5" font-weight="700">
+                {{ r.summary.recommended_dc_kwp >= 20 ? '2. AJB / SCB + DCDB' : '2. DCDB PROTECTION' }}
+              </text>
+
+              <!-- Fuse + Isolator Symbol -->
+              <rect x="366" y="144" width="34" height="14" rx="2" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+              <line x1="348" y1="151" x2="416" y2="151" stroke="#dc2626" stroke-width="1.5"/>
+              <line x1="454" y1="151" x2="482" y2="139" stroke="#182113" stroke-width="2"/>
+              <circle cx="454" cy="151" r="3" fill="#182113"/>
+              <circle cx="486" cy="151" r="3" fill="#182113"/>
+              <line x1="486" y1="151" x2="532" y2="151" stroke="#182113" stroke-width="1.5"/>
+
+              <text x="342" y="182" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">gPV String Fuse:</text>
+              @for (line of wrapSvgLines(findProtection('DC String Fuse'), 31, 2); track $index) {
+                <text x="342" [attr.y]="197 + ($index * 14)" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ line }}</text>
+              }
+
+              <text x="342" y="232" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">DC Surge Protection (SPD):</text>
+              <text x="342" y="247" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">Type II / I+II, {{ r.pv_array.inverter_max_dc_v }}V DC (40kA)</text>
+
+              <text x="342" y="274" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">DC Isolator Switch:</text>
+              @for (line of wrapSvgLines(findProtection('DC Isolator'), 31, 2); track $index) {
+                <text x="342" [attr.y]="289 + ($index * 14)" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ line }}</text>
+              }
+            </g>
+
+            <!-- Connector 2: Main DC Bus (x=560..632) -->
+            <line x1="560" y1="210" x2="632" y2="210" stroke="#dc2626" stroke-width="3" marker-end="url(#arrowOrange)"/>
+            <line x1="560" y1="228" x2="632" y2="228" stroke="#182113" stroke-width="3" marker-end="url(#arrowDark)"/>
+            @if (findCable('AJB/SCB'); as ajbCab) {
+              <rect x="563" y="154" width="66" height="44" rx="6" fill="#fff2ed" stroke="#ff4500" stroke-width="1.2"/>
+              <text x="596" y="170" text-anchor="middle" fill="#b33000" font-family="Consolas, monospace" font-size="9.5" font-weight="700">MAIN DC</text>
+              <text x="596" y="183" text-anchor="middle" fill="#182113" font-family="Consolas, monospace" font-size="9.5">{{ ajbCab.size_mm2 }}mm² {{ ajbCab.material }}</text>
+              <text x="596" y="194" text-anchor="middle" fill="#059669" font-family="Consolas, monospace" font-size="8.5">{{ ajbCab.voltage_drop_pct }}% dV</text>
+            } @else {
+              <rect x="563" y="166" width="66" height="30" rx="6" fill="#fff2ed" stroke="#ff4500" stroke-width="1.2"/>
+              <text x="596" y="185" text-anchor="middle" fill="#b33000" font-family="Consolas, monospace" font-size="9.5" font-weight="700">DC +/-</text>
+            }
+
+            <!-- ================= 3. INVERTER / PCS (x=632..872, w=240) ================= -->
+            <g>
+              <rect x="632" y="96" width="240" height="248" rx="12" fill="#f3f5ee" stroke="#182113" stroke-width="2.2"/>
+              <rect x="632" y="96" width="240" height="32" rx="12" fill="#182113"/>
+              <rect x="632" y="114" width="240" height="14" fill="#182113"/>
+              <text x="752" y="117" text-anchor="middle" fill="#ffffff" font-family="Consolas, monospace" font-size="13" font-weight="700">3. INVERTER / PCS</text>
+
+              <rect x="720" y="140" width="64" height="46" rx="4" fill="#ffffff" stroke="#182113" stroke-width="1.8"/>
+              <line x1="720" y1="186" x2="784" y2="140" stroke="#182113" stroke-width="1.5"/>
+              <text x="732" y="156" fill="#b33000" font-family="Consolas, monospace" font-size="11" font-weight="700">=</text>
+              <text x="766" y="178" fill="#059669" font-family="Consolas, monospace" font-size="13" font-weight="700">~</text>
+
+              <text x="752" y="208" text-anchor="middle" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">
+                {{ r.inverter.count }} x {{ r.inverter.unit_rating_kw }} kW ({{ r.summary.recommended_ac_kw }} kW AC)
+              </text>
+              <text x="752" y="229" text-anchor="middle" fill="#3b4731" font-family="Consolas, monospace" font-size="11.5" font-weight="700">
+                {{ r.inverter.phase }} | DC/AC {{ r.summary.dc_ac_ratio }}
+              </text>
+              <text x="752" y="250" text-anchor="middle" fill="#3b4731" font-family="Consolas, monospace" font-size="11">
+                MPPT: {{ r.pv_array.inverter_mppt_window_v }} ({{ r.inverter.mppts_per_unit }}/unit)
+              </text>
+              <text x="752" y="270" text-anchor="middle" fill="#5e6b54" font-family="Consolas, monospace" font-size="10.5">
+                Max DC Input: {{ r.pv_array.inverter_max_dc_v }} V
+              </text>
+              <text x="752" y="292" text-anchor="middle" fill="#059669" font-family="Consolas, monospace" font-size="11" font-weight="700">
+                Daily Avg: {{ r.summary.daily_avg_generation_kwh }} kWh/day
+              </text>
+              <text x="752" y="314" text-anchor="middle" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">
+                {{ r.summary.system_type === 'on_grid' ? 'Grid-Tied Anti-Islanding' : (r.summary.system_type === 'hybrid' ? 'Grid + BESS Bidirectional' : 'Standalone Grid-Forming') }}
+              </text>
+            </g>
+
+            <!-- Connector 3: AC Cable (x=872..944) -->
+            <line x1="872" y1="218" x2="944" y2="218" stroke="#059669" stroke-width="3.5" marker-end="url(#arrowDark)"/>
+            @if (findCable('Inverter AC Output'); as acCab) {
+              <rect x="875" y="158" width="66" height="44" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.2"/>
+              <text x="908" y="174" text-anchor="middle" fill="#059669" font-family="Consolas, monospace" font-size="9.5" font-weight="700">AC CAB</text>
+              <text x="908" y="187" text-anchor="middle" fill="#182113" font-family="Consolas, monospace" font-size="9.5">{{ acCab.size_mm2 }}mm² {{ acCab.material }}</text>
+              <text x="908" y="198" text-anchor="middle" fill="#059669" font-family="Consolas, monospace" font-size="8.5">{{ acCab.voltage_drop_pct }}% dV</text>
+            }
+
+            <!-- ================= 4. ACDB / LT PANEL (x=944..1182, w=238) ================= -->
+            <g>
+              <rect x="944" y="96" width="238" height="248" rx="12" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+              <rect x="944" y="96" width="238" height="32" rx="12" fill="#059669"/>
+              <rect x="944" y="114" width="238" height="14" fill="#059669"/>
+              <text x="1063" y="117" text-anchor="middle" fill="#ffffff" font-family="Consolas, monospace" font-size="12.5" font-weight="700">4. ACDB / LT PANEL</text>
+
+              <text x="960" y="152" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Per-Inverter AC Breaker:</text>
+              @for (line of wrapSvgLines(findProtection('Per-Inverter AC Breaker'), 31, 2); track $index) {
+                <text x="960" [attr.y]="167 + ($index * 14)" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ line }}</text>
+              }
+
+              <text x="960" y="200" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Main AC Incomer:</text>
+              @for (line of wrapSvgLines(findProtection('Main AC Incomer'), 31, 2); track $index) {
+                <text x="960" [attr.y]="215 + ($index * 14)" fill="#059669" font-family="Consolas, monospace" font-size="10.5" font-weight="700">{{ line }}</text>
+              }
+
+              <text x="960" y="250" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">AC Surge Protection (SPD):</text>
+              @for (line of wrapSvgLines(findProtection('AC SPD'), 31, 2); track $index) {
+                <text x="960" [attr.y]="265 + ($index * 14)" fill="#3b4731" font-family="Consolas, monospace" font-size="10">{{ line }}</text>
+              }
+
+              <text x="960" y="302" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Metering:</text>
+              <text x="960" y="317" fill="#5e6b54" font-family="Consolas, monospace" font-size="10.5">
+                {{ r.summary.system_type === 'off_grid' ? 'Solar Gen + Load Meter' : (r.earthing_and_protection.transformer_earth_pits > 0 ? '0.2s Class ABT HT Meter' : 'Bi-Dir Net Meter') }}
+              </text>
+            </g>
+
+            <!-- Connector 4: ACDB -> Grid/Load (x=1182..1224) -->
+            <line x1="1182" y1="218" x2="1224" y2="218" stroke="#182113" stroke-width="3.5" marker-end="url(#arrowDark)"/>
+
+            <!-- ================= 5. GRID / IDT / LOAD (x=1224..1416, w=192) ================= -->
+            <g>
+              <rect x="1224" y="96" width="192" height="248" rx="12" fill="#f0f9ff" stroke="#0284c7" stroke-width="2"/>
+              <rect x="1224" y="96" width="192" height="32" rx="12" fill="#0284c7"/>
+              <rect x="1224" y="114" width="192" height="14" fill="#0284c7"/>
+              <text x="1320" y="117" text-anchor="middle" fill="#ffffff" font-family="Consolas, monospace" font-size="12" font-weight="700">
+                {{ r.earthing_and_protection.transformer_earth_pits > 0 ? '5. IDT + HT GRID' : (r.summary.system_type === 'off_grid' ? '5. AC LOAD BUS' : '5. GRID / LOAD') }}
+              </text>
+
+              @if (r.earthing_and_protection.transformer_earth_pits > 0) {
+                <circle cx="1308" cy="164" r="16" fill="none" stroke="#0369a1" stroke-width="2.2"/>
+                <circle cx="1332" cy="164" r="16" fill="none" stroke="#0369a1" stroke-width="2.2"/>
+                <text x="1320" y="204" text-anchor="middle" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">Step-Up IDT</text>
+                <text x="1320" y="222" text-anchor="middle" fill="#0369a1" font-family="Consolas, monospace" font-size="11" font-weight="700">{{ r.summary.grid_interface }} Dyn11</text>
+                <text x="1320" y="246" text-anchor="middle" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">HT XLPE Cable</text>
+                <text x="1320" y="264" text-anchor="middle" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ findCable('HT Evacuation')?.size_mm2 }}mm² Al (E)</text>
+                <text x="1320" y="290" text-anchor="middle" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="10">DISCOM Substation</text>
+              } @else {
+                <polygon points="1320,148 1300,190 1340,190" fill="none" stroke="#0369a1" stroke-width="2.2"/>
+                <line x1="1307" y1="168" x2="1333" y2="168" stroke="#0369a1" stroke-width="1.8"/>
+                <text x="1320" y="216" text-anchor="middle" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">
+                  {{ r.summary.system_type === 'off_grid' ? 'Critical AC Loads' : 'DISCOM Grid' }}
+                </text>
+                <text x="1320" y="236" text-anchor="middle" fill="#0369a1" font-family="Consolas, monospace" font-size="11" font-weight="700">{{ r.inverter.phase }}</text>
+                @if (findCable('Main ACDB'); as ltCab) {
+                  <text x="1320" y="258" text-anchor="middle" fill="#3b4731" font-family="Consolas, monospace" font-size="10">LT: {{ ltCab.size_mm2 }}mm² {{ ltCab.material }}</text>
+                }
+                <text x="1320" y="284" text-anchor="middle" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">
+                  {{ r.summary.system_type === 'hybrid' ? '+ Backup AC Loads' : (r.summary.system_type === 'on_grid' ? 'Net Metering Point' : 'Zero Grid Export') }}
+                </text>
+              }
+            </g>
+
+            <!-- ================= 6. BESS STORAGE BRANCH (y=344..565) ================= -->
+            <line x1="744" y1="344" x2="744" y2="412" stroke="#0284c7" stroke-width="3.2" marker-start="url(#arrowBlue)" marker-end="url(#arrowBlue)"/>
+            <line x1="762" y1="344" x2="762" y2="412" stroke="#182113" stroke-width="3.2"/>
+
+            @if (r.bess.required) {
+              <rect x="782" y="356" width="268" height="44" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4"/>
+              <text x="916" y="373" text-anchor="middle" fill="#0369a1" font-family="Consolas, monospace" font-size="10.5" font-weight="700">BATTERY DC CABLE (+/-)</text>
+              <text x="916" y="390" text-anchor="middle" fill="#182113" font-family="Consolas, monospace" font-size="10">{{ findCableShort('Battery Bank') }}</text>
+
+              <g>
+                <rect x="326" y="412" width="856" height="154" rx="12" fill="#f0f9ff" stroke="#0284c7" stroke-width="2"/>
+                <rect x="326" y="412" width="856" height="30" rx="12" fill="#0284c7"/>
+                <rect x="326" y="428" width="856" height="14" fill="#0284c7"/>
+                <text x="754" y="432" text-anchor="middle" fill="#ffffff" font-family="Consolas, monospace" font-size="12.5" font-weight="700">
+                  6. BESS (BATTERY ENERGY STORAGE SYSTEM) — {{ r.bess.installed_kwh }} kWh @ {{ r.bess.system_voltage_v }}V DC
+                </text>
+
+                <!-- Battery Cell Symbol -->
+                <line x1="364" y1="478" x2="364" y2="516" stroke="#0369a1" stroke-width="4"/>
+                <line x1="378" y1="487" x2="378" y2="507" stroke="#0369a1" stroke-width="2.2"/>
+                <line x1="392" y1="478" x2="392" y2="516" stroke="#0369a1" stroke-width="4"/>
+                <line x1="406" y1="487" x2="406" y2="507" stroke="#0369a1" stroke-width="2.2"/>
+
+                <text x="434" y="468" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">
+                  Chemistry: {{ r.bess.chemistry }} ({{ r.bess.dod_pct }}% DoD · {{ r.bess.c_rate }})
+                </text>
+                <text x="434" y="490" fill="#0369a1" font-family="Consolas, monospace" font-size="12" font-weight="700">
+                  Usable: {{ r.bess.usable_kwh }} kWh | Gross: {{ r.bess.recommended_gross_kwh }} kWh | Installed: {{ r.bess.installed_kwh }} kWh ({{ r.bess.total_ah_at_bus_v }} Ah)
+                </text>
+                <text x="434" y="512" fill="#3b4731" font-family="Consolas, monospace" font-size="11.5">
+                  Configuration: {{ r.bess.configuration }}
+                </text>
+                <text x="434" y="534" fill="#3b4731" font-family="Consolas, monospace" font-size="11">
+                  Max Discharge: {{ r.bess.max_discharge_current_a }} A | {{ r.bess.bms_pcs_note }}
+                </text>
+                <text x="434" y="553" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">
+                  Assessment: {{ r.bess.reason }}
+                </text>
+              </g>
+            } @else {
+              <rect x="380" y="412" width="748" height="84" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="6 4"/>
+              <text x="754" y="446" text-anchor="middle" fill="#3b4731" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">
+                BESS NOT REQUIRED (STANDARD ON-GRID NET METERING)
+              </text>
+              <text x="754" y="470" text-anchor="middle" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">
+                Surplus solar exports directly to DISCOM grid. Enable "Add Backup BESS" if battery backup is needed.
+              </text>
+            }
+
+            <!-- ================= 7. EARTHING & LIGHTNING BUS (y=595..838) ================= -->
+            <line x1="28" y1="604" x2="1412" y2="604" stroke="#16a34a" stroke-width="3.5" stroke-dasharray="10 4"/>
+            <text x="720" y="593" text-anchor="middle" fill="#15803d" font-family="Consolas, monospace" font-size="12" font-weight="700">
+              7. EQUIPOTENTIAL EARTHING GRID &amp; LIGHTNING PROTECTION (IS 3043 / IEC 62305) — TOTAL {{ r.earthing_and_protection.total_earth_pits }} PITS ({{ r.earthing_and_protection.target_earth_resistance_ohm }})
+            </text>
+
+            <!-- 4 Wide Bottom Boxes (w=335 each, gap=17) -->
+            <!-- Box E1: DC Earth Pits (x=24, w=335) -->
+            <g>
+              <rect x="24" y="620" width="335" height="214" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+              <text x="42" y="646" fill="#065f46" font-family="Consolas, monospace" font-size="12.5" font-weight="700">DC EARTHING ({{ r.earthing_and_protection.dc_earth_pits }} PITS)</text>
+              <line x1="330" y1="630" x2="330" y2="646" stroke="#059669" stroke-width="2"/>
+              <line x1="318" y1="646" x2="342" y2="646" stroke="#059669" stroke-width="2"/>
+              <line x1="322" y1="651" x2="338" y2="651" stroke="#059669" stroke-width="2"/>
+              <line x1="326" y1="656" x2="334" y2="656" stroke="#059669" stroke-width="2"/>
+
+              <text x="42" y="672" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">PV Structure &amp; DC SPD Strip:</text>
+              @for (line of wrapSvgLines(r.earthing_and_protection.dc_earthing_conductor, 42, 2); track $index) {
+                <text x="42" [attr.y]="690 + ($index * 16)" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ line }}</text>
+              }
+              <text x="42" y="734" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">Electrode Spec:</text>
+              @for (line of wrapSvgLines(r.earthing_and_protection.electrode_spec, 42, 3); track $index) {
+                <text x="42" [attr.y]="752 + ($index * 16)" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">{{ line }}</text>
+              }
+            </g>
+
+            <!-- Box E2: AC Earth Pits (x=376, w=335) -->
+            <g>
+              <rect x="376" y="620" width="335" height="214" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+              <text x="394" y="646" fill="#065f46" font-family="Consolas, monospace" font-size="12.5" font-weight="700">AC EARTHING ({{ r.earthing_and_protection.ac_earth_pits }} PITS)</text>
+              <text x="394" y="672" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">Inverter Body, ACDB &amp; Neutral:</text>
+              @for (line of wrapSvgLines(r.earthing_and_protection.ac_earthing_conductor, 42, 2); track $index) {
+                <text x="394" [attr.y]="690 + ($index * 16)" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ line }}</text>
+              }
+              @if (r.earthing_and_protection.transformer_earth_pits > 0) {
+                <text x="394" y="736" fill="#b33000" font-family="Consolas, monospace" font-size="11" font-weight="700">
+                  + {{ r.earthing_and_protection.transformer_earth_pits }} Transformer Pits (CEA)
+                </text>
+                <text x="394" y="754" fill="#5e6b54" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">2 Neutral + 2 Body Dedicated Pits</text>
+              } @else {
+                <text x="394" y="736" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">Target Resistance:</text>
+                <text x="394" y="754" fill="#059669" font-family="Consolas, monospace" font-size="11" font-weight="700">{{ r.earthing_and_protection.target_earth_resistance_ohm }}</text>
+              }
+            </g>
+
+            <!-- Box E3: Lightning Protection (x=728, w=335) -->
+            <g>
+              <rect x="728" y="620" width="335" height="214" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+              <text x="746" y="646" fill="#92400e" font-family="Consolas, monospace" font-size="12.5" font-weight="700">LIGHTNING ({{ r.earthing_and_protection.la_earth_pits }} LA PITS)</text>
+              <text x="746" y="672" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">Air Terminal / Arrester:</text>
+              @for (line of wrapSvgLines(r.earthing_and_protection.lightning_protection, 42, 2); track $index) {
+                <text x="746" [attr.y]="690 + ($index * 16)" fill="#3b4731" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">{{ line }}</text>
+              }
+              <text x="746" y="734" fill="#182113" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">LA Down Conductor:</text>
+              @for (line of wrapSvgLines(r.earthing_and_protection.la_down_conductor, 42, 2); track $index) {
+                <text x="746" [attr.y]="752 + ($index * 16)" fill="#3b4731" font-family="Consolas, monospace" font-size="10.5">{{ line }}</text>
+              }
+            </g>
+
+            <!-- Box E4: Cable Schedule Summary (x=1080, w=335) -->
+            <g>
+              <rect x="1080" y="620" width="335" height="214" rx="10" fill="#ffffff" stroke="#cbd5c0" stroke-width="1.6"/>
+              <text x="1098" y="646" fill="#182113" font-family="Consolas, monospace" font-size="12.5" font-weight="700">RECOMMENDED CABLES</text>
+              @for (c of r.cables; track c.circuit; let idx = $index) {
+                @if (idx < 6) {
+                  <text x="1098" [attr.y]="672 + (idx * 25)" fill="#3b4731" font-family="Consolas, monospace" font-size="10">
+                    • {{ c.size_mm2 }}mm² {{ c.material }} ({{ c.voltage_drop_pct }}%dV) — {{ wrapSvgLines(c.circuit.split(' to ')[0], 22, 1)[0] }}
+                  </text>
+                }
+              }
+            </g>
+          </svg>
         </div>
       } @else {
         <div class="st-card p-4 text-center">
@@ -627,4 +956,110 @@
       }
     </div>
   </div>
+
+  <!-- MODAL POPUP: FULL PLANT CIRCUIT DIAGRAM IMAGE -->
+  @if (isDiagramModalOpen() && result(); as r) {
+    <div class="diagram-modal-backdrop" (click)="closeDiagramModal()">
+      <div class="diagram-modal-dialog st-card" (click)="$event.stopPropagation()">
+        <div class="diagram-modal-header">
+          <div>
+            <h5 class="mb-0 section-title">
+              Plant Circuit Diagram — {{ r.summary.recommended_dc_kwp }} kWp {{ formatSystemTypeLabel(r.summary.system_type) }}
+            </h5>
+            <span class="font-mono fs-9 text-muted">
+              {{ r.summary.location_name }} · {{ r.summary.grid_interface }} · {{ r.earthing_and_protection.total_earth_pits }} Earth Pits
+            </span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-primary" [disabled]="!diagramImageUrl()" (click)="downloadDiagramPng()">
+              <app-icon name="download" [size]="14"></app-icon>
+              <span>Download PNG</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeDiagramModal()">✕ Close</button>
+          </div>
+        </div>
+
+        <div class="diagram-modal-body">
+          @if (diagramImageUrl(); as imgUrl) {
+            <img [src]="imgUrl" alt="Solar PV Plant Circuit Diagram" class="diagram-modal-img" />
+          } @else {
+            <div class="p-5 text-center text-secondary fs-8">Rendering high-resolution circuit diagram image...</div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL POPUP: MONTHLY YIELD (kWh) -->
+  @if (isYieldModalOpen() && result(); as r) {
+    <div class="diagram-modal-backdrop" (click)="closeYieldModal()">
+      <div class="yield-modal-dialog st-card" (click)="$event.stopPropagation()">
+        <div class="diagram-modal-header">
+          <div>
+            <h5 class="mb-0 section-title">
+              Monthly Solar Generation (kWh) — {{ r.summary.recommended_dc_kwp }} kWp {{ formatSystemTypeLabel(r.summary.system_type) }}
+            </h5>
+            <span class="font-mono fs-9 text-muted">
+              {{ r.summary.location_name }} · Tilt {{ r.summary.tilt_deg }}° · Azimuth {{ r.summary.azimuth_deg }}° · {{ r.summary.irradiance_source }}
+            </span>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeYieldModal()">✕ Close</button>
+        </div>
+
+        <div class="yield-modal-body">
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-3">
+              <div class="mini-stat">
+                <span class="mini-k">Annual Yield</span>
+                <span class="mini-v font-mono text-success-dark">{{ r.summary.annual_generation_kwh | number:'1.0-0' }} kWh/yr</span>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="mini-stat">
+                <span class="mini-k">Daily Average</span>
+                <span class="mini-v font-mono">{{ r.summary.daily_avg_generation_kwh }} kWh/day</span>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="mini-stat">
+                <span class="mini-k">Specific Yield</span>
+                <span class="mini-v font-mono">{{ r.summary.specific_yield_kwh_kwp_yr }} kWh/kWp</span>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="mini-stat">
+                <span class="mini-k">PR / CUF</span>
+                <span class="mini-v font-mono">{{ r.summary.performance_ratio_pct }}% / {{ r.summary.cuf_pct }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-card p-3 mb-3">
+            <div class="monthly-chart monthly-chart-lg">
+              @for (m of r.monthly_generation; track m.month) {
+                <div class="bar-col">
+                  <div class="bar-value font-mono">{{ m.kwh | number:'1.0-0' }}</div>
+                  <div class="bar-track">
+                    <div class="bar-fill" [style.height.%]="barHeightPct(m.kwh)"></div>
+                  </div>
+                  <div class="bar-label font-mono">{{ m.month }}</div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="row g-2">
+            @for (m of r.monthly_generation; track m.month) {
+              <div class="col-4 col-sm-3 col-md-2">
+                <div class="mini-stat text-center">
+                  <span class="mini-k font-mono">{{ m.month }}</span>
+                  <span class="mini-v font-mono text-primary-accent">{{ m.kwh | number:'1.0-0' }} kWh</span>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
 </div>

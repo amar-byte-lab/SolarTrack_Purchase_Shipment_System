@@ -92,10 +92,10 @@ STANDARD_INVERTER_RATINGS_KW: List[float] = [
     1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 110, 125, 150, 200, 250, 320, 350, 500
 ]
 
-# Monthly clearness / cloud attenuation factors for India (monsoon dip Jun-Sep)
+# Monthly clearness / aerosol & cloud attenuation factors for India (calibrated -17% vs ideal ClearSky)
 INDIA_MONTHLY_CLEARNESS = {
-    1: 0.84, 2: 0.87, 3: 0.88, 4: 0.86, 5: 0.83, 6: 0.67,
-    7: 0.56, 8: 0.58, 9: 0.68, 10: 0.79, 11: 0.83, 12: 0.84,
+    1: 0.70, 2: 0.72, 3: 0.73, 4: 0.71, 5: 0.69, 6: 0.56,
+    7: 0.46, 8: 0.48, 9: 0.56, 10: 0.66, 11: 0.69, 12: 0.70,
 }
 
 

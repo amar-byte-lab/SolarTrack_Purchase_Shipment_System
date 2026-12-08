@@ -66,7 +66,7 @@ export class NavService {
     } else if (path.startsWith('/sizing-calc') || path.startsWith('/calculator')) {
       this.pageTitle.set('Calculator');
     } else if (path === '/sizing' || path.startsWith('/sizing?')) {
-      this.pageTitle.set('Sizing (pvlib)');
+      this.pageTitle.set('Sizing');
     } else if (path.startsWith('/ledger')) {
       this.pageTitle.set('Ledger');
     } else if (path.startsWith('/reports')) {
