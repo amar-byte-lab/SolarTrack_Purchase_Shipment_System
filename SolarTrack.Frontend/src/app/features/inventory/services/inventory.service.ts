@@ -261,26 +261,29 @@ export class InventoryService {
         } catch {}
       }
 
-      const itm = itemMap.get((row.ItemCode || '').toLowerCase());
-      const itemName = itm?.ItemName || row.ItemCode;
-      const unit = itm?.Unit || 'Nos';
-
+      const itemCodeClean = (row.ItemCode || '').trim();
       const qty = Number(row.Quantity) || 0;
-      const unitBuyingPrice = Number(row.UnitBuyingPrice) || (itm?.BuyingPrice || 0);
-      const dispatchedCost = Number(row.DispatchedCost) || (qty * unitBuyingPrice);
+      if (itemCodeClean) {
+        const itm = itemMap.get(itemCodeClean.toLowerCase());
+        const itemName = itm?.ItemName || row.ItemCode;
+        const unit = itm?.Unit || 'Nos';
 
-      grp.items.push({
-        id: row.DispatchID,
-        itemCode: row.ItemCode,
-        itemName,
-        qty,
-        unitBuyingPrice,
-        dispatchedCost,
-        unit
-      });
+        const unitBuyingPrice = Number(row.UnitBuyingPrice) || (itm?.BuyingPrice || 0);
+        const dispatchedCost = Number(row.DispatchedCost) || (qty * unitBuyingPrice);
 
-      grp.totalQty += qty;
-      grp.totalMaterialCost += dispatchedCost;
+        grp.items.push({
+          id: row.DispatchID,
+          itemCode: row.ItemCode,
+          itemName,
+          qty,
+          unitBuyingPrice,
+          dispatchedCost,
+          unit
+        });
+
+        grp.totalQty += qty;
+        grp.totalMaterialCost += dispatchedCost;
+      }
 
       if (row.Documents) {
         try {
@@ -1045,7 +1048,11 @@ export class InventoryService {
     const primaryDocData = header.documents?.[0]?.data || header.docData || null;
 
     const batchTs = Date.now();
-    const rowsToInsert: any[] = itemsList.map((item, idx) => {
+    const effectiveItems = itemsList.length > 0
+      ? itemsList
+      : [{ itemCode: '', qty: 0, unitBuyingPrice: 0, dispatchedCost: 0 }];
+
+    const rowsToInsert: any[] = effectiveItems.map((item, idx) => {
       const dispatchId = 'DSP_' + batchTs + '_' + String(idx).padStart(3, '0') + '_' + Math.random().toString(36).substring(2, 6);
       return {
         DispatchID: dispatchId,

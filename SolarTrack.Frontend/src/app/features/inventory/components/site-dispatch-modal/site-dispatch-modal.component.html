@@ -15,33 +15,9 @@
         <button type="button" class="btn-close fs-9" aria-label="Close" (click)="onClose()"></button>
       </div>
 
-      <!-- Desktop Tabs Navigation (>= 768px) -->
-      <ul class="nav nav-tabs px-3 pt-2 bg-light border-bottom d-none d-md-flex" role="tablist">
-        <li class="nav-item">
-          <button 
-            type="button" 
-            class="nav-link py-1.5 px-3 fs-8 d-inline-flex align-items-center gap-1.5"
-            [class.active]="activeTab === 'items'"
-            (click)="activeTab = 'items'">
-            <app-icon name="boxes" [size]="14"></app-icon>
-            <span>Equipment Items</span>
-          </button>
-        </li>
-        <li class="nav-item">
-          <button 
-            type="button" 
-            class="nav-link py-1.5 px-3 fs-8 d-inline-flex align-items-center gap-1.5"
-            [class.active]="activeTab === 'customer'"
-            (click)="activeTab = 'customer'">
-            <app-icon name="customer" [size]="14"></app-icon>
-            <span>Customer</span>
-          </button>
-        </li>
-      </ul>
-
-      <!-- Mobile 4-Step Guided Navigation Bar (< 768px only) -->
+      <!-- Mobile 3-Step Guided Navigation Bar (< 768px only) -->
       <div class="d-md-none mobile-stepper-bar bg-white border-bottom px-2 py-2">
-        <div class="mobile-stepper-grid-4">
+        <div class="mobile-stepper-grid-3">
           <button
             type="button"
             class="mobile-step-pill"
@@ -62,10 +38,10 @@
             type="button"
             class="mobile-step-pill"
             [class.active]="mobileStep === 'items'"
-            [class.completed]="(mobileStep === 'customer' || mobileStep === 'review') && itemsList.length > 0"
+            [class.completed]="mobileStep === 'review' && itemsList.length > 0"
             (click)="goToMobileStep('items')">
             <span class="step-num">
-              @if ((mobileStep === 'customer' || mobileStep === 'review') && itemsList.length > 0) {
+              @if (mobileStep === 'review' && itemsList.length > 0) {
                 <app-icon name="check" [size]="10"></app-icon>
               } @else {
                 2
@@ -77,19 +53,9 @@
           <button
             type="button"
             class="mobile-step-pill"
-            [class.active]="mobileStep === 'customer'"
-            [class.completed]="mobileStep === 'review' && customerAllocations.length > 0"
-            (click)="goToMobileStep('customer')">
-            <span class="step-num">3</span>
-            <span class="step-label">Cust ({{ customerAllocations.length }})</span>
-          </button>
-
-          <button
-            type="button"
-            class="mobile-step-pill"
             [class.active]="mobileStep === 'review'"
             (click)="goToMobileStep('review')">
-            <span class="step-num">4</span>
+            <span class="step-num">3</span>
             <span class="step-label">Save</span>
           </button>
         </div>
@@ -102,7 +68,6 @@
         <!-- DESKTOP VIEW (>= 768px)                                        -->
         <!-- ══════════════════════════════════════════════════════════════ -->
         <div class="d-none d-md-block">
-          @if (activeTab === 'items') {
             <!-- Dispatch Header & Transport Details Card -->
             <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
               <div class="row g-2.5">
@@ -361,130 +326,10 @@
                 style="resize: none;">
               </textarea>
             </div>
-          }
-
-          @if (activeTab === 'customer') {
-            <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
-              <div class="customer-metrics-bar d-flex align-items-center flex-wrap gap-4 py-2 px-3 bg-light rounded border mb-2.5 fs-8">
-                <div class="metric-row d-flex align-items-baseline gap-1.5">
-                  <span class="text-secondary fw-semibold">Total Material Cost:</span>
-                  <span class="text-dark fw-bold font-monospace">₹{{ totalMaterialCost | number:'1.2-2' }}</span>
-                </div>
-
-                <div class="metric-row d-flex align-items-baseline gap-1.5">
-                  <span class="text-secondary fw-semibold">Delivery Charge:</span>
-                  <span class="text-dark fw-bold font-monospace">₹{{ deliveryCharge | number:'1.2-2' }}</span>
-                </div>
-
-                <div class="metric-row d-flex align-items-baseline gap-1.5">
-                  <span class="text-secondary fw-semibold">Per Customer Average Material Cost:</span>
-                  <span class="text-dark fw-bold font-monospace">₹{{ perCustomerAvgMaterialCost | number:'1.2-2' }}</span>
-                </div>
-              </div>
-
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <div class="fw-bold text-dark fs-8 text-uppercase" style="letter-spacing: 0.03em;">
-                  Customer-wise Cost Allocation ({{ customerAllocations.length }})
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5 fs-8 d-inline-flex align-items-center gap-1" (click)="addCustomerAllocation()">
-                  <app-icon name="plus" [size]="12"></app-icon>
-                  <span>Add Customer</span>
-                </button>
-              </div>
-
-              <div class="table-responsive border rounded bg-white mb-2 overflow-visible">
-                <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.78rem;">
-                  <thead class="table-light">
-                    <tr>
-                      <th style="min-width: 220px;">Customer Name</th>
-                      <th style="width: 120px;" class="text-end">Set Cost (₹)</th>
-                      <th style="width: 120px;" class="text-end">Delivery (₹)</th>
-                      <th style="width: 120px;" class="text-end">Total (₹)</th>
-                      <th style="min-width: 180px;">Description</th>
-                      <th style="width: 32px;" class="text-center p-0"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr *ngFor="let ca of customerAllocations; let cIdx = index">
-                      <td class="p-1 position-relative" style="min-width: 220px;">
-                        <app-customer-select
-                          [customers]="customersList"
-                          [(selectedName)]="ca.customerName"
-                          [placeholder]="'Select Customer Name'"
-                          (customerSelected)="onCustomerSelected(ca, $event)">
-                        </app-customer-select>
-                      </td>
-                      <td>
-                        <input 
-                          type="number" 
-                          min="0" 
-                          step="any" 
-                          class="form-control form-control-sm text-end font-monospace fs-8 py-0.5" 
-                          [(ngModel)]="ca.setCost" 
-                          (ngModelChange)="onCustomerSetCostChange(ca)">
-                      </td>
-                      <td>
-                        <input 
-                          type="number" 
-                          min="0" 
-                          step="any" 
-                          class="form-control form-control-sm text-end font-monospace fs-8 py-0.5 bg-light" 
-                          [(ngModel)]="ca.deliveryCost" 
-                          (ngModelChange)="recalcCustomerTotal(ca)"
-                          title="Proportionately distributed based on Set Cost from Delivery Charge">
-                      </td>
-                      <td class="text-end font-monospace fw-bold text-dark fs-8">
-                        ₹{{ ca.total | number:'1.2-2' }}
-                      </td>
-                      <td>
-                        <input 
-                          type="text" 
-                          class="form-control form-control-sm fs-8 py-0.5" 
-                          [(ngModel)]="ca.description" 
-                          placeholder="Description...">
-                      </td>
-                      <td class="text-center p-0">
-                        <button type="button" class="btn btn-xs btn-outline-danger p-0.5 border-0" (click)="removeCustomerAllocation(cIdx)">
-                          <app-icon name="trash" [size]="12"></app-icon>
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr *ngIf="customerAllocations.length === 0">
-                      <td colspan="6" class="text-center py-3 text-muted fs-8">
-                        No customer allocation added. Click <strong>+ Add Customer</strong> to allocate logistics/costs to project accounts.
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 py-2 px-3 bg-light rounded border">
-                <div class="d-flex align-items-baseline gap-1.5 ms-auto fs-8">
-                  <span class="text-secondary fw-semibold">Total Allocated:</span>
-                  <span class="text-dark fw-bold font-monospace">₹{{ totalCustomerAllocatedCost | number:'1.2-2' }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="inv-keep-note border rounded-2 p-2 bg-white">
-              <div class="d-flex align-items-center gap-1.5 mb-1 text-secondary fs-9 fw-semibold">
-                <span>Customer Notes</span>
-              </div>
-              <textarea 
-                class="form-control border-0 p-1 fs-8 shadow-none" 
-                rows="2" 
-                [(ngModel)]="customerRemarks" 
-                autocomplete="off"
-                placeholder="Write customer allocation notes, payment terms, or customer-specific remarks..."
-                style="resize: none;">
-              </textarea>
-            </div>
-          }
         </div>
 
         <!-- ══════════════════════════════════════════════════════════════ -->
-        <!-- MOBILE VIEW (< 768px): 4-Step Guided Flow (Zero Fillers)       -->
+        <!-- MOBILE VIEW (< 768px): 3-Step Guided Flow (Zero Fillers)       -->
         <!-- ══════════════════════════════════════════════════════════════ -->
         <div class="d-md-none mobile-wizard-body">
 
@@ -744,138 +589,7 @@
             </div>
           }
 
-          <!-- STEP 3: Customers Allocation -->
-          @if (mobileStep === 'customer') {
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <div class="fw-bold text-dark fs-8">Customers ({{ customerAllocations.length }})</div>
-              <button type="button" class="btn btn-sm btn-primary py-1.5 px-3 rounded-pill d-inline-flex align-items-center gap-1 fs-8 fw-semibold shadow-xs" (click)="addCustomerAllocation()">
-                <app-icon name="plus" [size]="14"></app-icon>
-                <span>Add Customer</span>
-              </button>
-            </div>
-
-            <!-- Compact Cost Strip -->
-            <div class="mobile-calc-strip rounded-3 px-3 py-2 mb-2.5 d-flex justify-content-between align-items-center fs-9">
-              <span class="text-secondary">Material: <strong class="text-dark font-monospace">₹{{ totalMaterialCost | number:'1.0-0' }}</strong></span>
-              <span class="text-secondary">Delivery: <strong class="text-dark font-monospace">₹{{ deliveryCharge | number:'1.0-0' }}</strong></span>
-              @if (customerAllocations.length > 0) {
-                <span class="text-secondary">Avg: <strong class="text-dark font-monospace">₹{{ perCustomerAvgMaterialCost | number:'1.0-0' }}</strong></span>
-              }
-            </div>
-
-            <div class="d-flex flex-column gap-2 mb-2.5">
-              @for (ca of customerAllocations; track $index; let cIdx = $index) {
-                <div class="mobile-customer-card border rounded-3 bg-white shadow-xs" [class.is-expanded]="expandedMobileCustIdx === cIdx">
-                  
-                  <div
-                    class="mobile-card-summary d-flex align-items-center justify-content-between p-2.5 cursor-pointer"
-                    (click)="toggleMobileCustCard(cIdx)">
-                    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
-                      <span class="item-idx-badge">{{ cIdx + 1 }}</span>
-                      <div class="min-w-0 flex-grow-1">
-                        <div class="fw-bold text-dark fs-8 text-truncate">
-                          {{ ca.customerName || 'Select Customer' }}
-                        </div>
-                        <div class="text-secondary fs-9 font-monospace">
-                          Set ₹{{ (ca.setCost || 0) | number:'1.0-0' }} + Del ₹{{ (ca.deliveryCost || 0) | number:'1.0-0' }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                      <span class="fw-bold text-dark font-monospace fs-8">₹{{ (ca.total || 0) | number:'1.0-2' }}</span>
-                      <button
-                        type="button"
-                        class="btn btn-xs text-danger p-1 border-0"
-                        (click)="removeCustomerAllocation(cIdx); $event.stopPropagation()">
-                        <app-icon name="trash" [size]="14"></app-icon>
-                      </button>
-                      <app-icon
-                        [name]="expandedMobileCustIdx === cIdx ? 'chevron-up' : 'chevron-down'"
-                        [size]="16"
-                        class="text-secondary">
-                      </app-icon>
-                    </div>
-                  </div>
-
-                  @if (expandedMobileCustIdx === cIdx) {
-                    <div class="p-3 pt-2 border-top">
-                      <div class="mb-2.5">
-                        <label class="mobile-field-label">Customer *</label>
-                        <app-customer-select
-                          [customers]="customersList"
-                          [(selectedName)]="ca.customerName"
-                          placeholder="Select Customer"
-                          (customerSelected)="onCustomerSelected(ca, $event)">
-                        </app-customer-select>
-                      </div>
-
-                      <div class="row g-2 mb-2.5">
-                        <div class="col-6">
-                          <label class="mobile-field-label">Set Cost (₹)</label>
-                          <input
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="any"
-                            class="form-control mobile-input text-end font-monospace fw-bold"
-                            [(ngModel)]="ca.setCost"
-                            (ngModelChange)="onCustomerSetCostChange(ca)"
-                            placeholder="0">
-                        </div>
-                        <div class="col-6">
-                          <label class="mobile-field-label">Delivery (₹)</label>
-                          <input
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="any"
-                            class="form-control mobile-input text-end font-monospace bg-light"
-                            [(ngModel)]="ca.deliveryCost"
-                            (ngModelChange)="recalcCustomerTotal(ca)"
-                            placeholder="0">
-                        </div>
-                      </div>
-
-                      <div class="mb-2">
-                        <label class="mobile-field-label">Description</label>
-                        <input
-                          type="text"
-                          class="form-control mobile-input"
-                          [(ngModel)]="ca.description"
-                          placeholder="Description">
-                      </div>
-
-                      <div class="mobile-calc-strip rounded-2 px-2.5 py-2 d-flex justify-content-between align-items-center">
-                        <span class="fs-9 fw-semibold text-secondary">Total Share</span>
-                        <span class="fs-8 fw-bold text-dark font-monospace">₹{{ (ca.total || 0) | number:'1.2-2' }}</span>
-                      </div>
-                    </div>
-                  }
-                </div>
-              }
-
-              @if (customerAllocations.length === 0) {
-                <div class="text-center py-4 text-muted fs-8 border rounded-3 bg-white">
-                  No customers added
-                </div>
-              }
-            </div>
-
-            <div class="mobile-section-card bg-white border rounded-3 p-3 shadow-xs">
-              <label class="mobile-field-label">Customer Notes</label>
-              <textarea
-                class="form-control mobile-input"
-                rows="2"
-                [(ngModel)]="customerRemarks"
-                autocomplete="off"
-                placeholder="Add customer note..."
-                style="height: auto !important; min-height: 58px !important;">
-              </textarea>
-            </div>
-          }
-
-          <!-- STEP 4: Review & Save -->
+          <!-- STEP 3: Review & Save -->
           @if (mobileStep === 'review') {
             <div class="mobile-section-card bg-white border rounded-3 p-3 mb-2.5 shadow-xs">
               <div class="d-flex justify-content-between align-items-start pb-2.5 mb-2.5 border-bottom">
@@ -915,12 +629,6 @@
                   <span class="fs-8 fw-bold text-dark">Material Cost</span>
                   <span class="font-monospace fw-bold text-warning-emphasis fs-7">₹{{ totalMaterialCost | number:'1.2-2' }}</span>
                 </div>
-                @if (customerAllocations.length > 0) {
-                  <div class="d-flex justify-content-between fs-9 mt-1.5 pt-1.5 border-top">
-                    <span class="text-secondary">Allocated ({{ customerAllocations.length }} cust)</span>
-                    <span class="font-monospace fw-bold text-dark">₹{{ totalCustomerAllocatedCost | number:'1.2-2' }}</span>
-                  </div>
-                }
               </div>
 
               @if (uploadedDocs().length > 0) {
@@ -980,13 +688,6 @@
             } @else if (mobileStep === 'items') {
               <button type="button" class="btn btn-outline-secondary mobile-footer-btn" (click)="prevMobileStep()">
                 ← Info
-              </button>
-              <button type="button" class="btn btn-primary mobile-footer-btn fw-semibold" (click)="nextMobileStep()">
-                Customers →
-              </button>
-            } @else if (mobileStep === 'customer') {
-              <button type="button" class="btn btn-outline-secondary mobile-footer-btn" (click)="prevMobileStep()">
-                ← Items
               </button>
               <button type="button" class="btn btn-primary mobile-footer-btn fw-semibold" (click)="nextMobileStep()">
                 Review →

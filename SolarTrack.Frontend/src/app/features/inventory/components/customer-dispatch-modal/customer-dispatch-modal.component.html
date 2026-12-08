@@ -1,0 +1,211 @@
+<div *ngIf="isOpen" class="modal-backdrop fade show" (click)="onClose()"></div>
+
+<div *ngIf="isOpen" class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" (click)="onBackdropClick($event)">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow rounded-3 overflow-hidden" (click)="$event.stopPropagation()">
+
+      <!-- Header -->
+      <div class="modal-header py-2.5 px-3 border-bottom bg-light d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <div class="p-1.5 rounded bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center">
+            <app-icon name="customer" [size]="16"></app-icon>
+          </div>
+          <h6 class="modal-title fw-bold text-dark m-0 fs-7">
+            {{ editConsignment ? 'Update Customer Dispatch' : 'Add Customer Dispatch' }}
+          </h6>
+        </div>
+        <button type="button" class="btn-close fs-9" aria-label="Close" (click)="onClose()"></button>
+      </div>
+
+      <!-- Body -->
+      <div class="modal-body p-3 bg-light">
+        <!-- Site Dispatch Consignment Selector -->
+        <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-6">
+              <label class="form-label small fw-semibold text-secondary mb-1">Site Dispatch Consignment (Optional)</label>
+              @if (editConsignment) {
+                <div class="form-control form-control-sm bg-light fw-semibold text-dark fs-8">
+                  {{ editConsignment.date }} — {{ editConsignment.siteName || 'Standalone' }}
+                  @if (hasLinkedSiteDispatch) {
+                    (₹{{ editConsignment.totalMaterialCost | number:'1.0-0' }})
+                  }
+                </div>
+              } @else {
+                <select
+                  class="form-select form-select-sm fs-8 fw-semibold"
+                  [ngModel]="selectedConsignmentKey"
+                  (ngModelChange)="onConsignmentSelectChange($event)">
+                  <option value="">-- None (Standalone Customer Dispatch) --</option>
+                  @for (d of dispatchesList; track d.key) {
+                    <option [value]="d.key">
+                      {{ d.date }} — {{ d.siteName }} (Material ₹{{ d.totalMaterialCost | number:'1.0-0' }})
+                    </option>
+                  }
+                </select>
+              }
+            </div>
+
+            @if (hasLinkedSiteDispatch) {
+              <div class="col-4 col-md-2">
+                <div class="p-2 rounded bg-light border text-center">
+                  <div class="fs-9 text-secondary">Material Cost</div>
+                  <div class="font-mono fw-bold text-dark fs-8">₹{{ totalMaterialCost | number:'1.0-0' }}</div>
+                </div>
+              </div>
+              <div class="col-4 col-md-2">
+                <div class="p-2 rounded bg-light border text-center">
+                  <div class="fs-9 text-secondary">Delivery</div>
+                  <div class="font-mono fw-bold text-dark fs-8">₹{{ deliveryCharge | number:'1.0-0' }}</div>
+                </div>
+              </div>
+              <div class="col-4 col-md-2">
+                <div class="p-2 rounded bg-light border text-center">
+                  <div class="fs-9 text-secondary">Avg / Cust</div>
+                  <div class="font-mono fw-bold text-primary fs-8">₹{{ perCustomerAvgMaterialCost | number:'1.0-0' }}</div>
+                </div>
+              </div>
+            } @else {
+              <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-secondary mb-1">Date</label>
+                <input
+                  type="date"
+                  class="form-control form-control-sm font-monospace fs-8"
+                  [(ngModel)]="standaloneDate">
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-secondary mb-1">Site / Ref</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm fs-8"
+                  [(ngModel)]="standaloneSiteName"
+                  placeholder="Optional site...">
+              </div>
+              <div class="col-12 col-md-2">
+                <label class="form-label small fw-semibold text-secondary mb-1">Delivery (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  class="form-control form-control-sm text-end font-monospace fs-8"
+                  [(ngModel)]="manualDeliveryCharge"
+                  (ngModelChange)="onManualDeliveryChargeChange()"
+                  placeholder="0">
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Customer Allocation Table -->
+        <div class="card border rounded-2 p-3 bg-white mb-2.5 shadow-xs">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="fw-bold text-dark fs-8 text-uppercase" style="letter-spacing: 0.03em;">
+              Customer-wise Cost Allocation ({{ customerAllocations.length }})
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-primary py-1 px-2.5 fs-8 d-inline-flex align-items-center gap-1"
+              (click)="addCustomerAllocation()">
+              <app-icon name="plus" [size]="12"></app-icon>
+              <span>Add Customer</span>
+            </button>
+          </div>
+
+          <div class="table-responsive border rounded bg-white mb-2 overflow-visible">
+            <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.78rem;">
+              <thead class="table-light">
+                <tr>
+                  <th style="min-width: 210px;">Customer Name</th>
+                  <th style="width: 120px;" class="text-end">Set Cost (₹)</th>
+                  <th style="width: 120px;" class="text-end">Delivery (₹)</th>
+                  <th style="width: 120px;" class="text-end">Total (₹)</th>
+                  <th style="min-width: 170px;">Description</th>
+                  <th style="width: 34px;" class="text-center p-0"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let ca of customerAllocations; let cIdx = index">
+                  <td class="p-1 position-relative" style="min-width: 210px;">
+                    <app-customer-select
+                      [customers]="customersList"
+                      [(selectedName)]="ca.customerName"
+                      [placeholder]="'Select Customer Name'"
+                      (customerSelected)="onCustomerSelected(ca, $event)">
+                    </app-customer-select>
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      class="form-control form-control-sm text-end font-monospace fs-8 py-0.5"
+                      [(ngModel)]="ca.setCost"
+                      (ngModelChange)="onCustomerSetCostChange(ca)">
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      class="form-control form-control-sm text-end font-monospace fs-8 py-0.5"
+                      [class.bg-light]="hasLinkedSiteDispatch"
+                      [disabled]="hasLinkedSiteDispatch"
+                      [(ngModel)]="ca.deliveryCost"
+                      (ngModelChange)="onRowDeliveryChange(ca)">
+                  </td>
+                  <td class="text-end font-monospace fw-bold text-dark fs-8">
+                    ₹{{ ca.total | number:'1.2-2' }}
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm fs-8 py-0.5"
+                      [(ngModel)]="ca.description"
+                      placeholder="Description...">
+                  </td>
+                  <td class="text-center p-0">
+                    <button type="button" class="btn btn-xs btn-outline-danger p-0.5 border-0" (click)="removeCustomerAllocation(cIdx)">
+                      <app-icon name="trash" [size]="12"></app-icon>
+                    </button>
+                  </td>
+                </tr>
+                <tr *ngIf="customerAllocations.length === 0">
+                  <td colspan="6" class="text-center py-3 text-muted fs-8">
+                    No customers allocated yet. Click <strong>+ Add Customer</strong> above.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-end align-items-center gap-2 pt-1 fs-8">
+            <span class="text-secondary fw-semibold">Total Allocated:</span>
+            <span class="font-mono fw-bold text-primary">₹{{ totalCustomerAllocatedCost | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <!-- Customer Notes -->
+        <div class="border rounded-2 p-2.5 bg-white">
+          <label class="form-label small fw-semibold text-secondary mb-1">Customer Notes</label>
+          <textarea
+            class="form-control form-control-sm fs-8"
+            rows="2"
+            [(ngModel)]="customerRemarks"
+            placeholder="Write customer-specific allocation notes..."></textarea>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer py-2 px-3 border-top bg-light d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-sm btn-secondary px-3 fs-8" (click)="onClose()">Cancel</button>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary px-4 fw-semibold fs-8"
+          [disabled]="isSubmitting"
+          (click)="saveCustomerDispatch()">
+          {{ isSubmitting ? 'Saving...' : 'Save Customer Dispatch' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

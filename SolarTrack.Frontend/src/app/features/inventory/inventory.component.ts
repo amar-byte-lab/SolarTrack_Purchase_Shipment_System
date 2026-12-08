@@ -16,13 +16,14 @@ import { ItemModalComponent } from './components/item-modal/item-modal.component
 import { CategoryModalComponent } from './components/category-modal/category-modal.component';
 import { StockInModalComponent } from './components/stock-in-modal/stock-in-modal.component';
 import { SiteDispatchModalComponent } from './components/site-dispatch-modal/site-dispatch-modal.component';
+import { CustomerDispatchModalComponent } from './components/customer-dispatch-modal/customer-dispatch-modal.component';
 import { InventorySummaryModalComponent } from './components/inventory-summary-modal/inventory-summary-modal.component';
 import { InventorySummaryComponent } from './components/inventory-summary/inventory-summary.component';
 import { PriceHistoryModalComponent } from './components/price-history-modal/price-history-modal.component';
 import { ConsignmentSummaryModalComponent } from './components/consignment-summary-modal/consignment-summary-modal.component';
 import { NavService } from '../../core/services/nav.service';
 
-type ActiveTab = 'ledger' | 'dispatches' | 'inwards' | 'summary';
+type ActiveTab = 'ledger' | 'dispatches' | 'inwards' | 'customer-dispatches' | 'summary';
 
 @Component({
   selector: 'app-inventory',
@@ -35,6 +36,7 @@ type ActiveTab = 'ledger' | 'dispatches' | 'inwards' | 'summary';
     CategoryModalComponent,
     StockInModalComponent,
     SiteDispatchModalComponent,
+    CustomerDispatchModalComponent,
     InventorySummaryModalComponent,
     InventorySummaryComponent,
     PriceHistoryModalComponent,
@@ -97,6 +99,7 @@ export class InventoryComponent implements OnInit {
   showCategoryModal = signal(false);
   showStockInModal = signal(false);
   showDispatchModal = signal(false);
+  showCustomerDispatchModal = signal(false);
   showSummaryModal = signal(false);
 
   showPriceHistoryModal = signal(false);
@@ -127,6 +130,7 @@ export class InventoryComponent implements OnInit {
   // Edit consignment state
   consignmentToEditInward = signal<GroupedInwardConsignment | null>(null);
   consignmentToEditDispatch = signal<GroupedDispatchConsignment | null>(null);
+  consignmentToEditCustomerDispatch = signal<GroupedDispatchConsignment | null>(null);
 
   // Selected items for specific Stock In or Stock Out
   selectedItemForStockIn = signal<string | undefined>(undefined);
@@ -194,9 +198,10 @@ export class InventoryComponent implements OnInit {
     });
   });
 
-  // Date Sorting for Dispatches & Inwards
+  // Date Sorting for Dispatches, Inwards & Customer Dispatches
   dispatchDateSort = signal<'desc' | 'asc'>('desc');
   inwardDateSort = signal<'desc' | 'asc'>('desc');
+  customerDispatchDateSort = signal<'desc' | 'asc'>('desc');
 
   toggleDispatchDateSort(): void {
     this.dispatchDateSort.update(dir => dir === 'desc' ? 'asc' : 'desc');
@@ -204,6 +209,10 @@ export class InventoryComponent implements OnInit {
 
   toggleInwardDateSort(): void {
     this.inwardDateSort.update(dir => dir === 'desc' ? 'asc' : 'desc');
+  }
+
+  toggleCustomerDispatchDateSort(): void {
+    this.customerDispatchDateSort.update(dir => dir === 'desc' ? 'asc' : 'desc');
   }
 
   private sortByDate<T extends { date: string }>(rows: T[], dir: 'desc' | 'asc'): T[] {
@@ -216,7 +225,7 @@ export class InventoryComponent implements OnInit {
 
   // Filtered Dispatches
   filteredDispatches = computed(() => {
-    let list = this.invService.groupedDispatches();
+    let list = this.invService.groupedDispatches().filter(g => g.items.length > 0);
     const query = this.searchTerm().trim().toLowerCase();
     if (query) {
       list = list.filter(g =>
@@ -244,6 +253,54 @@ export class InventoryComponent implements OnInit {
     }
     return this.sortByDate(list, this.inwardDateSort());
   });
+
+  // Flattened Customer Dispatch rows from all dispatch consignments
+  filteredCustomerDispatches = computed(() => {
+    const dispatches = this.invService.groupedDispatches();
+    const query = this.searchTerm().trim().toLowerCase();
+    const rows: Array<{
+      key: string;
+      date: string;
+      siteName: string;
+      customerName: string;
+      setCost: number;
+      deliveryCost: number;
+      total: number;
+      description: string;
+      consignment: GroupedDispatchConsignment;
+    }> = [];
+
+    for (const c of dispatches) {
+      if (!c.customerAllocations || c.customerAllocations.length === 0) continue;
+      c.customerAllocations.forEach((ca, idx) => {
+        const desc = ca.description || ca.remark || '';
+        if (query) {
+          const match =
+            (ca.customerName || '').toLowerCase().includes(query) ||
+            (c.siteName || '').toLowerCase().includes(query) ||
+            desc.toLowerCase().includes(query);
+          if (!match) return;
+        }
+        rows.push({
+          key: `${c.key}__cust_${idx}`,
+          date: c.date,
+          siteName: c.siteName,
+          customerName: ca.customerName || '-',
+          setCost: Number(ca.setCost) || 0,
+          deliveryCost: Number(ca.deliveryCost) || 0,
+          total: Number(ca.total) || 0,
+          description: desc,
+          consignment: c
+        });
+      });
+    }
+
+    return this.sortByDate(rows, this.customerDispatchDateSort());
+  });
+
+  customerDispatchTotalAmount = computed(() =>
+    this.filteredCustomerDispatches().reduce((sum, r) => sum + (Number(r.total) || 0), 0)
+  );
 
   ngOnInit(): void {
     this.navService.setPageTitle('Inventory');
@@ -620,6 +677,28 @@ export class InventoryComponent implements OnInit {
     this.showDispatchModal.set(true);
   }
 
+  openAddCustomerDispatch(): void {
+    this.consignmentToEditCustomerDispatch.set(null);
+    this.showCustomerDispatchModal.set(true);
+  }
+
+  editCustomerDispatchConsignment(c: GroupedDispatchConsignment): void {
+    this.consignmentToEditCustomerDispatch.set(c);
+    this.showCustomerDispatchModal.set(true);
+  }
+
+  onCustomerDispatchClosed(): void {
+    this.showCustomerDispatchModal.set(false);
+    this.consignmentToEditCustomerDispatch.set(null);
+  }
+
+  onCustomerDispatchSaved(): void {
+    this.showCustomerDispatchModal.set(false);
+    this.consignmentToEditCustomerDispatch.set(null);
+    this.activeTab.set('customer-dispatches');
+    this.invService.loadAllData(true).subscribe();
+  }
+
   openInwardSummary(c: GroupedInwardConsignment): void {
     this.summaryDispatch.set(null);
     this.summaryInward.set(c);
@@ -668,8 +747,10 @@ export class InventoryComponent implements OnInit {
     this.selectedItemCodesForStockOut.set([]);
     this.selectedCodes.set(new Set());
     this.outBucket.set([]);
-    // Switch to Dispatches tab so user immediately sees newly saved dispatch!
-    this.activeTab.set('dispatches');
+    // Keep Customer Dispatch active if editing from there; otherwise switch to Dispatches
+    if (this.activeTab() !== 'customer-dispatches') {
+      this.activeTab.set('dispatches');
+    }
     this.invService.loadAllData(true).subscribe();
   }
 

@@ -43,6 +43,17 @@
           type="button"
           role="tab"
           class="nav-link" 
+          [class.active]="activeTab() === 'customer-dispatches'"
+          (click)="setTab('customer-dispatches')">
+          <app-icon name="customer" [size]="14"></app-icon>
+          <span>Customer Dispatch</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button 
+          type="button"
+          role="tab"
+          class="nav-link" 
           [class.active]="activeTab() === 'summary'"
           (click)="setTab('summary')">
           <app-icon name="trending-up" [size]="14"></app-icon>
@@ -1080,7 +1091,104 @@
   }
 
   <!-- ══════════════════════════════════════════════════════════ -->
-  <!-- TAB 4: Summary (Kept at the end - Reusable Component)       -->
+  <!-- TAB 4: Customer Dispatch                                   -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  @if (activeTab() === 'customer-dispatches') {
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body p-2.5 p-md-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="search-box position-relative">
+          <app-icon name="search" class="search-icon text-muted"></app-icon>
+          <input
+            type="text"
+            class="form-control form-control-sm ps-4"
+            placeholder="Search customer, site, description..."
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event)">
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+          <button
+            type="button"
+            class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 fw-semibold shadow-xs"
+            (click)="openAddCustomerDispatch()">
+            <app-icon name="plus" [size]="13"></app-icon>
+            <span>Add New</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th
+                class="text-nowrap cursor-pointer user-select-none sortable-date-th"
+                (click)="toggleCustomerDispatchDateSort()"
+                title="Click to sort by Date">
+                <span class="d-inline-flex align-items-center gap-1">
+                  <span>Date</span>
+                  <app-icon [name]="customerDispatchDateSort() === 'desc' ? 'chevron-down' : 'chevron-up'" [size]="13" class="text-primary"></app-icon>
+                </span>
+              </th>
+              <th>Customer Name</th>
+              <th>Site</th>
+              <th class="text-end text-nowrap">Set Cost</th>
+              <th class="text-end text-nowrap">Delivery</th>
+              <th class="text-end text-nowrap">Total</th>
+              <th class="d-none d-md-table-cell">Description</th>
+              <th class="text-center text-nowrap">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (filteredCustomerDispatches().length === 0) {
+              <tr>
+                <td [attr.colspan]="isMobileScreen() ? 7 : 8" class="text-center py-5 text-muted">
+                  <app-icon name="customer" class="fs-2 mb-2 text-secondary"></app-icon>
+                  <div>No customer dispatch allocations recorded yet.</div>
+                </td>
+              </tr>
+            } @else {
+              @for (row of filteredCustomerDispatches(); track row.key) {
+                <tr>
+                  <td class="font-monospace fs-8 text-nowrap">{{ formatDate(row.date) }}</td>
+                  <td>
+                    <span class="fw-semibold text-dark">{{ row.customerName }}</span>
+                  </td>
+                  <td class="fs-8 text-secondary">{{ row.siteName }}</td>
+                  <td class="text-end font-monospace fs-8 text-nowrap">₹{{ row.setCost | number:'1.2-2' }}</td>
+                  <td class="text-end font-monospace fs-8 text-nowrap">₹{{ row.deliveryCost | number:'1.2-2' }}</td>
+                  <td class="text-end font-monospace fw-bold text-primary fs-8 text-nowrap">
+                    <button
+                      type="button"
+                      class="btn btn-link p-0 font-monospace fw-bold text-primary fs-8 text-decoration-none d-inline-flex align-items-center gap-1"
+                      (click)="openDispatchSummary(row.consignment)"
+                      title="View Consignment Summary">
+                      <span class="border-bottom border-primary border-opacity-50">₹{{ row.total | number:'1.2-2' }}</span>
+                    </button>
+                  </td>
+                  <td class="fs-8 text-muted d-none d-md-table-cell">{{ row.description || '-' }}</td>
+                  <td class="text-center text-nowrap">
+                    <button
+                      type="button"
+                      class="btn btn-action-icon text-primary"
+                      (click)="editCustomerDispatchConsignment(row.consignment)"
+                      title="Update Customer Dispatch">
+                      <app-icon name="edit"></app-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- TAB 5: Summary (Kept at the end - Reusable Component)       -->
   <!-- ══════════════════════════════════════════════════════════ -->
   @if (activeTab() === 'summary') {
     <div class="card border-0 shadow-sm mb-4">
@@ -1128,6 +1236,14 @@
     (close)="onDispatchClosed()"
     (saved)="onDispatchSaved()">
   </app-site-dispatch-modal>
+
+  <!-- Customer Dispatch Modal -->
+  <app-customer-dispatch-modal
+    [isOpen]="showCustomerDispatchModal()"
+    [editConsignment]="consignmentToEditCustomerDispatch()"
+    (close)="onCustomerDispatchClosed()"
+    (saved)="onCustomerDispatchSaved()">
+  </app-customer-dispatch-modal>
 
   <!-- Inventory Summary Modal -->
   @if (showSummaryModal()) {

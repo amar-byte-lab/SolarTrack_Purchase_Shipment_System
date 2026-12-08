@@ -27,7 +27,7 @@ export interface DispatchUploadedDoc {
 @Component({
   selector: 'app-site-dispatch-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, ItemTreeSelectComponent, CustomerSelectComponent],
+  imports: [CommonModule, FormsModule, IconComponent, ItemTreeSelectComponent],
   templateUrl: './site-dispatch-modal.component.html',
   styleUrls: ['./site-dispatch-modal.component.scss']
 })
@@ -53,13 +53,9 @@ export class SiteDispatchModalComponent implements OnChanges {
   distanceKm: number | null = null;
   deliveryCharge = 0;
 
-  // Active tab: 'items' (Equipment Items) or 'customer' (Customer Allocation)
-  activeTab: 'items' | 'customer' = 'items';
-
   // Mobile-only guided wizard state (< 768px)
-  mobileStep: 'details' | 'items' | 'customer' | 'review' = 'details';
+  mobileStep: 'details' | 'items' | 'review' = 'details';
   expandedMobileItemIdx = 0;
-  expandedMobileCustIdx = 0;
   showTripDetails = false;
 
   // Row Drag-and-Drop Reorder state
@@ -134,10 +130,8 @@ export class SiteDispatchModalComponent implements OnChanges {
     this.chargePerKm = c.chargePerKm !== undefined && c.chargePerKm !== null ? c.chargePerKm : null;
     this.distanceKm = c.distanceKm || null;
     this.deliveryCharge = c.transportCost || 0;
-    this.activeTab = 'items';
     this.mobileStep = 'details';
     this.expandedMobileItemIdx = 0;
-    this.expandedMobileCustIdx = 0;
     this.showTripDetails = Boolean(this.driver || this.chargePerKm || this.distanceKm);
     this.remarks = c.remarks || '';
     this.customerRemarks = c.customerNotes || '';
@@ -194,10 +188,8 @@ export class SiteDispatchModalComponent implements OnChanges {
     this.chargePerKm = null;
     this.distanceKm = null;
     this.deliveryCharge = 0;
-    this.activeTab = 'items';
     this.mobileStep = 'details';
     this.expandedMobileItemIdx = 0;
-    this.expandedMobileCustIdx = 0;
     this.showTripDetails = false;
     this.remarks = '';
     this.customerRemarks = '';
@@ -361,15 +353,11 @@ export class SiteDispatchModalComponent implements OnChanges {
       description: '',
       total: 0
     });
-    this.expandedMobileCustIdx = this.customerAllocations.length - 1;
     this.distributeDeliveryChargeToCustomers();
   }
 
   removeCustomerAllocation(index: number): void {
     this.customerAllocations.splice(index, 1);
-    if (this.expandedMobileCustIdx >= this.customerAllocations.length) {
-      this.expandedMobileCustIdx = Math.max(0, this.customerAllocations.length - 1);
-    }
     this.distributeDeliveryChargeToCustomers();
   }
 
@@ -412,16 +400,12 @@ export class SiteDispatchModalComponent implements OnChanges {
     this.expandedMobileItemIdx = this.expandedMobileItemIdx === idx ? -1 : idx;
   }
 
-  toggleMobileCustCard(idx: number): void {
-    this.expandedMobileCustIdx = this.expandedMobileCustIdx === idx ? -1 : idx;
-  }
-
-  goToMobileStep(step: 'details' | 'items' | 'customer' | 'review', validateCurrent = false): void {
+  goToMobileStep(step: 'details' | 'items' | 'review', validateCurrent = false): void {
     if (validateCurrent && this.mobileStep === 'details' && !this.siteName.trim()) {
       this.toastService.warning('Please enter or select Site Name.');
       return;
     }
-    if (validateCurrent && this.mobileStep === 'items' && (step === 'customer' || step === 'review')) {
+    if (validateCurrent && this.mobileStep === 'items' && step === 'review') {
       if (this.itemsList.length === 0) {
         this.toastService.warning('Please add at least one item.');
         return;
@@ -440,16 +424,12 @@ export class SiteDispatchModalComponent implements OnChanges {
     if (this.mobileStep === 'details') {
       this.goToMobileStep('items', true);
     } else if (this.mobileStep === 'items') {
-      this.goToMobileStep('customer', true);
-    } else if (this.mobileStep === 'customer') {
-      this.goToMobileStep('review', false);
+      this.goToMobileStep('review', true);
     }
   }
 
   prevMobileStep(): void {
     if (this.mobileStep === 'review') {
-      this.mobileStep = 'customer';
-    } else if (this.mobileStep === 'customer') {
       this.mobileStep = 'items';
     } else if (this.mobileStep === 'items') {
       this.mobileStep = 'details';
