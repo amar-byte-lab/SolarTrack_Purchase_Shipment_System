@@ -9,8 +9,8 @@ import { PvlibPresetsResponse, SizingRequestPayload, SizingResponse } from './si
 export class SizingService {
   private http = inject(HttpClient);
 
-  getHealth(): Observable<{ status: string; pvlib_version?: string; error?: string }> {
-    return this.http.get<{ status: string; pvlib_version?: string; error?: string }>('/api/pvlib/health');
+  getHealth(): Observable<{ status: string; engine?: string; pvlib_version?: string; error?: string }> {
+    return this.http.get<{ status: string; engine?: string; pvlib_version?: string; error?: string }>('/api/pvlib/health');
   }
 
   getPresets(): Observable<PvlibPresetsResponse> {

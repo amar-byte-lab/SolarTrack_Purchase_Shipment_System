@@ -42,24 +42,33 @@ jobs:
         run: |
           dotnet publish SolarTrack.Backend/SolarTrack.Backend.csproj -c Release -o ./publish
 
-      - name: Inject Production Database Connection String
+      - name: Inject Production Database Connection String & Pvlib Service URL
         run: |
           node -e "
             const fs = require('fs');
             const file = './publish/appsettings.Production.json';
             const defaultConn = 'Server=db82007.public.databaseasp.net; Database=db82007; User Id=db82007; Password=g_6K=Bm7W9@z; Encrypt=True; TrustServerCertificate=True; MultipleActiveResultSets=True;';
             const conn = process.env.DB_CONNECTION && process.env.DB_CONNECTION.trim() ? process.env.DB_CONNECTION : defaultConn;
+            const pvlibUrl = process.env.PVLIB_SERVICE_URL && process.env.PVLIB_SERVICE_URL.trim() ? process.env.PVLIB_SERVICE_URL.trim() : '';
             let cfg = {};
             if (fs.existsSync(file)) {
               try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch(e) {}
             }
             cfg.ConnectionStrings = cfg.ConnectionStrings || {};
             cfg.ConnectionStrings.DefaultConnection = conn;
+            if (pvlibUrl) {
+              cfg.PvlibService = cfg.PvlibService || {};
+              cfg.PvlibService.BaseUrl = pvlibUrl;
+              console.log('PvlibService.BaseUrl configured from PVLIB_SERVICE_URL secret.');
+            } else {
+              console.log('PVLIB_SERVICE_URL not set; MonsterASP will use built-in .NET solar sizing fallback engine.');
+            }
             fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
-            console.log('Production connection string successfully configured in appsettings.Production.json');
+            console.log('Production configuration successfully written to appsettings.Production.json');
           "
         env:
           DB_CONNECTION: ${{ secrets.MONSTERASP_DB_CONNECTION }}
+          PVLIB_SERVICE_URL: ${{ secrets.PVLIB_SERVICE_URL }}
 
       - name: Resolve FTP Password
         id: ftp_creds
@@ -83,3 +92,10 @@ jobs:
           FTP_PASS: ${{ steps.ftp_creds.outputs.password }}
           LOCAL_DIR: ./publish
           REMOTE_DIR: /wwwroot
+
+      - name: Trigger pvlib-python Cloud Deploy Hook (Optional)
+        if: ${{ env.RENDER_HOOK != '' }}
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsSL -X POST "$RENDER_HOOK" && echo "Triggered pvlib-python cloud deployment."

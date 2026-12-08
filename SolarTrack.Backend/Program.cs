@@ -62,6 +62,7 @@ builder.Services.AddScoped<IDatabaseService, DatabaseService>();
 builder.Services.AddSingleton<IFileStorageService, FileStorageService>();
 builder.Services.AddSingleton<ISolarProductService, SolarProductService>();
 builder.Services.AddSingleton<ISolarRecommendationService, SolarRecommendationService>();
+builder.Services.AddSingleton<NativeSolarSizingEngine>();
 builder.Services.AddSingleton<IPvlibSizingService, PvlibSizingService>();
 
 // CORS configuration (allow all for frontend development & integration)

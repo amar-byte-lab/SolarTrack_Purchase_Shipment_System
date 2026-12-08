@@ -136,7 +136,8 @@ export class SizingComponent implements OnInit, OnDestroy {
       next: (res) => {
         if (res.status === 'ok') {
           this.pvlibStatus.set('online');
-          this.pvlibVersion.set(res.pvlib_version || '');
+          const ver = res.engine === 'dotnet-fallback' ? 'Engine Ready' : `pvlib ${res.pvlib_version || 'ready'}`;
+          this.pvlibVersion.set(ver);
           this.loadPresetsAndInitialRun();
         } else {
           this.pvlibStatus.set('offline');

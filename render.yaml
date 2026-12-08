@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: solartrack-pvlib-service
+    runtime: docker
+    rootDir: SolarTrack.PvlibService
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true

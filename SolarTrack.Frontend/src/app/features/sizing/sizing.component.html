@@ -10,7 +10,7 @@
           [class.status-offline]="pvlibStatus() === 'offline'"
           [class.status-checking]="pvlibStatus() === 'checking'">
           <span class="dot"></span>
-          {{ pvlibStatus() === 'online' ? 'pvlib ' + (pvlibVersion() || 'ready') : (pvlibStatus() === 'checking' ? 'Connecting...' : 'Offline') }}
+          {{ pvlibStatus() === 'online' ? (pvlibVersion() || 'Engine Ready') : (pvlibStatus() === 'checking' ? 'Connecting...' : 'Offline') }}
         </span>
       </div>
 
