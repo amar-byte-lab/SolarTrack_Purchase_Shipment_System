@@ -254,7 +254,7 @@ export class InventoryComponent implements OnInit {
     return this.sortByDate(list, this.inwardDateSort());
   });
 
-  // Flattened Customer Dispatch rows from all dispatch consignments
+  // Grouped Customer Dispatch rows (one row per consignment)
   filteredCustomerDispatches = computed(() => {
     const dispatches = this.invService.groupedDispatches();
     const query = this.searchTerm().trim().toLowerCase();
@@ -262,7 +262,8 @@ export class InventoryComponent implements OnInit {
       key: string;
       date: string;
       siteName: string;
-      customerName: string;
+      customerNames: string;
+      customerCount: number;
       setCost: number;
       deliveryCost: number;
       total: number;
@@ -272,26 +273,39 @@ export class InventoryComponent implements OnInit {
 
     for (const c of dispatches) {
       if (!c.customerAllocations || c.customerAllocations.length === 0) continue;
-      c.customerAllocations.forEach((ca, idx) => {
-        const desc = ca.description || ca.remark || '';
-        if (query) {
-          const match =
-            (ca.customerName || '').toLowerCase().includes(query) ||
-            (c.siteName || '').toLowerCase().includes(query) ||
-            desc.toLowerCase().includes(query);
-          if (!match) return;
-        }
-        rows.push({
-          key: `${c.key}__cust_${idx}`,
-          date: c.date,
-          siteName: c.siteName,
-          customerName: ca.customerName || '-',
-          setCost: Number(ca.setCost) || 0,
-          deliveryCost: Number(ca.deliveryCost) || 0,
-          total: Number(ca.total) || 0,
-          description: desc,
-          consignment: c
-        });
+
+      const namesList = c.customerAllocations
+        .map(ca => (ca.customerName || '-').trim())
+        .filter(Boolean);
+      const customerNames = namesList.join(', ') || '-';
+      const descriptions = c.customerAllocations
+        .map(ca => (ca.description || ca.remark || '').trim())
+        .filter(Boolean);
+      const description = (c.customerNotes || '').trim() || descriptions.join(', ');
+
+      if (query) {
+        const match =
+          customerNames.toLowerCase().includes(query) ||
+          (c.siteName || '').toLowerCase().includes(query) ||
+          description.toLowerCase().includes(query);
+        if (!match) continue;
+      }
+
+      const setCost = c.customerAllocations.reduce((sum, ca) => sum + (Number(ca.setCost) || 0), 0);
+      const deliveryCost = c.customerAllocations.reduce((sum, ca) => sum + (Number(ca.deliveryCost) || 0), 0);
+      const total = c.customerAllocations.reduce((sum, ca) => sum + (Number(ca.total) || 0), 0);
+
+      rows.push({
+        key: c.key,
+        date: c.date,
+        siteName: c.siteName,
+        customerNames,
+        customerCount: c.customerAllocations.length,
+        setCost,
+        deliveryCost,
+        total,
+        description,
+        consignment: c
       });
     }
 

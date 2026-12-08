@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, inject, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable, of, switchMap } from 'rxjs';
 import { InventoryService } from '../../services/inventory.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -43,9 +44,9 @@ export class CustomerDispatchModalComponent implements OnChanges {
   }
 
   get activeConsignment(): GroupedDispatchConsignment | null {
-    if (this.editConsignment) return this.editConsignment;
     if (!this.selectedConsignmentKey) return null;
-    return this.dispatchesList.find(d => d.key === this.selectedConsignmentKey) || null;
+    return this.dispatchesList.find(d => d.key === this.selectedConsignmentKey)
+      || (this.editConsignment?.key === this.selectedConsignmentKey ? this.editConsignment : null);
   }
 
   get hasLinkedSiteDispatch(): boolean {
@@ -81,7 +82,8 @@ export class CustomerDispatchModalComponent implements OnChanges {
     if ((changes['isOpen'] && this.isOpen) || (changes['editConsignment'] && this.isOpen)) {
       this.isSubmitting = false;
       if (this.editConsignment) {
-        this.selectedConsignmentKey = this.editConsignment.key;
+        const isLinked = !!(this.editConsignment.items && this.editConsignment.items.length > 0);
+        this.selectedConsignmentKey = isLinked ? this.editConsignment.key : '';
         this.standaloneDate = this.editConsignment.date || new Date().toISOString().split('T')[0];
         this.standaloneSiteName = this.editConsignment.siteName || '';
         this.manualDeliveryCharge = Number(this.editConsignment.transportCost) || 0;
@@ -100,6 +102,15 @@ export class CustomerDispatchModalComponent implements OnChanges {
 
   onConsignmentSelectChange(key: string): void {
     this.selectedConsignmentKey = key;
+    if (this.editConsignment) {
+      // Preserve existing customer allocations when switching consignment in edit mode
+      if (this.hasLinkedSiteDispatch) {
+        this.distributeDeliveryCharges();
+      } else {
+        this.customerAllocations.forEach(ca => this.recalcCustomerTotal(ca));
+      }
+      return;
+    }
     const found = this.dispatchesList.find(d => d.key === key) || null;
     if (found) {
       this.loadFromConsignment(found, true);
@@ -238,7 +249,8 @@ export class CustomerDispatchModalComponent implements OnChanges {
       return;
     }
 
-    const consignment = this.activeConsignment;
+    const targetConsignment = this.activeConsignment;
+    const editingOld = this.editConsignment;
     this.isSubmitting = true;
 
     const customerAllocationsPayload = this.customerAllocations.map((ca, idx) => ({
@@ -248,60 +260,68 @@ export class CustomerDispatchModalComponent implements OnChanges {
       remark: (ca.description || ca.remark || '').trim()
     }));
 
-    if (consignment && consignment.dispatchIds?.length) {
-      const docsPayload = (consignment.documents || []).map(d => ({
-        name: d.name,
-        data: d.data || ''
-      }));
-
-      const totalManualDel = this.customerAllocations.reduce((sum, ca) => sum + (Number(ca.deliveryCost) || 0), 0);
-
-      const header = {
-        siteName: this.hasLinkedSiteDispatch
-          ? consignment.siteName
-          : ((this.standaloneSiteName || '').trim() || consignment.siteName || 'Customer Dispatch'),
-        date: this.hasLinkedSiteDispatch
-          ? consignment.date
-          : (this.standaloneDate || consignment.date),
-        vehicle: consignment.vehicle || '',
-        transportCost: this.hasLinkedSiteDispatch
-          ? (Number(consignment.transportCost) || 0)
-          : (Number(this.manualDeliveryCharge) || totalManualDel || 0),
-        distanceKm: consignment.distanceKm,
-        chargePerKm: consignment.chargePerKm,
-        customerNotes: this.customerRemarks ? this.customerRemarks.trim() : undefined,
-        extraDeliveryCost: consignment.extraDeliveryCost || 0,
-        extraDeliveryComment: consignment.extraDeliveryComment || '',
-        remarks: consignment.remarks || '',
-        isOurProject: consignment.isOurProject ?? true,
-        customerAllocations: customerAllocationsPayload,
+    const buildConsignmentHeader = (c: GroupedDispatchConsignment, allocs: CustomerAllocationEntry[], notes?: string) => {
+      const docsPayload = (c.documents || []).map(d => ({ name: d.name, data: d.data || '' }));
+      return {
+        siteName: c.siteName,
+        date: c.date,
+        vehicle: c.vehicle || '',
+        transportCost: Number(c.transportCost) || 0,
+        distanceKm: c.distanceKm,
+        chargePerKm: c.chargePerKm,
+        customerNotes: notes ? notes.trim() : undefined,
+        extraDeliveryCost: c.extraDeliveryCost || 0,
+        extraDeliveryComment: c.extraDeliveryComment || '',
+        remarks: c.remarks || '',
+        isOurProject: c.isOurProject ?? true,
+        customerAllocations: allocs,
         docName: docsPayload[0]?.name || undefined,
         docData: docsPayload[0]?.data || undefined,
         documents: docsPayload,
-        challanNo: consignment.challanNo || undefined
+        challanNo: c.challanNo || undefined
       };
+    };
 
-      const itemsPayload = (consignment.items || []).map(it => ({
+    const buildItemsPayload = (c: GroupedDispatchConsignment) =>
+      (c.items || []).map(it => ({
         itemCode: it.itemCode,
         qty: Number(it.qty) || 0,
         unitBuyingPrice: Number(it.unitBuyingPrice) || 0,
         dispatchedCost: Number(it.dispatchedCost) || 0
       }));
 
-      this.inventoryService.updateSiteDispatchConsignment(consignment.dispatchIds, header, itemsPayload).subscribe({
-        next: () => {
-          this.toastService.success(`Customer dispatch saved successfully.`);
-          this.saved.emit();
-          this.onClose();
-        },
-        error: (err) => {
-          this.toastService.error('Error saving customer dispatch: ' + (err.message || 'Server error'));
-          this.isSubmitting = false;
+    // Step 1: If editing and user moved away from the original consignment, clear/remove old customer allocation
+    let cleanupOld$: Observable<any> = of(null);
+    if (editingOld && editingOld.dispatchIds?.length) {
+      const oldWasLinked = !!(editingOld.items && editingOld.items.length > 0);
+      const stayedOnSameLinked = oldWasLinked && targetConsignment?.key === editingOld.key;
+      const stayedStandalone = !oldWasLinked && !targetConsignment;
+
+      if (!stayedOnSameLinked && !stayedStandalone) {
+        if (oldWasLinked) {
+          cleanupOld$ = this.inventoryService.updateSiteDispatchConsignment(
+            editingOld.dispatchIds,
+            buildConsignmentHeader(editingOld, [], undefined),
+            buildItemsPayload(editingOld)
+          );
+        } else {
+          cleanupOld$ = this.inventoryService.deleteDispatchConsignment(editingOld.dispatchIds);
         }
-      });
-    } else {
+      }
+    }
+
+    // Step 2: Save to the selected target consignment or as standalone
+    const saveTarget$ = (): Observable<any> => {
+      if (targetConsignment && targetConsignment.dispatchIds?.length) {
+        return this.inventoryService.updateSiteDispatchConsignment(
+          targetConsignment.dispatchIds,
+          buildConsignmentHeader(targetConsignment, customerAllocationsPayload, this.customerRemarks),
+          buildItemsPayload(targetConsignment)
+        );
+      }
+
       const totalManualDel = this.customerAllocations.reduce((sum, ca) => sum + (Number(ca.deliveryCost) || 0), 0);
-      const header = {
+      const standaloneHeader = {
         siteName: (this.standaloneSiteName || '').trim() || 'Customer Dispatch',
         date: this.standaloneDate || new Date().toISOString().split('T')[0],
         vehicle: '',
@@ -312,17 +332,22 @@ export class CustomerDispatchModalComponent implements OnChanges {
         customerAllocations: customerAllocationsPayload
       };
 
-      this.inventoryService.saveSiteDispatchConsignment(header, []).subscribe({
-        next: () => {
-          this.toastService.success(`Customer dispatch saved successfully.`);
-          this.saved.emit();
-          this.onClose();
-        },
-        error: (err) => {
-          this.toastService.error('Error saving customer dispatch: ' + (err.message || 'Server error'));
-          this.isSubmitting = false;
-        }
-      });
-    }
+      if (editingOld && (!editingOld.items || editingOld.items.length === 0) && editingOld.dispatchIds?.length) {
+        return this.inventoryService.updateSiteDispatchConsignment(editingOld.dispatchIds, standaloneHeader, []);
+      }
+      return this.inventoryService.saveSiteDispatchConsignment(standaloneHeader, []);
+    };
+
+    cleanupOld$.pipe(switchMap(() => saveTarget$())).subscribe({
+      next: () => {
+        this.toastService.success('Customer dispatch saved successfully.');
+        this.saved.emit();
+        this.onClose();
+      },
+      error: (err) => {
+        this.toastService.error('Error saving customer dispatch: ' + (err.message || 'Server error'));
+        this.isSubmitting = false;
+      }
+    });
   }
 }

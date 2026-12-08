@@ -24,26 +24,17 @@
           <div class="row g-2 align-items-end">
             <div class="col-12 col-md-6">
               <label class="form-label small fw-semibold text-secondary mb-1">Site Dispatch Consignment (Optional)</label>
-              @if (editConsignment) {
-                <div class="form-control form-control-sm bg-light fw-semibold text-dark fs-8">
-                  {{ editConsignment.date }} — {{ editConsignment.siteName || 'Standalone' }}
-                  @if (hasLinkedSiteDispatch) {
-                    (₹{{ editConsignment.totalMaterialCost | number:'1.0-0' }})
-                  }
-                </div>
-              } @else {
-                <select
-                  class="form-select form-select-sm fs-8 fw-semibold"
-                  [ngModel]="selectedConsignmentKey"
-                  (ngModelChange)="onConsignmentSelectChange($event)">
-                  <option value="">-- None (Standalone Customer Dispatch) --</option>
-                  @for (d of dispatchesList; track d.key) {
-                    <option [value]="d.key">
-                      {{ d.date }} — {{ d.siteName }} (Material ₹{{ d.totalMaterialCost | number:'1.0-0' }})
-                    </option>
-                  }
-                </select>
-              }
+              <select
+                class="form-select form-select-sm fs-8 fw-semibold"
+                [ngModel]="selectedConsignmentKey"
+                (ngModelChange)="onConsignmentSelectChange($event)">
+                <option value="">-- None (Standalone Customer Dispatch) --</option>
+                @for (d of dispatchesList; track d.key) {
+                  <option [value]="d.key">
+                    {{ d.date }} — {{ d.siteName }} (Material ₹{{ d.totalMaterialCost | number:'1.0-0' }})
+                  </option>
+                }
+              </select>
             </div>
 
             @if (hasLinkedSiteDispatch) {

@@ -1059,7 +1059,7 @@ export class InventoryService {
         Date: header.date,
         ChallanNo: challanNo,
         SiteName: header.siteName,
-        ItemCode: item.itemCode,
+        ItemCode: item.itemCode && item.itemCode.trim() ? item.itemCode.trim() : null,
         Quantity: item.qty,
         UnitBuyingPrice: item.unitBuyingPrice,
         DispatchedCost: item.dispatchedCost,

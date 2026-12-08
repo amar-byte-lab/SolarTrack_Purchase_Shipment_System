@@ -1132,19 +1132,17 @@
                   <app-icon [name]="customerDispatchDateSort() === 'desc' ? 'chevron-down' : 'chevron-up'" [size]="13" class="text-primary"></app-icon>
                 </span>
               </th>
-              <th>Customer Name</th>
               <th>Site</th>
-              <th class="text-end text-nowrap">Set Cost</th>
-              <th class="text-end text-nowrap">Delivery</th>
-              <th class="text-end text-nowrap">Total</th>
-              <th class="d-none d-md-table-cell">Description</th>
+              <th class="text-end text-nowrap d-none d-md-table-cell">Set Cost</th>
+              <th class="text-end text-nowrap d-none d-md-table-cell">Delivery</th>
+              <th class="text-end text-nowrap">Value</th>
               <th class="text-center text-nowrap">Action</th>
             </tr>
           </thead>
           <tbody>
             @if (filteredCustomerDispatches().length === 0) {
               <tr>
-                <td [attr.colspan]="isMobileScreen() ? 7 : 8" class="text-center py-5 text-muted">
+                <td [attr.colspan]="isMobileScreen() ? 3 : 6" class="text-center py-5 text-muted">
                   <app-icon name="customer" class="fs-2 mb-2 text-secondary"></app-icon>
                   <div>No customer dispatch allocations recorded yet.</div>
                 </td>
@@ -1153,22 +1151,18 @@
               @for (row of filteredCustomerDispatches(); track row.key) {
                 <tr>
                   <td class="font-monospace fs-8 text-nowrap">{{ formatDate(row.date) }}</td>
-                  <td>
-                    <span class="fw-semibold text-dark">{{ row.customerName }}</span>
-                  </td>
-                  <td class="fs-8 text-secondary">{{ row.siteName }}</td>
-                  <td class="text-end font-monospace fs-8 text-nowrap">₹{{ row.setCost | number:'1.2-2' }}</td>
-                  <td class="text-end font-monospace fs-8 text-nowrap">₹{{ row.deliveryCost | number:'1.2-2' }}</td>
+                  <td class="fs-8 text-secondary fw-semibold text-dark">{{ row.siteName }}</td>
+                  <td class="text-end font-monospace fs-8 text-nowrap d-none d-md-table-cell">₹{{ row.setCost | number:'1.2-2' }}</td>
+                  <td class="text-end font-monospace fs-8 text-nowrap d-none d-md-table-cell">₹{{ row.deliveryCost | number:'1.2-2' }}</td>
                   <td class="text-end font-monospace fw-bold text-primary fs-8 text-nowrap">
                     <button
                       type="button"
                       class="btn btn-link p-0 font-monospace fw-bold text-primary fs-8 text-decoration-none d-inline-flex align-items-center gap-1"
                       (click)="openDispatchSummary(row.consignment)"
-                      title="View Consignment Summary">
+                      title="View Customer Dispatch Summary">
                       <span class="border-bottom border-primary border-opacity-50">₹{{ row.total | number:'1.2-2' }}</span>
                     </button>
                   </td>
-                  <td class="fs-8 text-muted d-none d-md-table-cell">{{ row.description || '-' }}</td>
                   <td class="text-center text-nowrap">
                     <button
                       type="button"
