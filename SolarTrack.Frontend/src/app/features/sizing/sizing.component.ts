@@ -67,6 +67,7 @@ export class SizingComponent implements OnInit, OnDestroy {
 
   gridVoltageMode = signal<GridVoltageMode>('auto');
   showAdvancedParams = signal<boolean>(false);
+  showMobileSiteSettings = signal<boolean>(false);
 
   // Execution & Results
   isCalculating = signal<boolean>(false);
@@ -95,6 +96,15 @@ export class SizingComponent implements OnInit, OnDestroy {
     const res = this.result();
     if (!res || !res.monthly_generation.length) return 1;
     return Math.max(...res.monthly_generation.map(m => m.kwh), 1);
+  });
+
+  mobileConfigSummary = computed(() => {
+    const loc = this.locations().find(l => l.key === this.locationKey())?.name.split(',')[0] || 'Bhubaneswar';
+    const mount = this.mountingType() === 'rcc_roof' ? 'RCC' : (this.mountingType() === 'tin_shed' ? 'Tin Shed' : 'Ground');
+    const bess = this.systemType() !== 'on_grid' || this.includeBessForOngrid()
+      ? (this.bessChemistry() === 'lfp' ? 'LFP' : 'Tubular')
+      : 'No BESS';
+    return `${loc} · ${mount} · ${bess}`;
   });
 
   ngOnInit(): void {

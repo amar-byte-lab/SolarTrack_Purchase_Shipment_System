@@ -3,7 +3,28 @@
 }
 
 .toolbar-strip {
-  padding: 12px 16px;
+  padding: 10px 14px;
+}
+
+.mobile-action-row {
+  display: flex;
+  gap: 6px;
+}
+
+.mobile-collapsible-fields {
+  display: none;
+  padding-top: 8px;
+
+  &.mobile-open {
+    display: block;
+  }
+}
+
+@media (min-width: 992px) {
+  .mobile-collapsible-fields {
+    display: block !important;
+    padding-top: 0;
+  }
 }
 
 .page-heading {
@@ -571,7 +592,29 @@
   border: 1px solid var(--st-border, rgba(24, 33, 19, 0.12));
 }
 
+.monthly-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
 @media (max-width: 767px) {
+  .sizing-page {
+    padding: 0 0 18px;
+  }
+
+  .toolbar-strip {
+    padding: 10px 12px;
+  }
+
+  .kpi-card {
+    padding: 10px 12px !important;
+
+    .kpi-val {
+      font-size: 1.08rem;
+    }
+  }
+
   .preset-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -581,21 +624,87 @@
       display: none;
     }
   }
+
   .preset-chip {
     flex-shrink: 0;
   }
+
+  .diagram-modal-backdrop {
+    padding: 8px;
+  }
+
+  .diagram-modal-dialog,
+  .yield-modal-dialog {
+    max-height: 94vh;
+  }
+
+  .diagram-modal-header {
+    padding: 10px 12px;
+  }
+
+  .diagram-modal-body {
+    padding: 10px;
+    justify-content: flex-start;
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  .diagram-modal-img {
+    min-width: 680px;
+  }
+
   .monthly-chart {
-    gap: 3px;
+    gap: 4px;
     height: auto;
     min-height: 120px;
+
+    &.monthly-chart-lg {
+      min-width: 540px;
+      min-height: 190px;
+
+      .bar-track {
+        height: 130px;
+      }
+    }
   }
-  .bar-track {
-    height: 82px;
-  }
-  .bar-value {
-    font-size: 0.54rem;
-  }
-  .bar-label {
-    font-size: 0.62rem;
+}
+
+@media (max-width: 575px) {
+  .detail-table {
+    display: block;
+
+    tbody {
+      display: block;
+    }
+
+    tr {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--st-border, rgba(24, 33, 19, 0.1));
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+
+    td {
+      border: none;
+      padding: 0;
+      width: 100%;
+      text-align: left !important;
+
+      &:first-child {
+        font-size: 0.72rem;
+        color: var(--st-text-muted, #5e6b54);
+        font-weight: 600;
+      }
+
+      &:last-child {
+        font-size: 0.82rem;
+        color: var(--st-text-main, #182113);
+      }
+    }
   }
 }

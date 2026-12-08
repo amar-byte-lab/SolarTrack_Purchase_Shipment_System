@@ -1,7 +1,7 @@
 <div class="sizing-page">
   <!-- Compact Top Action Strip -->
   <div class="toolbar-strip st-card mb-3">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="toolbar-main d-flex align-items-center justify-content-between gap-2">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h4 class="mb-0 page-heading">Solar Sizing</h4>
         <span
@@ -14,20 +14,20 @@
         </span>
       </div>
 
-      <div class="d-flex align-items-center gap-2">
+      <div class="toolbar-actions d-flex align-items-center gap-2">
         @if (pvlibStatus() === 'offline') {
           <button type="button" class="btn btn-sm btn-outline-primary" (click)="checkHealthAndLoadPresets()">Retry</button>
         }
         @if (result()) {
-          <button type="button" class="btn btn-sm btn-outline-primary" (click)="openYieldModal()">
+          <button type="button" class="btn btn-sm btn-outline-primary d-none d-md-inline-flex" (click)="openYieldModal()">
             <app-icon name="summary" [size]="14"></app-icon>
             <span>Monthly Yield</span>
           </button>
-          <button type="button" class="btn btn-sm btn-outline-primary" (click)="openDiagramModal()">
+          <button type="button" class="btn btn-sm btn-outline-primary d-none d-md-inline-flex" (click)="openDiagramModal()">
             <app-icon name="circuit" [size]="14"></app-icon>
             <span>Circuit Diagram</span>
           </button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="isExportingPdf()" (click)="exportEngineeringPdf()">
+          <button type="button" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex" [disabled]="isExportingPdf()" (click)="exportEngineeringPdf()">
             <app-icon name="download" [size]="14"></app-icon>
             <span>{{ isExportingPdf() ? 'Exporting...' : 'PDF' }}</span>
           </button>
@@ -38,6 +38,24 @@
         </button>
       </div>
     </div>
+
+    <!-- Mobile Quick Action Row -->
+    @if (result()) {
+      <div class="mobile-action-row d-md-none mt-2">
+        <button type="button" class="btn btn-xs btn-outline-primary flex-fill" (click)="openYieldModal()">
+          <app-icon name="summary" [size]="13"></app-icon>
+          <span>Yield</span>
+        </button>
+        <button type="button" class="btn btn-xs btn-outline-primary flex-fill" (click)="openDiagramModal()">
+          <app-icon name="circuit" [size]="13"></app-icon>
+          <span>Diagram</span>
+        </button>
+        <button type="button" class="btn btn-xs btn-outline-secondary flex-fill" [disabled]="isExportingPdf()" (click)="exportEngineeringPdf()">
+          <app-icon name="download" [size]="13"></app-icon>
+          <span>{{ isExportingPdf() ? '...' : 'PDF' }}</span>
+        </button>
+      </div>
+    }
 
     @if (errorMessage()) {
       <div class="alert-banner mt-2">{{ errorMessage() }}</div>
@@ -172,6 +190,16 @@
           </div>
         }
 
+        <!-- Mobile Toggle for Site, Module & BESS Settings -->
+        <button
+          type="button"
+          class="btn btn-xs btn-outline-secondary w-100 justify-content-between d-lg-none mb-1"
+          (click)="showMobileSiteSettings.set(!showMobileSiteSettings())">
+          <span class="text-truncate">{{ mobileConfigSummary() }}</span>
+          <span>{{ showMobileSiteSettings() ? 'Hide ▲' : 'Edit Site / Module ▼' }}</span>
+        </button>
+
+        <div class="mobile-collapsible-fields" [class.mobile-open]="showMobileSiteSettings()">
         <!-- Site, Mounting, Grid & Module -->
         <div class="row g-2 mb-2">
           <div class="col-12">
@@ -320,6 +348,7 @@
             </div>
           </div>
         }
+        </div>
       </div>
     </div>
 
@@ -586,7 +615,7 @@
                 <div class="st-card p-3 h-100">
                   <h6 class="section-title mb-2">Switchgear, SPD &amp; Metering</h6>
                   <div class="table-responsive">
-                    <table class="table table-sm table-hover align-middle mb-0">
+                    <table class="table table-sm table-hover detail-table align-middle mb-0">
                       <tbody>
                         @for (p of r.earthing_and_protection.protection_devices; track p.item) {
                           <tr>
@@ -986,6 +1015,9 @@
             <div class="p-5 text-center text-secondary fs-8">Rendering high-resolution circuit diagram image...</div>
           }
         </div>
+        <div class="d-md-none text-center py-1 bg-light font-mono fs-9 text-muted border-top">
+          Swipe or pinch to zoom diagram
+        </div>
       </div>
     </div>
   }
@@ -1035,16 +1067,18 @@
           </div>
 
           <div class="st-card p-3 mb-3">
-            <div class="monthly-chart monthly-chart-lg">
-              @for (m of r.monthly_generation; track m.month) {
-                <div class="bar-col">
-                  <div class="bar-value font-mono">{{ m.kwh | number:'1.0-0' }}</div>
-                  <div class="bar-track">
-                    <div class="bar-fill" [style.height.%]="barHeightPct(m.kwh)"></div>
+            <div class="monthly-chart-scroll">
+              <div class="monthly-chart monthly-chart-lg">
+                @for (m of r.monthly_generation; track m.month) {
+                  <div class="bar-col">
+                    <div class="bar-value font-mono">{{ m.kwh | number:'1.0-0' }}</div>
+                    <div class="bar-track">
+                      <div class="bar-fill" [style.height.%]="barHeightPct(m.kwh)"></div>
+                    </div>
+                    <div class="bar-label font-mono">{{ m.month }}</div>
                   </div>
-                  <div class="bar-label font-mono">{{ m.month }}</div>
-                </div>
-              }
+                }
+              </div>
             </div>
           </div>
 
