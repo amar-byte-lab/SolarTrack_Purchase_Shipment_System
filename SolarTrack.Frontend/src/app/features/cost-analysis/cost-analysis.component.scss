@@ -10,6 +10,26 @@
   border: 1px solid var(--st-border, rgba(20, 20, 18, 0.12));
   border-radius: var(--st-radius-card, 16px);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+
+  &.filters-collapsed {
+    padding: 8px 12px !important;
+  }
+}
+
+.filter-collapse-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: var(--st-border, rgba(20, 20, 18, 0.2));
+  color: #475569;
+
+  &:hover {
+    background-color: #f1f5f9 !important;
+    color: #0f172a;
+  }
 }
 
 .search-input-wrapper {
@@ -348,6 +368,14 @@
 
   .desc-input {
     min-width: 140px;
+  }
+
+  .th-pending,
+  .td-pending {
+    min-width: 90px;
+    width: 100px;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
   }
 
   .th-total {

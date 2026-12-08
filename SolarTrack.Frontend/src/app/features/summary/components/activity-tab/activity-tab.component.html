@@ -1,5 +1,34 @@
 <!-- Activity Filter Toolbar (Matching Summary Toolbar Design System) -->
-<div class="st-card erp-toolbar mb-2 py-2 px-3 border rounded-2 bg-light mw-summary-filter-toolbar">
+<div class="st-card erp-toolbar mb-2 py-2 px-3 border rounded-2 bg-light mw-summary-filter-toolbar" [class.filters-collapsed]="isFiltersCollapsed()">
+  <!-- Collapsed Compact Bar -->
+  <div *ngIf="isFiltersCollapsed()" class="d-flex justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 cursor-pointer" (click)="toggleFiltersCollapse()">
+      <app-icon name="sliders" [size]="13" [strokeWidth]="2" customClass="text-muted"></app-icon>
+      <span class="fs-8 fw-semibold text-dark">Filters</span>
+      <span *ngIf="hasActiveFilters" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fs-9 px-1.5 py-0">
+        Active
+      </span>
+    </div>
+    <div class="d-flex align-items-center gap-1.5">
+      <button 
+        *ngIf="hasActiveFilters"
+        type="button" 
+        class="btn btn-sm btn-link text-muted text-decoration-none py-0 px-1.5 fs-8" 
+        (click)="clearFilters()">
+        Clear
+      </button>
+      <button 
+        type="button" 
+        class="btn btn-sm btn-outline-secondary bg-white filter-collapse-btn" 
+        (click)="toggleFiltersCollapse()"
+        title="Expand filters">
+        <app-icon name="chevron-down" [size]="14" [strokeWidth]="2"></app-icon>
+      </button>
+    </div>
+  </div>
+
+  <!-- Expanded Filter Content (Default) -->
+  <ng-container *ngIf="!isFiltersCollapsed()">
   <!-- Row 1: Search, Date Range Inputs & Clear Filters -->
   <div class="mw-toolbar-top-row d-flex justify-content-between align-items-center gap-2 flex-wrap mb-1.5">
     <div class="mw-search-box flex-grow-1" style="max-width: 420px; min-width: 200px;">
@@ -46,6 +75,14 @@
         (click)="clearFilters()">
         Clear
       </button>
+
+      <button 
+        type="button" 
+        class="btn btn-sm btn-outline-secondary bg-white filter-collapse-btn" 
+        (click)="toggleFiltersCollapse()"
+        title="Collapse filters">
+        <app-icon name="chevron-up" [size]="14" [strokeWidth]="2"></app-icon>
+      </button>
     </div>
   </div>
 
@@ -79,6 +116,7 @@
       {{ s.label }} ({{ s.count }})
     </button>
   </div>
+  </ng-container>
 </div>
 
 <!-- Activity Timeline Feed Card -->

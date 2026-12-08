@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin, Observable, map, of, catchError, throwError } from 'rxjs';
+import { forkJoin, Observable, map, of, catchError, throwError, tap, switchMap } from 'rxjs';
 import { 
   InstallmentRow, 
   InstallmentTxnRow, 
@@ -26,21 +26,10 @@ import { AuthService } from './auth.service';
 import { RolePermissionService } from './role-permission.service';
 
 export const DEFAULT_SUMMARY_COLUMNS: SummaryColumn[] = [
-  { key: 'customer', label: 'Customer: Status', visible: true },
-  { key: 'payment', label: 'Customer Payment', visible: true },
-  { key: 'delayedLogin', label: 'Delayed from Login Date', visible: false },
-  { key: 'material', label: 'Material Cost', visible: false },
-  { key: 'delivery', label: 'Delivery Cost', visible: false },
-  { key: 'meter', label: 'NetMeter Cost', visible: false },
-  { key: 'install', label: 'Installation Cost', visible: false },
-  { key: 'gst', label: 'GST', visible: false },
-  { key: 'others', label: 'Others', visible: false },
-  { key: 'profit', label: 'Profit', visible: false },
-  { key: 'pvmodule', label: 'PVModule Make', visible: false },
-  { key: 'inverter', label: 'Inverterr Make', visible: false },
-  { key: 'statusEdit', label: 'StatusEdit', visible: false },
-  { key: 'customerCost', label: 'Customer Cost', visible: false },
-  { key: 'pendingAmount', label: 'Pending Amount', visible: false }
+  { key: 'payments', label: 'Payments', visible: false },
+  { key: 'status', label: 'Status', visible: false },
+  { key: 'setDetails', label: 'Set Details', visible: false },
+  { key: 'brokerName', label: 'Broker Name', visible: false }
 ];
 
 @Injectable({
@@ -910,14 +899,13 @@ export class SummaryService {
 
   // Column management
   toggleColumn(key: string, visible: boolean): void {
-    if (key === 'customer') return; // Customer column is permanently visible
     this.columns.update(cols => 
       cols.map(c => c.key === key ? { ...c, visible } : c)
     );
   }
 
   setAllColumns(visible: boolean): void {
-    this.columns.update(cols => cols.map(c => c.key === 'customer' ? { ...c, visible: true } : { ...c, visible }));
+    this.columns.update(cols => cols.map(c => ({ ...c, visible })));
   }
 
   resetDefaultColumns(): void {
@@ -1214,6 +1202,79 @@ export class SummaryService {
     });
   }
 
+  // Save Panel / Inverter Make specs
+  saveBrandSpecs(slNo: number, brandPatch: { panelMake?: string; inverterMake?: string }): Observable<any> {
+    const existing = this.rawInstallmentsSignal().find(r => Number(r.SlNo) === Number(slNo));
+    let specs: any = {};
+    if (existing?.ProductSpecs) {
+      try {
+        specs = typeof existing.ProductSpecs === 'string'
+          ? JSON.parse(existing.ProductSpecs)
+          : { ...existing.ProductSpecs };
+      } catch {}
+    }
+    if ((!specs || Object.keys(specs).length === 0) && existing?.BrokerNumber?.includes('|work:')) {
+      try {
+        const workData = JSON.parse(existing.BrokerNumber.split('|work:')[1].split('|')[0]);
+        if (workData?.ProductSpecs) {
+          specs = typeof workData.ProductSpecs === 'string'
+            ? JSON.parse(workData.ProductSpecs)
+            : { ...workData.ProductSpecs };
+        }
+      } catch {}
+    }
+
+    const parsedCurrent = existing ? this.parseBrandSpecs(existing) : { moduleMake: '—', inverterMake: '—' };
+    const currentPanel = parsedCurrent.moduleMake === '—' ? '' : parsedCurrent.moduleMake;
+    const currentInverter = parsedCurrent.inverterMake === '—' ? '' : parsedCurrent.inverterMake;
+
+    const panelVal = brandPatch.panelMake !== undefined ? brandPatch.panelMake.trim() : currentPanel;
+    const inverterVal = brandPatch.inverterMake !== undefined ? brandPatch.inverterMake.trim() : currentInverter;
+
+    specs.PvModule = { ...(specs.PvModule || {}), Make: panelVal };
+    specs.moduleMake = panelVal;
+    specs.GridTiedInverter = { ...(specs.GridTiedInverter || {}), Make: inverterVal };
+    specs.inverterMake = inverterVal;
+
+    const committedBrand = (panelVal || inverterVal)
+      ? `M: ${panelVal} | Inv: ${inverterVal}`
+      : '';
+
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    let brokerNumber = existing?.BrokerNumber || '';
+    const workIdx = brokerNumber.indexOf('|work:');
+    if (workIdx !== -1) {
+      try {
+        const workEnd = brokerNumber.indexOf('|', workIdx + 1);
+        const workJson = workEnd !== -1 ? brokerNumber.slice(workIdx + 6, workEnd) : brokerNumber.slice(workIdx + 6);
+        const workObj = JSON.parse(workJson) || {};
+        workObj.ProductSpecs = specs;
+        const workNew = `|work:${JSON.stringify(workObj)}`;
+        brokerNumber = brokerNumber.slice(0, workIdx) + workNew + (workEnd !== -1 ? brokerNumber.slice(workEnd) : '');
+      } catch {}
+    }
+
+    const payload: Partial<InstallmentRow> = {
+      CommittedBrand: committedBrand,
+      ProductSpecs: JSON.stringify(specs),
+      SpecsUpdatedAt: today,
+      ...(brokerNumber ? { BrokerNumber: brokerNumber } : {})
+    };
+
+    return this.updateCustomer(slNo, payload).pipe(
+      tap(() => {
+        this.patchRawInstallment(slNo, {
+          CommittedBrand: committedBrand,
+          ProductSpecs: specs,
+          SpecsUpdatedAt: today,
+          ...(brokerNumber ? { BrokerNumber: brokerNumber } : {})
+        });
+      })
+    );
+  }
+
   // Update Customer Pending directly (adjusts payment with current date)
   updateCustomerPending(slNo: number, newPending: number): Observable<any> {
     const d = new Date();
@@ -1273,53 +1334,85 @@ export class SummaryService {
     );
   }
 
-  // Update Customer Paid Total Directly
-  updateCustomerPaidTotal(slNo: number, newPaid: number, payDate: string): Observable<any> {
+  // Sync customer payment transactions to match a target paid total and keep rawTxnsSignal updated
+  syncCustomerPaidTxns(slNo: number, newPaid: number, payDate: string, source: string = 'Manage Work'): Observable<any> {
     const txns = this.getTxnsForCustomer(slNo);
     const currentTotal = txns.reduce((s, t) => s + (Number(t.Amount) || 0), 0);
+    const isCustomerTxn = (t: InstallmentTxnRow) =>
+      Number(t.SlNo) === Number(slNo) && (t.TxnType === 'Customer' || !t.TxnType || t.TxnType === '');
 
-    let op$: Observable<any>;
     if (newPaid === 0) {
-      op$ = this.http.post(`/api/delete?table=installment_txns&matchField=SlNo&matchValue=${slNo}`, {});
-    } else if (txns.length === 0) {
-      const txnId = 'CTXN_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-      op$ = this.http.post('/api/insert?table=installment_txns', {
-        TxnID: txnId,
+      return this.http.post(`/api/delete?table=installment_txns&matchField=SlNo&matchValue=${slNo}`, {}).pipe(
+        tap(() => {
+          this.rawTxnsSignal.update(all => all.filter(t => !isCustomerTxn(t)));
+        })
+      );
+    }
+
+    if (txns.length === 0) {
+      const newTxn: InstallmentTxnRow = {
+        TxnID: 'CTXN_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
         SlNo: Number(slNo),
         TxnDate: payDate,
         Amount: newPaid,
         TxnType: 'Customer',
-        Remark: 'Direct Paid Update (Manage Work)'
-      });
-    } else if (txns.length === 1) {
-      op$ = this.http.post(`/api/update?table=installment_txns&matchField=TxnID&matchValue=${txns[0].TxnID}`, {
-        Amount: newPaid,
-        TxnDate: payDate
-      });
-    } else {
-      const delta = newPaid - currentTotal;
-      if (delta !== 0) {
-        const txnId = 'CTXN_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-        op$ = this.http.post('/api/insert?table=installment_txns', {
-          TxnID: txnId,
-          SlNo: Number(slNo),
-          TxnDate: payDate,
-          Amount: delta,
-          TxnType: 'Customer',
-          Remark: 'Payment Adjustment (Manage Work)'
-        });
-      } else {
-        const latestTxn = txns[txns.length - 1];
-        op$ = this.http.post(`/api/update?table=installment_txns&matchField=TxnID&matchValue=${latestTxn.TxnID}`, {
-          TxnDate: payDate
-        });
-      }
+        Remark: `Direct Paid Update (${source})`
+      };
+      return this.http.post('/api/insert?table=installment_txns', newTxn).pipe(
+        tap(() => {
+          this.rawTxnsSignal.update(all => [...all, newTxn]);
+        })
+      );
     }
 
-    return op$.pipe(
-      map(() => {
-        return this.updateCustomer(slNo, { Total: newPaid }).subscribe();
+    if (txns.length === 1) {
+      const targetId = txns[0].TxnID;
+      return this.http.post(`/api/update?table=installment_txns&matchField=TxnID&matchValue=${targetId}`, {
+        Amount: newPaid,
+        TxnDate: payDate
+      }).pipe(
+        tap(() => {
+          this.rawTxnsSignal.update(all =>
+            all.map(t => t.TxnID === targetId ? { ...t, Amount: newPaid, TxnDate: payDate } : t)
+          );
+        })
+      );
+    }
+
+    const delta = newPaid - currentTotal;
+    if (delta !== 0) {
+      const adjTxn: InstallmentTxnRow = {
+        TxnID: 'CTXN_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+        SlNo: Number(slNo),
+        TxnDate: payDate,
+        Amount: delta,
+        TxnType: 'Customer',
+        Remark: `Payment Adjustment (${source})`
+      };
+      return this.http.post('/api/insert?table=installment_txns', adjTxn).pipe(
+        tap(() => {
+          this.rawTxnsSignal.update(all => [...all, adjTxn]);
+        })
+      );
+    }
+
+    const latestTxn = txns[txns.length - 1];
+    return this.http.post(`/api/update?table=installment_txns&matchField=TxnID&matchValue=${latestTxn.TxnID}`, {
+      TxnDate: payDate
+    }).pipe(
+      tap(() => {
+        this.rawTxnsSignal.update(all =>
+          all.map(t => t.TxnID === latestTxn.TxnID ? { ...t, TxnDate: payDate } : t)
+        );
       })
+    );
+  }
+
+  // Update Customer Paid Total Directly
+  updateCustomerPaidTotal(slNo: number, newPaid: number, payDate: string): Observable<any> {
+    return this.syncCustomerPaidTxns(slNo, newPaid, payDate, 'Manage Work').pipe(
+      switchMap(() => this.updateCustomer(slNo, { Total: newPaid })),
+      tap(() => this.patchRawInstallment(slNo, { Total: newPaid }))
     );
   }
 

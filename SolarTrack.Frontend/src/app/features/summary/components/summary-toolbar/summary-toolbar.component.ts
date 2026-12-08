@@ -1,4 +1,4 @@
-import { Component, inject, HostListener } from '@angular/core';
+import { Component, inject, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -15,6 +15,23 @@ export class SummaryToolbarComponent {
   summaryService = inject(SummaryService);
 
   isPartnerMenuOpen = false;
+  isFiltersCollapsed = signal<boolean>(false);
+
+  toggleFiltersCollapse(): void {
+    this.isPartnerMenuOpen = false;
+    this.isFiltersCollapsed.update(v => !v);
+  }
+
+  get hasActiveFilters(): boolean {
+    return Boolean(
+      this.summaryService.searchText().trim() ||
+      this.summaryService.selectedPartners().length > 0 ||
+      this.summaryService.selectedDistricts().length > 0 ||
+      this.summaryService.selectedStage() !== 'ALL' ||
+      this.summaryService.selectedPaymentFilters().length > 0 ||
+      this.summaryService.showNetMeterColumn()
+    );
+  }
 
   onSearchChange(val: string): void {
     this.summaryService.searchText.set(val);

@@ -291,3 +291,24 @@
     white-space: nowrap !important;
   }
 }
+
+.filter-collapse-btn {
+  flex: 0 0 auto !important;
+  width: 28px;
+  height: 27px;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: #cbd5e1;
+  color: #475569;
+
+  &:hover {
+    background-color: #f1f5f9 !important;
+    color: #0f172a;
+  }
+}
+
+.mw-summary-filter-toolbar.filters-collapsed {
+  padding: 6px 12px !important;
+}

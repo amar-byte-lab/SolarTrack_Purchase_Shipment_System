@@ -118,20 +118,15 @@
               <span class="fw-bold fs-8">CUSTOMER: STATUS</span>
             </div>
           </th>
-          <th *ngIf="isColumnVisible('statusEdit')" class="th-col-statusedit text-nowrap">STATUS EDIT</th>
+          <th *ngIf="isColumnVisible('status')" class="th-col-delayed-login text-center text-nowrap" title="Customer Delayed from Login Date in Days">DELAYED FROM LOGIN (DAYS)</th>
+          <th *ngIf="isColumnVisible('status')" class="th-col-statusedit text-nowrap">STATUS EDIT</th>
           <th *ngIf="summaryService.showNetMeterColumn()" class="th-col-netmeter-edit text-end text-nowrap">NETMETER</th>
-          <th *ngIf="isColumnVisible('customerCost')" class="th-col-custcost text-end text-nowrap">CUSTOMER COST</th>
-          <th *ngIf="isColumnVisible('pendingAmount')" class="th-col-pending text-end text-nowrap">PENDING AMOUNT</th>
-          <th *ngIf="isColumnVisible('payment')" class="th-col-payment text-nowrap text-center">CUSTOMER PAYMENT</th>
-          <th *ngIf="isColumnVisible('material')" class="th-col-material text-end text-nowrap">MATERIAL COST</th>
-          <th *ngIf="isColumnVisible('delivery')" class="th-col-delivery text-end text-nowrap">DELIVERY COST</th>
-          <th *ngIf="isColumnVisible('meter')" class="th-col-meter text-end text-nowrap">NETMETER COST</th>
-          <th *ngIf="isColumnVisible('install')" class="th-col-install text-end text-nowrap">INSTALLATION COST</th>
-          <th *ngIf="isColumnVisible('gst')" class="th-col-gst text-end text-nowrap">GST</th>
-          <th *ngIf="isColumnVisible('others')" class="th-col-others text-end text-nowrap">OTHERS</th>
-          <th *ngIf="isColumnVisible('profit')" class="th-col-profit text-end text-nowrap">PROFIT</th>
-          <th *ngIf="isColumnVisible('pvmodule')" class="th-col-pvmodule text-nowrap">PVMODULE MAKE</th>
-          <th *ngIf="isColumnVisible('inverter')" class="th-col-inverter text-nowrap">INVERTERR MAKE</th>
+          <th *ngIf="isColumnVisible('payments')" class="th-col-custcost text-end text-nowrap">CUSTOMER COST</th>
+          <th *ngIf="isColumnVisible('payments')" class="th-col-pending text-end text-nowrap">PENDING</th>
+          <th *ngIf="isColumnVisible('payments')" class="th-col-paid text-end text-nowrap">PAID</th>
+          <th *ngIf="isColumnVisible('setDetails')" class="th-col-pvmodule text-nowrap">PANEL NAME</th>
+          <th *ngIf="isColumnVisible('setDetails')" class="th-col-inverter text-nowrap">INVERTER NAME</th>
+          <th *ngIf="isColumnVisible('brokerName')" class="th-col-broker text-nowrap">BROKER NAME</th>
           <th *ngIf="authService.isAdmin()" class="th-col-actions text-center text-nowrap">ACTIONS</th>
         </tr>
       </thead>
@@ -228,8 +223,24 @@
                 </div>
               </td>
 
-              <!-- StatusEdit Column -->
-              <td *ngIf="isColumnVisible('statusEdit')" class="td-col-statusedit text-nowrap" (click)="$event.stopPropagation()">
+              <!-- Delayed from Login Date in Days (Readonly) -->
+              <td *ngIf="isColumnVisible('status')" class="td-col-delayed-login text-center text-nowrap">
+                <ng-container *ngIf="getDelayInfo(item) as delay; else noLoginDate">
+                  <span 
+                    class="erp-delay-badge" 
+                    [ngClass]="'delay-' + delay.colorType"
+                    [title]="'Login Date: ' + delay.dateStr">
+                    {{ delay.totalDays }} {{ delay.totalDays === 1 ? 'Day' : 'Days' }}
+                  </span>
+                  <span class="text-muted fs-9 ms-1">({{ delay.dateStr }})</span>
+                </ng-container>
+                <ng-template #noLoginDate>
+                  <span class="text-muted fs-8">—</span>
+                </ng-template>
+              </td>
+
+              <!-- StatusEdit Column (Editable) -->
+              <td *ngIf="isColumnVisible('status')" class="td-col-statusedit text-nowrap" (click)="$event.stopPropagation()">
                 <div class="d-flex align-items-center gap-1.5 status-edit-container">
                   <!-- Dropdown with all statuses -->
                   <select 
@@ -326,8 +337,8 @@
                 </div>
               </td>
 
-              <!-- Customer Cost Column -->
-              <td *ngIf="isColumnVisible('customerCost')" class="td-col-custcost text-end text-nowrap" (click)="$event.stopPropagation()">
+              <!-- Customer Cost Column (Editable) -->
+              <td *ngIf="isColumnVisible('payments')" class="td-col-custcost text-end text-nowrap" (click)="$event.stopPropagation()">
                 <!-- View Mode -->
                 <div *ngIf="!isCostEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1.5 w-100">
                   <span class="fw-semibold text-dark fs-8">{{ fmtCurr(item.fin.turnover) }}</span>
@@ -349,6 +360,7 @@
                       class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
                       [(ngModel)]="costEditDrafts[item.slNo]" 
                       (keydown.enter)="saveCostEdit(item)"
+                      (keydown.escape)="cancelCostEdit(item.slNo)"
                       placeholder="Cost"
                       style="width: 85px;">
                   </div>
@@ -371,104 +383,190 @@
                 </div>
               </td>
 
-              <!-- Pending Amount Column -->
-              <td *ngIf="isColumnVisible('pendingAmount')" class="td-col-pending text-end text-nowrap" (click)="$event.stopPropagation()">
-                <!-- View Mode (Autocalculated) -->
-                <div *ngIf="!isPendingEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1.5 w-100">
-                  <span class="fw-semibold fs-8" [ngClass]="item.fin.unpaid > 0 ? 'text-danger' : 'text-success'">
-                    {{ fmtCurr(item.fin.unpaid) }}
-                  </span>
+              <!-- Pending Column (Read-only) -->
+              <td *ngIf="isColumnVisible('payments')" class="td-col-pending text-end text-nowrap">
+                <span class="fw-semibold fs-8" [ngClass]="item.fin.unpaid > 0 ? 'text-danger' : 'text-success'">
+                  {{ fmtCurr(item.fin.unpaid) }}
+                </span>
+              </td>
+
+              <!-- Paid Column (Editable) -->
+              <td *ngIf="isColumnVisible('payments')" class="td-col-paid text-end text-nowrap" (click)="$event.stopPropagation()">
+                <!-- View Mode -->
+                <div *ngIf="!isPaidEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1.5 w-100">
+                  <span class="fw-semibold text-success fs-8">{{ fmtCurr(item.fin.paid) }}</span>
                   <button 
                     type="button" 
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="startPendingEdit(item)" 
-                    title="Edit Pending Amount">
+                    (click)="startPaidEdit(item)" 
+                    title="Edit Paid Amount">
                     <app-icon name="edit" [size]="12"></app-icon>
                   </button>
                 </div>
 
                 <!-- Edit Mode -->
-                <div *ngIf="isPendingEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1">
+                <div *ngIf="isPaidEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1">
                   <div class="input-group input-group-sm cost-input-group">
                     <span class="input-group-text bg-white px-1 py-0 fs-9 text-muted border-end-0">₹</span>
                     <input 
                       type="number" 
+                      min="0"
+                      step="any"
                       class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
-                      [(ngModel)]="pendingEditDrafts[item.slNo]" 
-                      (keydown.enter)="savePendingEdit(item)"
-                      placeholder="Pending"
+                      [(ngModel)]="paidEditDrafts[item.slNo]" 
+                      (keydown.enter)="savePaidEdit(item)"
+                      (keydown.escape)="cancelPaidEdit(item.slNo)"
+                      placeholder="Paid"
                       style="width: 85px;">
                   </div>
                   <button 
                     type="button" 
                     class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="savePendingEdit(item)" 
-                    [disabled]="isSavingPending(item.slNo)" 
-                    title="Save Pending">
-                    <span *ngIf="isSavingPending(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
-                    <app-icon *ngIf="!isSavingPending(item.slNo)" name="check" [size]="12"></app-icon>
+                    (click)="savePaidEdit(item)" 
+                    [disabled]="isSavingPaid(item.slNo)" 
+                    title="Save Paid">
+                    <span *ngIf="isSavingPaid(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
+                    <app-icon *ngIf="!isSavingPaid(item.slNo)" name="check" [size]="12"></app-icon>
                   </button>
                   <button 
                     type="button" 
                     class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="cancelPendingEdit(item.slNo)" 
+                    (click)="cancelPaidEdit(item.slNo)" 
                     title="Cancel">
                     <app-icon name="x" [size]="12"></app-icon>
                   </button>
                 </div>
               </td>
 
-              <!-- Payment (Two Lines: Paid in green, Unpaid in red - Aligned to Center) -->
-              <td *ngIf="isColumnVisible('payment')" class="td-col-payment text-nowrap text-center">
-                <div class="d-flex flex-column align-items-center justify-content-center">
-                  <span class="fw-semibold text-success fs-8">{{ fmtCurr(item.fin.paid) }}</span>
-                  <span *ngIf="item.fin.unpaid > 0" class="text-danger fs-9">Unpaid: {{ fmtCurr(item.fin.unpaid) }}</span>
+              <!-- Panel Name Column (Editable - Set Details) -->
+              <td *ngIf="isColumnVisible('setDetails')" class="td-col-pvmodule text-nowrap" (click)="$event.stopPropagation()">
+                <div *ngIf="!isPanelEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-between gap-1.5 w-100">
+                  <span class="badge bg-light text-dark border fs-9 fw-normal text-truncate" [title]="item.pvModuleMake || '—'">
+                    {{ item.pvModuleMake || '—' }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="startPanelEdit(item)"
+                    title="Edit Panel Name">
+                    <app-icon name="edit" [size]="12"></app-icon>
+                  </button>
+                </div>
+
+                <div *ngIf="isPanelEditing(item.slNo)" class="d-inline-flex align-items-center gap-1">
+                  <input
+                    type="text"
+                    class="form-control form-control-xs py-0 px-1.5 fs-8 brand-edit-input"
+                    [(ngModel)]="panelEditDrafts[item.slNo]"
+                    (keydown.enter)="savePanelEdit(item)"
+                    (keydown.escape)="cancelPanelEdit(item.slNo)"
+                    list="summaryPanelBrandsList"
+                    placeholder="Panel Make" />
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="savePanelEdit(item)"
+                    [disabled]="isSavingPanel(item.slNo)"
+                    title="Save Panel Name">
+                    <span *ngIf="isSavingPanel(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
+                    <app-icon *ngIf="!isSavingPanel(item.slNo)" name="check" [size]="12"></app-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="cancelPanelEdit(item.slNo)"
+                    title="Cancel">
+                    <app-icon name="x" [size]="12"></app-icon>
+                  </button>
                 </div>
               </td>
 
-              <!-- Material Cost -->
-              <td *ngIf="isColumnVisible('material')" class="td-col-material text-end text-nowrap fs-8">
-                {{ fmtCurr(item.fin.material) }}
+              <!-- Inverter Name Column (Editable - Set Details) -->
+              <td *ngIf="isColumnVisible('setDetails')" class="td-col-inverter text-nowrap" (click)="$event.stopPropagation()">
+                <div *ngIf="!isInverterEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-between gap-1.5 w-100">
+                  <span class="badge bg-light text-dark border fs-9 fw-normal text-truncate" [title]="item.inverterMake || '—'">
+                    {{ item.inverterMake || '—' }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="startInverterEdit(item)"
+                    title="Edit Inverter Name">
+                    <app-icon name="edit" [size]="12"></app-icon>
+                  </button>
+                </div>
+
+                <div *ngIf="isInverterEditing(item.slNo)" class="d-inline-flex align-items-center gap-1">
+                  <input
+                    type="text"
+                    class="form-control form-control-xs py-0 px-1.5 fs-8 brand-edit-input"
+                    [(ngModel)]="inverterEditDrafts[item.slNo]"
+                    (keydown.enter)="saveInverterEdit(item)"
+                    (keydown.escape)="cancelInverterEdit(item.slNo)"
+                    list="summaryInverterBrandsList"
+                    placeholder="Inverter Make" />
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="saveInverterEdit(item)"
+                    [disabled]="isSavingInverter(item.slNo)"
+                    title="Save Inverter Name">
+                    <span *ngIf="isSavingInverter(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
+                    <app-icon *ngIf="!isSavingInverter(item.slNo)" name="check" [size]="12"></app-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="cancelInverterEdit(item.slNo)"
+                    title="Cancel">
+                    <app-icon name="x" [size]="12"></app-icon>
+                  </button>
+                </div>
               </td>
 
-              <!-- Delivery Cost -->
-              <td *ngIf="isColumnVisible('delivery')" class="td-col-delivery text-end text-nowrap fs-8">
-                {{ fmtCurr(item.fin.delivery) }}
-              </td>
+              <!-- Broker Name Column (Editable Dropdown) -->
+              <td *ngIf="isColumnVisible('brokerName')" class="td-col-broker text-nowrap" (click)="$event.stopPropagation()">
+                <div class="d-flex align-items-center gap-1.5 status-edit-container">
+                  <select
+                    class="form-select status-edit-select broker-edit-select"
+                    [class.status-edit-active]="isBrokerEditing(item.slNo)"
+                    [disabled]="!isBrokerEditing(item.slNo)"
+                    [ngModel]="getBrokerDraftValue(item)"
+                    (ngModelChange)="onBrokerSelectChange(item.slNo, $event)"
+                    title="Select Broker">
+                    <option value="">(No Broker)</option>
+                    <option *ngFor="let p of getBrokerOptions(item)" [value]="p">{{ p }}</option>
+                  </select>
 
-              <!-- NetMeter Cost -->
-              <td *ngIf="isColumnVisible('meter')" class="td-col-meter text-end text-nowrap fs-8">
-                {{ fmtCurr(item.fin.meter) }}
-              </td>
+                  <button
+                    *ngIf="!isBrokerEditing(item.slNo)"
+                    type="button"
+                    class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="startBrokerEdit(item)"
+                    title="Edit Broker">
+                    <app-icon name="edit" [size]="13"></app-icon>
+                  </button>
 
-              <!-- Installation Cost -->
-              <td *ngIf="isColumnVisible('install')" class="td-col-install text-end text-nowrap fs-8">
-                {{ fmtCurr(item.fin.install) }}
-              </td>
+                  <button
+                    *ngIf="isBrokerEditing(item.slNo)"
+                    type="button"
+                    class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="saveBrokerEdit(item)"
+                    [disabled]="isSavingBroker(item.slNo)"
+                    title="Save Broker">
+                    <span *ngIf="isSavingBroker(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
+                    <app-icon *ngIf="!isSavingBroker(item.slNo)" name="check" [size]="13"></app-icon>
+                  </button>
 
-              <!-- GST -->
-              <td *ngIf="isColumnVisible('gst')" class="td-col-gst text-end text-nowrap fs-8">
-                {{ fmtCurr(item.fin.gst) }}
-              </td>
-
-              <!-- Others -->
-              <td *ngIf="isColumnVisible('others')" class="td-col-others text-end text-nowrap fs-8">
-                {{ fmtCurr(item.fin.others) }}
-              </td>
-
-              <!-- Profit -->
-              <td *ngIf="isColumnVisible('profit')" class="td-col-profit text-end text-nowrap fs-8 fw-semibold" [ngClass]="item.fin.profit >= 0 ? 'text-success' : 'text-danger'">
-                {{ fmtCurr(item.fin.profit) }}
-              </td>
-
-              <!-- PVModule Make -->
-              <td *ngIf="isColumnVisible('pvmodule')" class="td-col-pvmodule text-nowrap">
-                <span class="badge bg-light text-dark border fs-9 fw-normal">{{ item.pvModuleMake }}</span>
-              </td>
-
-              <!-- Inverterr Make -->
-              <td *ngIf="isColumnVisible('inverter')" class="td-col-inverter text-nowrap">
-                <span class="badge bg-light text-dark border fs-9 fw-normal">{{ item.inverterMake }}</span>
+                  <button
+                    *ngIf="isBrokerEditing(item.slNo)"
+                    type="button"
+                    class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
+                    (click)="cancelBrokerEdit(item.slNo)"
+                    title="Cancel">
+                    <app-icon name="x" [size]="13"></app-icon>
+                  </button>
+                </div>
               </td>
 
               <!-- Actions (Edit or Popup View) -->
@@ -499,45 +597,23 @@
               <span class="text-muted fs-9 fw-normal">Turnover: {{ fmtCurr(summaryService.totals().turnover) }}</span>
             </div>
           </td>
-          <td *ngIf="isColumnVisible('statusEdit')" class="tfoot-col-statusedit text-center fs-8">-</td>
+          <td *ngIf="isColumnVisible('status')" class="tfoot-col-delayed-login text-center fs-8">-</td>
+          <td *ngIf="isColumnVisible('status')" class="tfoot-col-statusedit text-center fs-8">-</td>
           <td *ngIf="summaryService.showNetMeterColumn()" class="tfoot-col-netmeter-edit text-end fw-bold text-nowrap fs-8">
             {{ fmtCurr(summaryService.totals().meter) }}
           </td>
-          <td *ngIf="isColumnVisible('customerCost')" class="tfoot-col-custcost text-end fw-bold text-nowrap fs-8">
+          <td *ngIf="isColumnVisible('payments')" class="tfoot-col-custcost text-end fw-bold text-nowrap fs-8">
             {{ fmtCurr(summaryService.totals().turnover) }}
           </td>
-          <td *ngIf="isColumnVisible('pendingAmount')" class="tfoot-col-pending text-end fw-bold text-nowrap fs-8 text-danger">
+          <td *ngIf="isColumnVisible('payments')" class="tfoot-col-pending text-end fw-bold text-nowrap fs-8 text-danger">
             {{ fmtCurr(summaryService.totals().unpaid) }}
           </td>
-          <td *ngIf="isColumnVisible('payment')" class="tfoot-col-payment text-center">
-            <div class="d-flex flex-column align-items-center justify-content-center">
-              <span class="text-success fw-bold fs-8">{{ fmtCurr(summaryService.totals().paid) }}</span>
-              <span class="text-danger fs-9 fw-normal">Unpaid: {{ fmtCurr(summaryService.totals().unpaid) }}</span>
-            </div>
+          <td *ngIf="isColumnVisible('payments')" class="tfoot-col-paid text-end fw-bold text-nowrap fs-8 text-success">
+            {{ fmtCurr(summaryService.totals().paid) }}
           </td>
-          <td *ngIf="isColumnVisible('material')" class="tfoot-col-material text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().material) }}
-          </td>
-          <td *ngIf="isColumnVisible('delivery')" class="tfoot-col-delivery text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().delivery) }}
-          </td>
-          <td *ngIf="isColumnVisible('meter')" class="tfoot-col-meter text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().meter) }}
-          </td>
-          <td *ngIf="isColumnVisible('install')" class="tfoot-col-install text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().install) }}
-          </td>
-          <td *ngIf="isColumnVisible('gst')" class="tfoot-col-gst text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().gst) }}
-          </td>
-          <td *ngIf="isColumnVisible('others')" class="tfoot-col-others text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().others) }}
-          </td>
-          <td *ngIf="isColumnVisible('profit')" class="tfoot-col-profit text-end fw-bold text-nowrap fs-8" [ngClass]="summaryService.totals().profit >= 0 ? 'text-success' : 'text-danger'">
-            {{ fmtCurr(summaryService.totals().profit) }}
-          </td>
-          <td *ngIf="isColumnVisible('pvmodule')" class="tfoot-col-pvmodule">-</td>
-          <td *ngIf="isColumnVisible('inverter')" class="tfoot-col-inverter">-</td>
+          <td *ngIf="isColumnVisible('setDetails')" class="tfoot-col-pvmodule text-center fs-8">-</td>
+          <td *ngIf="isColumnVisible('setDetails')" class="tfoot-col-inverter text-center fs-8">-</td>
+          <td *ngIf="isColumnVisible('brokerName')" class="tfoot-col-broker text-center fs-8">-</td>
           <td *ngIf="authService.isAdmin()" class="tfoot-col-actions text-center fs-8">-</td>
         </tr>
       </tfoot>
@@ -562,3 +638,30 @@
   (close)="closeWorkflowModal()"
   (updated)="onWorkflowModalUpdated()">
 </app-workflow-modal>
+
+<!-- Datalists for Quick Brand Autocomplete -->
+<datalist id="summaryPanelBrandsList">
+  <option value="ADANI">
+  <option value="WAAREE">
+  <option value="SUNORA">
+  <option value="UTL/EASTMAN">
+  <option value="VIKRAM">
+  <option value="GOLDI">
+  <option value="TATA POWER SOLAR">
+  <option value="LUMINOUS">
+  <option value="RENEW">
+  <option value="PREMIER ENERGIES">
+</datalist>
+
+<datalist id="summaryInverterBrandsList">
+  <option value="SUNORA">
+  <option value="UTL">
+  <option value="EASTMAN">
+  <option value="WAAREE">
+  <option value="GROWATT">
+  <option value="DEYE">
+  <option value="SOLIS">
+  <option value="LUMINOUS">
+  <option value="HAVELLS">
+  <option value="POLYCAB">
+</datalist>

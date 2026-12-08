@@ -76,7 +76,22 @@ export class DocumentComponent implements OnInit {
   mappingSelectedDistricts = signal<string[]>([]);
   mappingSelectedStatuses = signal<string[]>([]);
   isMappingPartnerMenuOpen = false;
+  isMappingFiltersCollapsed = signal<boolean>(false);
   isSavingMapping = signal<boolean>(false);
+
+  toggleMappingFiltersCollapse(): void {
+    this.isMappingPartnerMenuOpen = false;
+    this.isMappingFiltersCollapsed.update(v => !v);
+  }
+
+  get hasActiveMappingFilters(): boolean {
+    return Boolean(
+      this.mappingSearchQuery().trim() ||
+      this.mappingSelectedPartners().length > 0 ||
+      this.mappingSelectedDistricts().length > 0 ||
+      this.mappingSelectedStatuses().length > 0
+    );
+  }
 
   // Technical Specs Modal State
   isSpecsModalOpen = signal<boolean>(false);
@@ -173,7 +188,7 @@ export class DocumentComponent implements OnInit {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
-    if (!target.closest('.dropdown')) {
+    if (!target.closest('.mapping-partner-dropdown-container')) {
       this.isMappingPartnerMenuOpen = false;
     }
     if (!target.closest('.customer-dropdown-container')) {
@@ -188,74 +203,39 @@ export class DocumentComponent implements OnInit {
   }
 
   // --- Computed signals for Customer Mapping Tab ---
-  mappingPartnersList = computed<string[]>(() => {
-    const set = new Set<string>();
-    this.summaryService.partnerList().forEach(p => {
-      if (p && p.trim()) set.add(p.trim());
-    });
-    this.mappingCustomers().forEach(c => {
-      if (c.BrokerName && c.BrokerName.trim()) {
-        set.add(c.BrokerName.trim());
-      }
-    });
-    return Array.from(set).sort();
-  });
+  private normalizePartner(broker?: string | null): string {
+    const val = (broker || '').trim();
+    return (!val || val === '—' || val === '-') ? '(No Partner)' : val;
+  }
 
-  mappingDistrictStats = computed<{ name: string; count: number; active: boolean }[]>(() => {
-    const list = this.mappingCustomers();
-    const map = new Map<string, number>();
-    
-    list.forEach(c => {
-      const dist = (c.District && c.District.trim()) ? c.District.trim() : '(No District)';
-      map.set(dist, (map.get(dist) || 0) + 1);
-    });
+  private normalizeDistrict(district?: string | null): string {
+    const val = (district || '').trim();
+    return (!val || val === '—' || val === '-') ? '(No District)' : val;
+  }
 
-    const sel = this.mappingSelectedDistricts();
-    return Array.from(map.entries())
-      .map(([name, count]) => ({
-        name,
-        count,
-        active: sel.includes(name)
-      }))
-      .sort((a, b) => {
-        if (a.name === '(No District)') return 1;
-        if (b.name === '(No District)') return -1;
-        return a.name.localeCompare(b.name);
-      });
-  });
+  private normalizeStatus(status?: string | null): string {
+    const val = (status || '').trim();
+    if (!val || val === '—' || val === '-') return 'Active';
+    const lower = val.toLowerCase();
+    if (lower === 'active') return 'Active';
+    if (lower === 'deactive') return 'Deactive';
+    if (lower === 'pending') return 'Pending';
+    return val;
+  }
 
-  mappingStatusStats = computed<{ name: string; count: number; active: boolean }[]>(() => {
-    const list = this.mappingCustomers();
-    const map = new Map<string, number>();
-
-    list.forEach(c => {
-      const st = (c.Status && c.Status.trim()) ? c.Status.trim() : 'Active';
-      map.set(st, (map.get(st) || 0) + 1);
-    });
-
-    const sel = this.mappingSelectedStatuses();
-    return Array.from(map.entries())
-      .map(([name, count]) => ({
-        name,
-        count,
-        active: sel.includes(name)
-      }))
-      .sort((a, b) => {
-        if (a.name.toLowerCase() === 'active') return -1;
-        if (b.name.toLowerCase() === 'active') return 1;
-        return a.name.localeCompare(b.name);
-      });
-  });
-
-  filteredMappingCustomers = computed(() => {
-    let items = this.mappingCustomers();
+  private filterMappingList(
+    items: any[],
+    options: { ignorePartners?: boolean; ignoreDistricts?: boolean; ignoreStatuses?: boolean } = {}
+  ): any[] {
     const query = this.mappingSearchQuery().trim().toLowerCase();
-    const partners = this.mappingSelectedPartners();
-    const districts = this.mappingSelectedDistricts();
-    const statuses = this.mappingSelectedStatuses();
+    const partners = options.ignorePartners ? [] : this.mappingSelectedPartners();
+    const districts = options.ignoreDistricts ? [] : this.mappingSelectedDistricts();
+    const statuses = options.ignoreStatuses ? [] : this.mappingSelectedStatuses();
+
+    let result = items;
 
     if (query) {
-      items = items.filter(c => 
+      result = result.filter(c =>
         (c.Name && c.Name.toLowerCase().includes(query)) ||
         (c.ConsumerNo && c.ConsumerNo.toLowerCase().includes(query)) ||
         (c.ApplicationNumber && c.ApplicationNumber.toLowerCase().includes(query)) ||
@@ -271,32 +251,129 @@ export class DocumentComponent implements OnInit {
     }
 
     if (partners.length > 0) {
-      items = items.filter(c => {
-        const broker = c.BrokerName ? c.BrokerName.trim() : '';
-        if (partners.includes('(No Partner)') && !broker) {
-          return true;
-        }
-        return broker ? partners.includes(broker) : false;
-      });
+      const selectedSet = new Set(partners.map(p => p.trim().toLowerCase()));
+      result = result.filter(c => selectedSet.has(this.normalizePartner(c.BrokerName).toLowerCase()));
     }
 
     if (districts.length > 0) {
-      items = items.filter(c => {
-        const dist = c.District ? c.District.trim() : '';
-        if (districts.includes('(No District)') && !dist) {
-          return true;
-        }
-        return dist ? districts.includes(dist) : false;
-      });
+      const selectedSet = new Set(districts.map(d => d.trim().toLowerCase()));
+      result = result.filter(c => selectedSet.has(this.normalizeDistrict(c.District).toLowerCase()));
     }
 
     if (statuses.length > 0) {
-      items = items.filter(c => {
-        const st = (c.Status && c.Status.trim()) ? c.Status.trim() : 'Active';
-        return statuses.includes(st);
-      });
+      const selectedSet = new Set(statuses.map(s => s.trim().toLowerCase()));
+      result = result.filter(c => selectedSet.has(this.normalizeStatus(c.Status).toLowerCase()));
     }
 
+    return result;
+  }
+
+  mappingPartnersList = computed<string[]>(() => {
+    const map = new Map<string, string>();
+    const addPartner = (raw?: string | null) => {
+      const val = (raw || '').trim();
+      if (!val || val === '—' || val === '-') return;
+      const key = val.toLowerCase();
+      if (!map.has(key)) map.set(key, val);
+    };
+
+    this.summaryService.partnerList().forEach(p => addPartner(p));
+    this.mappingCustomers().forEach(c => addPartner(c.BrokerName));
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  });
+
+  private mappingDistrictBase = computed(() => {
+    return this.filterMappingList(this.mappingCustomers(), { ignoreDistricts: true });
+  });
+
+  mappingDistrictTotal = computed<number>(() => this.mappingDistrictBase().length);
+
+  mappingDistrictStats = computed<{ name: string; count: number; active: boolean }[]>(() => {
+    const list = this.mappingDistrictBase();
+    const counts = new Map<string, { name: string; count: number }>();
+
+    list.forEach(c => {
+      const dist = this.normalizeDistrict(c.District);
+      const key = dist.toLowerCase();
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { name: dist, count: 1 });
+      }
+    });
+
+    const sel = this.mappingSelectedDistricts();
+    const selLower = new Set(sel.map(s => s.trim().toLowerCase()));
+
+    // Keep any currently selected district visible even if its count is 0 under the active Partner/Status filter
+    sel.forEach(s => {
+      const key = s.trim().toLowerCase();
+      if (!counts.has(key)) {
+        counts.set(key, { name: s, count: 0 });
+      }
+    });
+
+    return Array.from(counts.values())
+      .map(entry => ({
+        name: entry.name,
+        count: entry.count,
+        active: selLower.has(entry.name.toLowerCase())
+      }))
+      .sort((a, b) => {
+        if (a.name === '(No District)') return 1;
+        if (b.name === '(No District)') return -1;
+        return a.name.localeCompare(b.name);
+      });
+  });
+
+  private mappingStatusBase = computed(() => {
+    return this.filterMappingList(this.mappingCustomers(), { ignoreStatuses: true });
+  });
+
+  mappingStatusTotal = computed<number>(() => this.mappingStatusBase().length);
+
+  mappingStatusStats = computed<{ name: string; count: number; active: boolean }[]>(() => {
+    const list = this.mappingStatusBase();
+    const counts = new Map<string, { name: string; count: number }>();
+
+    list.forEach(c => {
+      const st = this.normalizeStatus(c.Status);
+      const key = st.toLowerCase();
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { name: st, count: 1 });
+      }
+    });
+
+    const sel = this.mappingSelectedStatuses();
+    const selLower = new Set(sel.map(s => s.trim().toLowerCase()));
+
+    // Keep any currently selected status visible even if its count is 0 under the active Partner/District filter
+    sel.forEach(s => {
+      const key = s.trim().toLowerCase();
+      if (!counts.has(key)) {
+        counts.set(key, { name: s, count: 0 });
+      }
+    });
+
+    return Array.from(counts.values())
+      .map(entry => ({
+        name: entry.name,
+        count: entry.count,
+        active: selLower.has(entry.name.toLowerCase())
+      }))
+      .sort((a, b) => {
+        if (a.name.toLowerCase() === 'active') return -1;
+        if (b.name.toLowerCase() === 'active') return 1;
+        return a.name.localeCompare(b.name);
+      });
+  });
+
+  filteredMappingCustomers = computed(() => {
+    const items = this.filterMappingList(this.mappingCustomers());
     // Always sort descending by SlNo so most recently inserted customers appear first
     return [...items].sort((a, b) => (Number(b.SlNo) || 0) - (Number(a.SlNo) || 0));
   });

@@ -66,10 +66,24 @@ export class SummaryTableComponent {
   costEditDrafts: { [slNo: number]: number | string } = {};
   savingCostSlNos = signal<Set<number>>(new Set());
 
-  // Pending Amount column state
-  editingPendingSlNo = signal<number | null>(null);
-  pendingEditDrafts: { [slNo: number]: number | string } = {};
-  savingPendingSlNos = signal<Set<number>>(new Set());
+  // Paid column state
+  editingPaidSlNo = signal<number | null>(null);
+  paidEditDrafts: { [slNo: number]: number | string } = {};
+  savingPaidSlNos = signal<Set<number>>(new Set());
+
+  // Set Details (Panel Name & Inverter Name) column state
+  editingPanelSlNo = signal<number | null>(null);
+  panelEditDrafts: { [slNo: number]: string } = {};
+  savingPanelSlNos = signal<Set<number>>(new Set());
+
+  editingInverterSlNo = signal<number | null>(null);
+  inverterEditDrafts: { [slNo: number]: string } = {};
+  savingInverterSlNos = signal<Set<number>>(new Set());
+
+  // Broker Name column state
+  editingBrokerSlNo = signal<number | null>(null);
+  brokerEditDrafts: { [slNo: number]: string } = {};
+  savingBrokerSlNos = signal<Set<number>>(new Set());
 
   // NetMeter inline column state (shown when NetMeter checkbox is checked)
   editingNetMeterSlNo = signal<number | null>(null);
@@ -195,13 +209,18 @@ export class SummaryTableComponent {
   isColumnVisible(key: string): boolean {
     if (key === 'customer') return true;
     const col = this.summaryService.columns().find(c => c.key === key);
-    return col?.visible ?? true;
+    return col?.visible ?? false;
   }
 
   get visibleColumnsCount(): number {
-    const actionsCount = this.authService.isAdmin() ? 1 : 0;
-    const netMeterColCount = this.summaryService.showNetMeterColumn() ? 1 : 0;
-    return this.summaryService.columns().filter(c => c.visible).length + 1 + actionsCount + netMeterColCount;
+    let count = 1; // Customer: Status is always visible
+    if (this.isColumnVisible('status')) count += 2; // Delayed from Login Date (Days), StatusEdit
+    if (this.summaryService.showNetMeterColumn()) count += 1;
+    if (this.isColumnVisible('payments')) count += 3; // Customer Cost, Pending, Paid
+    if (this.isColumnVisible('setDetails')) count += 2; // Panel Name, Inverter Name
+    if (this.isColumnVisible('brokerName')) count += 1; // Broker Name
+    if (this.authService.isAdmin()) count += 1;
+    return count;
   }
 
   // Status Edit column helpers
@@ -326,60 +345,62 @@ export class SummaryTableComponent {
     });
   }
 
-  // Pending Edit helpers
-  isPendingEditing(slNo: number): boolean {
-    return this.editingPendingSlNo() === slNo;
+  // Paid Edit helpers
+  isPaidEditing(slNo: number): boolean {
+    return this.editingPaidSlNo() === slNo;
   }
 
-  isSavingPending(slNo: number): boolean {
-    return this.savingPendingSlNos().has(slNo);
+  isSavingPaid(slNo: number): boolean {
+    return this.savingPaidSlNos().has(slNo);
   }
 
-  startPendingEdit(item: SummaryTableRow): void {
-    this.pendingEditDrafts[item.slNo] = item.fin.unpaid;
-    this.editingPendingSlNo.set(item.slNo);
+  startPaidEdit(item: SummaryTableRow): void {
+    this.paidEditDrafts[item.slNo] = item.fin.paid;
+    this.editingPaidSlNo.set(item.slNo);
   }
 
-  cancelPendingEdit(slNo: number): void {
-    delete this.pendingEditDrafts[slNo];
-    if (this.editingPendingSlNo() === slNo) {
-      this.editingPendingSlNo.set(null);
+  cancelPaidEdit(slNo: number): void {
+    delete this.paidEditDrafts[slNo];
+    if (this.editingPaidSlNo() === slNo) {
+      this.editingPaidSlNo.set(null);
     }
   }
 
-  savePendingEdit(item: SummaryTableRow): void {
+  savePaidEdit(item: SummaryTableRow): void {
     const slNo = item.slNo;
-    const rawVal = this.pendingEditDrafts[slNo];
-    const newPending = Number(rawVal);
-    if (isNaN(newPending) || newPending < 0) {
-      this.toastService.warning('Please enter a valid pending amount.');
+    const rawVal = this.paidEditDrafts[slNo];
+    const newPaid = (rawVal === '' || rawVal === null || rawVal === undefined) ? 0 : Number(rawVal);
+    if (isNaN(newPaid) || newPaid < 0) {
+      this.toastService.warning('Please enter a valid paid amount.');
       return;
     }
 
-    const currentSaving = new Set(this.savingPendingSlNos());
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const today = `${year}-${month}-${day}`;
+    const dateStr = `${day}-${month}-${year}`;
+
+    const currentSaving = new Set(this.savingPaidSlNos());
     currentSaving.add(slNo);
-    this.savingPendingSlNos.set(currentSaving);
+    this.savingPaidSlNos.set(currentSaving);
 
-    this.summaryService.updateCustomerPending(slNo, newPending).subscribe({
+    this.summaryService.updateCustomerPaidTotal(slNo, newPaid, today).subscribe({
       next: () => {
-        const saving = new Set(this.savingPendingSlNos());
+        const saving = new Set(this.savingPaidSlNos());
         saving.delete(slNo);
-        this.savingPendingSlNos.set(saving);
+        this.savingPaidSlNos.set(saving);
 
-        this.cancelPendingEdit(slNo);
-        const d = new Date();
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        const dateStr = `${day}-${month}-${year}`;
-        this.toastService.success(`Pending amount updated to ${this.fmtCurr(newPending)} with date (${dateStr}) successfully!`);
+        this.cancelPaidEdit(slNo);
+        this.toastService.success(`Paid amount updated to ${this.fmtCurr(newPaid)} with date (${dateStr}) successfully!`);
         this.summaryService.loadAllData().subscribe();
       },
       error: (err) => {
-        const saving = new Set(this.savingPendingSlNos());
+        const saving = new Set(this.savingPaidSlNos());
         saving.delete(slNo);
-        this.savingPendingSlNos.set(saving);
-        this.toastService.error('Error updating pending amount: ' + (err.message || 'Server error'));
+        this.savingPaidSlNos.set(saving);
+        this.toastService.error('Error updating paid amount: ' + (err.message || 'Server error'));
       }
     });
   }
@@ -442,6 +463,171 @@ export class SummaryTableComponent {
         saving.delete(slNo);
         this.savingNetMeterSlNos.set(saving);
         this.toastService.error('Error updating NetMeter: ' + (err.message || 'Server error'));
+      }
+    });
+  }
+
+  // Panel Name Edit helpers
+  isPanelEditing(slNo: number): boolean {
+    return this.editingPanelSlNo() === slNo;
+  }
+
+  isSavingPanel(slNo: number): boolean {
+    return this.savingPanelSlNos().has(slNo);
+  }
+
+  startPanelEdit(item: SummaryTableRow): void {
+    const val = (!item.pvModuleMake || item.pvModuleMake === '—' || item.pvModuleMake === '-') ? '' : item.pvModuleMake;
+    this.panelEditDrafts[item.slNo] = val;
+    this.editingPanelSlNo.set(item.slNo);
+  }
+
+  cancelPanelEdit(slNo: number): void {
+    delete this.panelEditDrafts[slNo];
+    if (this.editingPanelSlNo() === slNo) {
+      this.editingPanelSlNo.set(null);
+    }
+  }
+
+  savePanelEdit(item: SummaryTableRow): void {
+    const slNo = item.slNo;
+    const panelMake = (this.panelEditDrafts[slNo] || '').trim();
+    const currentSaving = new Set(this.savingPanelSlNos());
+    currentSaving.add(slNo);
+    this.savingPanelSlNos.set(currentSaving);
+
+    this.summaryService.saveBrandSpecs(slNo, { panelMake }).subscribe({
+      next: () => {
+        const saving = new Set(this.savingPanelSlNos());
+        saving.delete(slNo);
+        this.savingPanelSlNos.set(saving);
+
+        this.cancelPanelEdit(slNo);
+        this.toastService.success(`Panel Name updated for "${item.name}".`);
+        this.summaryService.loadAllData().subscribe();
+      },
+      error: (err) => {
+        const saving = new Set(this.savingPanelSlNos());
+        saving.delete(slNo);
+        this.savingPanelSlNos.set(saving);
+        this.toastService.error('Error updating Panel Name: ' + (err.message || 'Server error'));
+      }
+    });
+  }
+
+  // Inverter Name Edit helpers
+  isInverterEditing(slNo: number): boolean {
+    return this.editingInverterSlNo() === slNo;
+  }
+
+  isSavingInverter(slNo: number): boolean {
+    return this.savingInverterSlNos().has(slNo);
+  }
+
+  startInverterEdit(item: SummaryTableRow): void {
+    const val = (!item.inverterMake || item.inverterMake === '—' || item.inverterMake === '-') ? '' : item.inverterMake;
+    this.inverterEditDrafts[item.slNo] = val;
+    this.editingInverterSlNo.set(item.slNo);
+  }
+
+  cancelInverterEdit(slNo: number): void {
+    delete this.inverterEditDrafts[slNo];
+    if (this.editingInverterSlNo() === slNo) {
+      this.editingInverterSlNo.set(null);
+    }
+  }
+
+  saveInverterEdit(item: SummaryTableRow): void {
+    const slNo = item.slNo;
+    const inverterMake = (this.inverterEditDrafts[slNo] || '').trim();
+    const currentSaving = new Set(this.savingInverterSlNos());
+    currentSaving.add(slNo);
+    this.savingInverterSlNos.set(currentSaving);
+
+    this.summaryService.saveBrandSpecs(slNo, { inverterMake }).subscribe({
+      next: () => {
+        const saving = new Set(this.savingInverterSlNos());
+        saving.delete(slNo);
+        this.savingInverterSlNos.set(saving);
+
+        this.cancelInverterEdit(slNo);
+        this.toastService.success(`Inverter Name updated for "${item.name}".`);
+        this.summaryService.loadAllData().subscribe();
+      },
+      error: (err) => {
+        const saving = new Set(this.savingInverterSlNos());
+        saving.delete(slNo);
+        this.savingInverterSlNos.set(saving);
+        this.toastService.error('Error updating Inverter Name: ' + (err.message || 'Server error'));
+      }
+    });
+  }
+
+  // Broker Name Edit helpers
+  isBrokerEditing(slNo: number): boolean {
+    return this.editingBrokerSlNo() === slNo;
+  }
+
+  isSavingBroker(slNo: number): boolean {
+    return this.savingBrokerSlNos().has(slNo);
+  }
+
+  getBrokerDraftValue(item: SummaryTableRow): string {
+    if (this.isBrokerEditing(item.slNo)) {
+      return this.brokerEditDrafts[item.slNo] ?? '';
+    }
+    return (item.brokerName || '').trim();
+  }
+
+  onBrokerSelectChange(slNo: number, newBroker: string): void {
+    this.brokerEditDrafts[slNo] = newBroker;
+  }
+
+  getBrokerOptions(item: SummaryTableRow): string[] {
+    const list = this.summaryService.partnerList();
+    const current = (item.brokerName || '').trim();
+    if (current && !list.includes(current)) {
+      return [current, ...list];
+    }
+    return list;
+  }
+
+  startBrokerEdit(item: SummaryTableRow): void {
+    this.brokerEditDrafts[item.slNo] = (item.brokerName || '').trim();
+    this.editingBrokerSlNo.set(item.slNo);
+  }
+
+  cancelBrokerEdit(slNo: number): void {
+    delete this.brokerEditDrafts[slNo];
+    if (this.editingBrokerSlNo() === slNo) {
+      this.editingBrokerSlNo.set(null);
+    }
+  }
+
+  saveBrokerEdit(item: SummaryTableRow): void {
+    const slNo = item.slNo;
+    const newBroker = (this.brokerEditDrafts[slNo] || '').trim();
+
+    const currentSaving = new Set(this.savingBrokerSlNos());
+    currentSaving.add(slNo);
+    this.savingBrokerSlNos.set(currentSaving);
+
+    this.summaryService.updateCustomer(slNo, { BrokerName: newBroker }).subscribe({
+      next: () => {
+        const saving = new Set(this.savingBrokerSlNos());
+        saving.delete(slNo);
+        this.savingBrokerSlNos.set(saving);
+
+        this.summaryService.patchRawInstallment(slNo, { BrokerName: newBroker });
+        this.cancelBrokerEdit(slNo);
+        this.toastService.success(`Broker updated to "${newBroker || '(No Broker)'}" for "${item.name}".`);
+        this.summaryService.loadAllData().subscribe();
+      },
+      error: (err) => {
+        const saving = new Set(this.savingBrokerSlNos());
+        saving.delete(slNo);
+        this.savingBrokerSlNos.set(saving);
+        this.toastService.error('Error updating Broker: ' + (err.message || 'Server error'));
       }
     });
   }
@@ -561,32 +747,38 @@ export class SummaryTableComponent {
       return;
     }
 
-    const TABLE_COLUMN_ORDER = [
-      'customer',
-      'delayedLogin',
-      'statusEdit',
-      'customerCost',
-      'pendingAmount',
-      'payment',
-      'material',
-      'delivery',
-      'meter',
-      'install',
-      'gst',
-      'others',
-      'profit',
-      'pvmodule',
-      'inverter'
+    const visibleCols: { key: string; label: string }[] = [
+      { key: 'customer', label: 'Customer: Status' }
     ];
 
-    const allCols = this.summaryService.columns();
-    const visibleCols = TABLE_COLUMN_ORDER
-      .map(key => allCols.find(c => c.key === key))
-      .filter((c): c is (typeof allCols)[0] => !!c && c.visible);
+    if (this.isColumnVisible('status')) {
+      visibleCols.push(
+        { key: 'delayedLogin', label: 'Delayed from Login Date (Days)' },
+        { key: 'statusEdit', label: 'StatusEdit' }
+      );
+    }
 
-    if (visibleCols.length === 0) {
-      this.toastService.show('No visible columns to copy. Please select columns first.', 'warning');
-      return;
+    if (this.summaryService.showNetMeterColumn()) {
+      visibleCols.push({ key: 'netmeter', label: 'NetMeter' });
+    }
+
+    if (this.isColumnVisible('payments')) {
+      visibleCols.push(
+        { key: 'customerCost', label: 'Customer Cost' },
+        { key: 'pendingAmount', label: 'Pending' },
+        { key: 'paidAmount', label: 'Paid' }
+      );
+    }
+
+    if (this.isColumnVisible('setDetails')) {
+      visibleCols.push(
+        { key: 'pvmodule', label: 'Panel Name' },
+        { key: 'inverter', label: 'Inverter Name' }
+      );
+    }
+
+    if (this.isColumnVisible('brokerName')) {
+      visibleCols.push({ key: 'brokerName', label: 'Broker Name' });
     }
 
     const lines: string[] = [];
@@ -635,38 +827,27 @@ export class SummaryTableComponent {
     switch (key) {
       case 'customer':
         return `${item.name || 'Unnamed'} (${item.stageName || 'N/A'})`;
-      case 'delayedLogin':
+      case 'delayedLogin': {
         const delay = this.getDelayInfo(item);
         if (!delay) return '—';
-        return `${delay.dateStr} (${delay.text})`;
+        return `${delay.totalDays} ${delay.totalDays === 1 ? 'Day' : 'Days'} (${delay.dateStr})`;
+      }
       case 'statusEdit':
         return this.getStatusDraftValue(item) || item.stageName || '';
+      case 'netmeter':
+        return this.fmtCurr(item.fin.meter);
       case 'customerCost':
         return this.fmtCurr(item.fin.turnover);
       case 'pendingAmount':
         return this.fmtCurr(item.fin.unpaid);
-      case 'payment':
-        return item.fin.unpaid > 0
-          ? `${this.fmtCurr(item.fin.paid)} (Unpaid: ${this.fmtCurr(item.fin.unpaid)})`
-          : this.fmtCurr(item.fin.paid);
-      case 'material':
-        return this.fmtCurr(item.fin.material);
-      case 'delivery':
-        return this.fmtCurr(item.fin.delivery);
-      case 'meter':
-        return this.fmtCurr(item.fin.meter);
-      case 'install':
-        return this.fmtCurr(item.fin.install);
-      case 'gst':
-        return this.fmtCurr(item.fin.gst);
-      case 'others':
-        return this.fmtCurr(item.fin.others);
-      case 'profit':
-        return this.fmtCurr(item.fin.profit);
+      case 'paidAmount':
+        return this.fmtCurr(item.fin.paid);
       case 'pvmodule':
         return item.pvModuleMake || '—';
       case 'inverter':
         return item.inverterMake || '—';
+      case 'brokerName':
+        return item.brokerName || '—';
       default:
         return '';
     }
@@ -703,7 +884,14 @@ export class SummaryTableComponent {
   }
 
   getDelayInfo(item: SummaryTableRow): { text: string; colorType: 'red' | 'yellow' | 'normal'; totalDays: number; dateStr: string } | null {
-    const rawDate = item.row?.LoginDate || item.row?.CreatedAt;
+    let rawDate = item.row?.LoginDate;
+    if (!rawDate && item.row?.BrokerNumber && item.row.BrokerNumber.includes('|work:')) {
+      try {
+        const workObj = JSON.parse(item.row.BrokerNumber.split('|work:')[1].split('|')[0]);
+        rawDate = workObj?.LoginDate;
+      } catch (e) {}
+    }
+    rawDate = rawDate || item.row?.CreatedAt;
     if (!rawDate) return null;
     const d = this.parseDate(rawDate);
     if (!d) return null;
@@ -714,7 +902,7 @@ export class SummaryTableComponent {
 
     const diffMs = today.getTime() - d.getTime();
     const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (totalDays < 0) return { totalDays, text: '0D', colorType: 'normal', dateStr: this.formatDisplayDate(d) };
+    if (totalDays < 0) return { totalDays: 0, text: '0D', colorType: 'normal', dateStr: this.formatDisplayDate(d) };
 
     let y = today.getFullYear() - d.getFullYear();
     let m = today.getMonth() - d.getMonth();

@@ -1,7 +1,69 @@
 <div class="cost-analysis-container p-2 p-sm-3 p-md-4">
 
   <!-- Filters & Actions Toolbar Card -->
-  <div class="st-card filter-toolbar-card mb-2 mb-md-3 p-2.5 p-md-3">
+  <div class="st-card filter-toolbar-card mb-2 mb-md-3 p-2.5 p-md-3" [class.filters-collapsed]="isFiltersCollapsed()">
+    <!-- Collapsed Compact Bar -->
+    <div *ngIf="isFiltersCollapsed()" class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+      <div class="d-flex align-items-center gap-2 cursor-pointer" (click)="toggleFiltersCollapse()">
+        <app-icon name="sliders" [size]="13" [strokeWidth]="2" customClass="text-muted"></app-icon>
+        <span class="fs-8 fw-semibold text-dark">Filters</span>
+        <span *ngIf="hasActiveFilters" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fs-9 px-1.5 py-0">
+          Active
+        </span>
+      </div>
+
+      <div class="d-flex align-items-center gap-1.5 ms-auto flex-nowrap">
+        <button 
+          *ngIf="dirtyRowsCount() > 0"
+          type="button" 
+          class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 py-1 px-2.5 fs-8 shadow-sm flex-shrink-0"
+          (click)="saveAllDirty()"
+          title="Save all modified customer records">
+          <app-icon name="check" [size]="13"></app-icon>
+          <span>Save All (<strong>{{ dirtyRowsCount() }}</strong>)</span>
+        </button>
+
+        <button 
+          *ngIf="hasActiveFilters"
+          type="button" 
+          class="btn btn-sm btn-link text-danger text-decoration-none py-1 px-1.5 fs-8 d-inline-flex align-items-center gap-1 flex-shrink-0"
+          (click)="clearAllFilters()"
+          title="Reset all active filters and sorting">
+          <app-icon name="rotate-ccw" [size]="12"></app-icon>
+          <span>Reset</span>
+        </button>
+
+        <button 
+          type="button" 
+          class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 py-1 px-2.5 fs-8 shadow-none flex-shrink-0"
+          (click)="exportToExcel()"
+          title="Download Excel spreadsheet">
+          <app-icon name="download" [size]="13"></app-icon>
+          <span>Excel</span>
+        </button>
+
+        <button 
+          type="button" 
+          class="btn btn-sm btn-outline-warning text-dark border-warning-subtle d-inline-flex align-items-center gap-1.5 py-1 px-2.5 fs-8 shadow-none note-btn position-relative flex-shrink-0"
+          (click)="openNotesModal()"
+          title="Open Google Note (Database Saved)">
+          <app-icon name="edit-3" [size]="13"></app-icon>
+          <span>Note</span>
+          <span *ngIf="hasNoteContent()" class="note-indicator-badge" title="Has saved notes"></span>
+        </button>
+
+        <button 
+          type="button" 
+          class="btn btn-sm btn-outline-secondary bg-white filter-collapse-btn flex-shrink-0" 
+          (click)="toggleFiltersCollapse()"
+          title="Expand filters">
+          <app-icon name="chevron-down" [size]="14" [strokeWidth]="2"></app-icon>
+        </button>
+      </div>
+    </div>
+
+    <!-- Expanded Filter Content (Default) -->
+    <ng-container *ngIf="!isFiltersCollapsed()">
     <!-- Row 1: Search Box & Actions (Partner, Reset, Save All, Refresh, Copy, Export, Note) -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
       <!-- Search Box (Full width on mobile, max 480px on desktop) -->
@@ -122,12 +184,19 @@
           <span>Note</span>
           <span *ngIf="hasNoteContent()" class="note-indicator-badge" title="Has saved notes"></span>
         </button>
+
+        <button 
+          type="button" 
+          class="btn btn-sm btn-outline-secondary bg-white filter-collapse-btn flex-shrink-0" 
+          (click)="toggleFiltersCollapse()"
+          title="Collapse filters">
+          <app-icon name="chevron-up" [size]="14" [strokeWidth]="2"></app-icon>
+        </button>
       </div>
     </div>
 
     <!-- Row 2: District Filter Chips Strip -->
     <div class="district-chips-strip d-flex align-items-center gap-1.5 overflow-auto pt-1">
-      <span class="text-secondary fs-9 fw-semibold text-uppercase me-1 flex-shrink-0">District:</span>
       <button 
         *ngFor="let item of districtList()"
         type="button" 
@@ -141,7 +210,6 @@
 
     <!-- Row 3: Workflow Stage Filter Chips Strip -->
     <div class="stage-chips-strip d-flex align-items-center gap-1.5 overflow-auto pt-1 mt-1 border-top">
-      <span class="text-secondary fs-9 fw-semibold text-uppercase me-1 flex-shrink-0">Stage:</span>
       <button 
         *ngFor="let item of stageList()"
         type="button" 
@@ -153,6 +221,7 @@
         <span class="badge-count">{{ item.count }}</span>
       </button>
     </div>
+    </ng-container>
   </div>
 
   <!-- Table Top Action Bar (Exclusion Controls & Count) -->
@@ -269,9 +338,11 @@
               </div>
             </th>
             <th class="th-asking text-end text-nowrap" style="min-width: 95px; width: 105px;">Asking Price</th>
-            <th class="th-billing text-end text-nowrap" style="min-width: 95px; width: 105px;">Billing Price</th>
+            <th class="th-paid text-end text-nowrap" style="min-width: 95px; width: 105px;">Paid</th>
+            <th class="th-pending text-end text-nowrap" style="min-width: 90px; width: 100px;" title="Pending = Asking Price - Paid">Pending</th>
+            <th class="th-billing text-end text-nowrap" style="min-width: 95px; width: 105px;" title="Billing Price (Inclusive of 5% GST)">Billing Price</th>
             <th class="th-system text-end text-nowrap" style="min-width: 95px; width: 105px;">System Cost</th>
-            <th class="th-gst text-end" style="width: 66px; min-width: 62px;">GST@5%</th>
+            <th class="th-gst text-end" style="width: 66px; min-width: 62px;" title="GST@5% included in Billing Price (Billing × 5 / 105)">GST@5%</th>
             <th class="th-install text-end" style="width: 72px; min-width: 68px;" title="Installation Cost">Install Cost</th>
             <th class="th-meter text-end" style="width: 70px; min-width: 66px;" title="Net Meter Cost">Net Meter</th>
             <th class="th-delivery text-end" style="width: 68px; min-width: 64px;" title="Delivery Cost">Delivery</th>
@@ -285,7 +356,7 @@
         <tbody>
           <!-- Empty State -->
           <tr *ngIf="filteredRows().length === 0">
-            <td colspan="16" class="text-center py-5">
+            <td colspan="18" class="text-center py-5">
               <div class="empty-state-box text-center py-4">
                 <div class="fs-1 mb-2">📋</div>
                 <h5 class="fw-bold text-dark mb-1">No Customers Found</h5>
@@ -354,7 +425,24 @@
                 placeholder="0" />
             </td>
 
-            <!-- Billing Price (Editable Input - Updates GST@5% dynamically) -->
+            <!-- Paid (Editable Input) -->
+            <td class="td-paid text-end">
+              <input 
+                type="number" 
+                min="0"
+                class="form-control form-control-sm table-input number-input" 
+                [(ngModel)]="r.paid" 
+                (ngModelChange)="markDirty(r)" 
+                placeholder="0" />
+            </td>
+
+            <!-- Pending (Auto-calculated: Asking Price - Paid) -->
+            <td class="td-pending text-end font-mono fs-8 fw-semibold text-nowrap"
+                [ngClass]="getPending(r) > 0 ? 'text-danger' : 'text-success'">
+              {{ getPending(r) < 0 ? '-₹' : '₹' }}{{ getAbsPending(r) | number:'1.0-0' }}
+            </td>
+
+            <!-- Billing Price (Editable Input - Inclusive of GST@5%) -->
             <td class="td-billing text-end">
               <input 
                 type="number" 
@@ -374,7 +462,7 @@
                 placeholder="0" />
             </td>
 
-            <!-- GST@5% (Plain Text, strictly upon Billing price, compact width) -->
+            <!-- GST@5% (Extracted from GST-inclusive Billing Price, compact width) -->
             <td class="td-gst text-end font-mono fs-8 fw-semibold text-dark" style="max-width: 66px;">
               {{ r.billingPrice ? ('₹' + (getGst5(r) | number:'1.0-0')) : '₹0' }}
             </td>

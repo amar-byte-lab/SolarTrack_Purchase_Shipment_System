@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { SummaryService } from '../../core/services/summary.service';
 import { NavService } from '../../core/services/nav.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -22,6 +23,8 @@ export interface EditableCostRow {
   stageName: string;
   // Editable Fields
   askingPrice: number;
+  paid: number;
+  initialPaid: number;
   billingPrice: number;
   systemCost: number;
   installCost: number;
@@ -87,6 +90,22 @@ export class CostAnalysisComponent implements OnInit {
   // Multi-select dropdown state
   isPartnerMenuOpen = signal<boolean>(false);
   isExcludedMenuOpen = signal<boolean>(false);
+  isFiltersCollapsed = signal<boolean>(false);
+
+  toggleFiltersCollapse(): void {
+    this.isPartnerMenuOpen.set(false);
+    this.isFiltersCollapsed.update(v => !v);
+  }
+
+  get hasActiveFilters(): boolean {
+    return Boolean(
+      this.searchQuery().trim() ||
+      this.selectedPartners().length > 0 ||
+      this.selectedDistrict() !== 'ALL' ||
+      this.selectedStage() !== 'ALL' ||
+      this.sortField() !== null
+    );
+  }
 
   // Row selection for exclusion
   selectedSlNos = signal<Set<number>>(new Set());
@@ -244,10 +263,19 @@ export class CostAnalysisComponent implements OnInit {
     return items;
   });
 
-  // Strict GST@5% calculation upon Billing price
+  // Pending amount (Asking Price - Paid)
+  getPending(r: EditableCostRow): number {
+    return (Number(r.askingPrice) || 0) - (Number(r.paid) || 0);
+  }
+
+  getAbsPending(r: EditableCostRow): number {
+    return Math.abs(this.getPending(r));
+  }
+
+  // GST@5% extracted from GST-inclusive Billing Price (Billing * 5 / 105)
   getGst5(r: EditableCostRow): number {
     const billing = Number(r.billingPrice) || 0;
-    return Math.round(billing * 0.05);
+    return Math.round((billing * 5) / 105);
   }
 
   // Row Total Cost (System Cost + GST@5% + Install Cost + Net Meter + Delivery + Others)
@@ -263,6 +291,7 @@ export class CostAnalysisComponent implements OnInit {
   // Get or initialize editable row from store
   private getOrCreateEditableRow(r: SummaryTableRow): EditableCostRow {
     let item = this.editableStore.get(r.slNo);
+    const currentPaid = r.fin.paid || 0;
     if (!item) {
       item = {
         slNo: r.slNo,
@@ -275,6 +304,8 @@ export class CostAnalysisComponent implements OnInit {
         stageIdx: r.stageIdx,
         stageName: r.stageName,
         askingPrice: r.fin.turnover || 0,
+        paid: currentPaid,
+        initialPaid: currentPaid,
         billingPrice: r.fin.billing || 0,
         systemCost: r.fin.material || 0,
         installCost: r.fin.install || 0,
@@ -287,6 +318,10 @@ export class CostAnalysisComponent implements OnInit {
         rawRow: r.row
       };
       this.editableStore.set(r.slNo, item);
+    } else if (!item.isDirty && item.initialPaid !== currentPaid) {
+      item.paid = currentPaid;
+      item.initialPaid = currentPaid;
+      item.rawRow = r.row;
     }
     return item;
   }
@@ -377,6 +412,7 @@ export class CostAnalysisComponent implements OnInit {
   totals = computed(() => {
     const rows = this.filteredRows();
     let totalAsking = 0;
+    let totalPaid = 0;
     let totalBilling = 0;
     let totalSystem = 0;
     let totalGst5 = 0;
@@ -387,6 +423,7 @@ export class CostAnalysisComponent implements OnInit {
 
     rows.forEach(r => {
       totalAsking += Number(r.askingPrice) || 0;
+      totalPaid += Number(r.paid) || 0;
       totalBilling += Number(r.billingPrice) || 0;
       totalSystem += Number(r.systemCost) || 0;
       totalGst5 += this.getGst5(r);
@@ -401,6 +438,8 @@ export class CostAnalysisComponent implements OnInit {
     return {
       count: rows.length,
       asking: totalAsking,
+      paid: totalPaid,
+      pending: totalAsking - totalPaid,
       billing: totalBilling,
       system: totalSystem,
       gst5: totalGst5,
@@ -683,7 +722,14 @@ export class CostAnalysisComponent implements OnInit {
 
   // Save single row directly to backend
   saveRow(r: EditableCostRow): void {
+    const newPaid = Number(r.paid) || 0;
+    if (newPaid < 0) {
+      this.toastService.warning('Paid amount cannot be negative.');
+      return;
+    }
+
     r.isSaving = true;
+    const paidChanged = newPaid !== (Number(r.initialPaid) || 0);
     const calculatedGst = this.getGst5(r);
     const calculatedTotalExpense = 
       Number(r.systemCost || 0) + 
@@ -778,11 +824,23 @@ export class CostAnalysisComponent implements OnInit {
       CommittedBrand: committedBrand,
       ProductSpecs: JSON.stringify(specs)
     };
+    if (paidChanged) {
+      payload.Total = newPaid;
+    }
 
-    this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${r.slNo}`, payload).subscribe({
+    const updateInstallment$ = this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${r.slNo}`, payload);
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const request$ = paidChanged
+      ? forkJoin([updateInstallment$, this.summaryService.syncCustomerPaidTxns(r.slNo, newPaid, today, 'Cost Analysis')])
+      : updateInstallment$;
+
+    request$.subscribe({
       next: () => {
         r.isSaving = false;
         r.isDirty = false;
+        r.paid = newPaid;
+        r.initialPaid = newPaid;
         if (r.rawRow) {
           r.rawRow.CommittedPrice = payload.CommittedPrice;
           r.rawRow.VendorPrice = payload.VendorPrice;
@@ -792,6 +850,9 @@ export class CostAnalysisComponent implements OnInit {
           r.rawRow.Comment = r.description || '';
           r.rawRow.CommittedBrand = committedBrand;
           r.rawRow.ProductSpecs = specs;
+          if (paidChanged) {
+            r.rawRow.Total = newPaid;
+          }
         }
         this.summaryService.patchRawInstallment(r.slNo, {
           CommittedPrice: payload.CommittedPrice,
@@ -801,7 +862,8 @@ export class CostAnalysisComponent implements OnInit {
           BrokerNumber: payload.BrokerNumber,
           Comment: r.description || '',
           CommittedBrand: committedBrand,
-          ProductSpecs: specs
+          ProductSpecs: specs,
+          ...(paidChanged ? { Total: newPaid } : {})
         });
         this.storeVersion.update(v => v + 1);
         this.toastService.success(`Saved "${r.name}" successfully.`);
@@ -839,6 +901,8 @@ export class CostAnalysisComponent implements OnInit {
       'Panel Name': r.pvModuleMake || '—',
       'Inverter Name': r.inverterMake || '—',
       'Asking Price': Number(r.askingPrice) || 0,
+      'Paid': Number(r.paid) || 0,
+      'Pending': this.getPending(r),
       'Billing Price': Number(r.billingPrice) || 0,
       'System Cost': Number(r.systemCost) || 0,
       'GST@5%': this.getGst5(r),
@@ -870,6 +934,8 @@ export class CostAnalysisComponent implements OnInit {
       'Panel Name',
       'Inverter Name',
       'Asking Price',
+      'Paid',
+      'Pending',
       'Billing Price',
       'System Cost',
       'GST@5%',
@@ -888,6 +954,8 @@ export class CostAnalysisComponent implements OnInit {
         r.pvModuleMake || '—',
         r.inverterMake || '—',
         r.askingPrice || 0,
+        r.paid || 0,
+        this.getPending(r),
         r.billingPrice || 0,
         r.systemCost || 0,
         this.getGst5(r),

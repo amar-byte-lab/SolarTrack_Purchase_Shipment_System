@@ -482,11 +482,42 @@ tr.row-workflow-active .mw-workflow-btn {
   }
 }
 
-/* Customer Cost & Pending Amount Columns */
+/* Customer Cost, Pending & Paid Columns */
 .th-col-custcost, .td-col-custcost, .tfoot-col-custcost,
-.th-col-pending, .td-col-pending, .tfoot-col-pending {
+.th-col-pending, .td-col-pending, .tfoot-col-pending,
+.th-col-paid, .td-col-paid, .tfoot-col-paid {
   min-width: 145px !important;
   text-align: right !important;
+}
+
+/* Set Details (Panel & Inverter) and Broker Columns */
+.th-col-pvmodule, .td-col-pvmodule, .tfoot-col-pvmodule,
+.th-col-inverter, .td-col-inverter, .tfoot-col-inverter {
+  min-width: 165px !important;
+}
+
+.brand-edit-input {
+  height: 28px !important;
+  width: 115px !important;
+  min-width: 105px !important;
+  font-size: 0.78rem !important;
+  border-color: #cbd5e1;
+  padding: 2px 6px;
+
+  &:focus {
+    border-color: var(--st-primary, #ff4500);
+    box-shadow: 0 0 0 2px rgba(255, 69, 0, 0.15);
+  }
+}
+
+.th-col-broker, .td-col-broker, .tfoot-col-broker {
+  min-width: 185px !important;
+}
+
+.broker-edit-select {
+  width: 145px !important;
+  min-width: 130px !important;
+  max-width: 170px !important;
 }
 
 .th-col-netmeter-edit, .td-col-netmeter-edit, .tfoot-col-netmeter-edit {

@@ -25,6 +25,19 @@ export class ActivityTabComponent {
   toDate = signal<string>(this.todayISO);
   selectedPreset = signal<string>('TODAY');
   selectedSource = signal<string>('ALL');
+  isFiltersCollapsed = signal<boolean>(false);
+
+  toggleFiltersCollapse(): void {
+    this.isFiltersCollapsed.update(v => !v);
+  }
+
+  get hasActiveFilters(): boolean {
+    return Boolean(
+      this.searchQuery().trim() ||
+      this.selectedPreset() !== 'TODAY' ||
+      this.selectedSource() !== 'ALL'
+    );
+  }
 
   filteredLogs = computed(() => {
     const logs = this.summaryService.activityItems();
