@@ -96,3 +96,12 @@ scratch/
 Thumbs.db
 desktop.ini
 *.log
+
+# ==========================================
+# Python Virtual Environments & Cache
+# ==========================================
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc

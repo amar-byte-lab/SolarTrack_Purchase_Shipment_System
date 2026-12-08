@@ -26,6 +26,7 @@ export class NavService {
     { path: '/files', label: 'Upload File', icon: 'file' },
     { path: '/quotation', label: 'Quotation', icon: 'offer' },
     { path: '/document', label: 'Document', icon: 'agreement' },
+    { path: '/sizing', label: 'Sizing', icon: 'circuit' },
     { path: '/sizing-calculation', label: 'Sizing Calculation', icon: 'calculator' },
     { path: '/sizing-calc', label: 'Calculator', icon: 'calculator' },
     { path: '/ledger', label: 'Ledger', icon: 'wallet' },
@@ -64,6 +65,8 @@ export class NavService {
       this.pageTitle.set('Sizing Calculation');
     } else if (path.startsWith('/sizing-calc') || path.startsWith('/calculator')) {
       this.pageTitle.set('Calculator');
+    } else if (path === '/sizing' || path.startsWith('/sizing?')) {
+      this.pageTitle.set('Sizing (pvlib)');
     } else if (path.startsWith('/ledger')) {
       this.pageTitle.set('Ledger');
     } else if (path.startsWith('/reports')) {

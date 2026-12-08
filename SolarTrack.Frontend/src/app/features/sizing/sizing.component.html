@@ -1,0 +1,630 @@
+<div class="sizing-page">
+  <!-- Compact Top Action Strip -->
+  <div class="toolbar-strip st-card mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h4 class="mb-0 page-heading">Solar Sizing</h4>
+        <span class="range-chip font-mono">1 kW – 1 MW</span>
+        <span
+          class="status-pill"
+          [class.status-online]="pvlibStatus() === 'online'"
+          [class.status-offline]="pvlibStatus() === 'offline'"
+          [class.status-checking]="pvlibStatus() === 'checking'">
+          <span class="dot"></span>
+          {{ pvlibStatus() === 'online' ? 'pvlib ' + (pvlibVersion() || 'ready') : (pvlibStatus() === 'checking' ? 'Connecting...' : 'Offline') }}
+        </span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        @if (pvlibStatus() === 'offline') {
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="checkHealthAndLoadPresets()">Retry</button>
+        }
+        @if (result()) {
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="exportEngineeringPdf()">
+            <app-icon name="download" [size]="14"></app-icon>
+            <span>PDF</span>
+          </button>
+        }
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="isCalculating()" (click)="calculateSizing()">
+          <app-icon name="calculator" [size]="14"></app-icon>
+          <span>{{ isCalculating() ? 'Updating...' : 'Recalculate' }}</span>
+        </button>
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert-banner mt-2">{{ errorMessage() }}</div>
+    }
+  </div>
+
+  <!-- Main Responsive Layout -->
+  <div class="row g-3 align-items-stretch sizing-workspace">
+    <!-- LEFT: COMPACT DESIGN PARAMETERS -->
+    <div class="col-12 col-lg-4 col-xxl-3 sizing-col-left">
+      <div class="st-card p-3 config-panel">
+        <!-- Topology Switch -->
+        <div class="topology-grid mb-3">
+          <button
+            type="button"
+            class="topo-btn"
+            [class.active]="systemType() === 'on_grid'"
+            (click)="onSystemTypeChange('on_grid')">
+            <span class="topo-title">On-Grid</span>
+            <span class="topo-sub">Grid-Tied</span>
+          </button>
+          <button
+            type="button"
+            class="topo-btn"
+            [class.active]="systemType() === 'hybrid'"
+            (click)="onSystemTypeChange('hybrid')">
+            <span class="topo-title">Hybrid</span>
+            <span class="topo-sub">Solar + BESS</span>
+          </button>
+          <button
+            type="button"
+            class="topo-btn"
+            [class.active]="systemType() === 'off_grid'"
+            (click)="onSystemTypeChange('off_grid')">
+            <span class="topo-title">Off-Grid</span>
+            <span class="topo-sub">Standalone</span>
+          </button>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="erp-tabs erp-tabs-block w-100 mb-3" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="erp-tab flex-fill"
+            [class.active]="sizingMode() === 'by_capacity'"
+            (click)="onSizingModeChange('by_capacity')">
+            <app-icon name="zap" [size]="13"></app-icon>
+            <span>By Capacity</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="erp-tab flex-fill"
+            [class.active]="sizingMode() === 'by_load'"
+            (click)="onSizingModeChange('by_load')">
+            <app-icon name="activity" [size]="13"></app-icon>
+            <span>By Load (kWh)</span>
+          </button>
+        </div>
+
+        @if (sizingMode() === 'by_capacity') {
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="ctrl-label mb-0">Target Capacity</label>
+              <span class="font-mono fw-bold text-primary-accent fs-8">
+                {{ targetCapacityKw() >= 1000 ? '1.00 MW' : targetCapacityKw() + ' kW' }}
+              </span>
+            </div>
+            <div class="input-group input-group-sm mb-2">
+              <input
+                type="number"
+                class="form-control font-mono fw-bold"
+                min="1"
+                max="1000"
+                step="1"
+                [ngModel]="targetCapacityKw()"
+                (ngModelChange)="targetCapacityKw.set($event); scheduleRecalc()" />
+              <span class="input-group-text fs-9 fw-semibold">kW</span>
+            </div>
+            <div class="preset-chips">
+              @for (p of capacityQuickPresets; track p.kw) {
+                <button
+                  type="button"
+                  class="preset-chip"
+                  [class.active]="targetCapacityKw() === p.kw"
+                  (click)="selectCapacityPreset(p.kw)">
+                  {{ p.label }}
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="ctrl-label">Daily Load (kWh)</label>
+              <input
+                type="number"
+                class="form-control form-control-sm font-mono"
+                min="1"
+                max="6000"
+                [ngModel]="dailyLoadKwh()"
+                (ngModelChange)="dailyLoadKwh.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-6">
+              <label class="ctrl-label">Peak Load (kW)</label>
+              <input
+                type="number"
+                class="form-control form-control-sm font-mono"
+                min="0.5"
+                max="1200"
+                step="0.5"
+                [ngModel]="peakLoadKw()"
+                (ngModelChange)="peakLoadKw.set($event); scheduleRecalc()" />
+            </div>
+            @if (systemType() !== 'on_grid' || includeBessForOngrid()) {
+              <div class="col-12">
+                <div class="d-flex justify-content-between">
+                  <label class="ctrl-label mb-0">Night / Backup Share</label>
+                  <span class="font-mono fs-9 fw-bold">{{ nightBackupSharePct() }}%</span>
+                </div>
+                <input
+                  type="range"
+                  class="form-range"
+                  min="10"
+                  max="100"
+                  step="5"
+                  [ngModel]="nightBackupSharePct()"
+                  (ngModelChange)="nightBackupSharePct.set($event); scheduleRecalc()" />
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Site, Mounting, Grid & Module -->
+        <div class="row g-2 mb-2">
+          <div class="col-12">
+            <label class="ctrl-label">Location</label>
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="locationKey()"
+              (ngModelChange)="onLocationPresetChange($event)"
+              [disabled]="useCustomCoords()">
+              @if (locations().length) {
+                @for (loc of locations(); track loc.key) {
+                  <option [value]="loc.key">{{ loc.name }}</option>
+                }
+              } @else {
+                <option value="bhubaneswar">Bhubaneswar, Odisha</option>
+              }
+            </select>
+          </div>
+
+          <div class="col-6">
+            <label class="ctrl-label">Mounting</label>
+            <select class="form-select form-select-sm" [ngModel]="mountingType()" (ngModelChange)="mountingType.set($event); scheduleRecalc()">
+              <option value="rcc_roof">RCC Roof</option>
+              <option value="tin_shed">Tin Shed</option>
+              <option value="ground_mount">Ground Mount</option>
+            </select>
+          </div>
+
+          <div class="col-6">
+            <label class="ctrl-label">Grid / Phase</label>
+            <select class="form-select form-select-sm" [ngModel]="gridVoltageMode()" (ngModelChange)="gridVoltageMode.set($event); scheduleRecalc()">
+              <option value="auto">Auto (IS/CEA)</option>
+              <option value="1ph_230v">1-Ph 230V</option>
+              <option value="3ph_415v">3-Ph 415V</option>
+              <option value="ht_11kv">HT 11 kV</option>
+              <option value="ht_33kv">HT 33 kV</option>
+            </select>
+          </div>
+
+          <div class="col-12">
+            <label class="ctrl-label">PV Module</label>
+            <select class="form-select form-select-sm" [ngModel]="modulePreset()" (ngModelChange)="modulePreset.set($event); scheduleRecalc()">
+              @if (modules().length) {
+                @for (m of modules(); track m.key) {
+                  <option [value]="m.key">{{ m.name }}</option>
+                }
+              } @else {
+                <option value="topcon_580">580 Wp N-Type TOPCon Bifacial</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- BESS Controls -->
+        @if (systemType() === 'on_grid') {
+          <div class="form-check form-switch my-2">
+            <input
+              id="ongridBessSwitch"
+              type="checkbox"
+              class="form-check-input"
+              [ngModel]="includeBessForOngrid()"
+              (ngModelChange)="includeBessForOngrid.set($event); scheduleRecalc()" />
+            <label for="ongridBessSwitch" class="form-check-label fs-8 fw-medium">Add Backup BESS</label>
+          </div>
+        }
+
+        @if (systemType() !== 'on_grid' || includeBessForOngrid()) {
+          <div class="row g-2 mb-2">
+            <div class="col-7">
+              <label class="ctrl-label">BESS Chemistry</label>
+              <select class="form-select form-select-sm" [ngModel]="bessChemistry()" (ngModelChange)="bessChemistry.set($event); scheduleRecalc()">
+                <option value="lfp">LFP (85% DoD)</option>
+                <option value="lead_acid">Tubular (50% DoD)</option>
+              </select>
+            </div>
+            @if (sizingMode() === 'by_capacity') {
+              <div class="col-5">
+                <label class="ctrl-label">Backup (Hrs)</label>
+                <input type="number" min="1" max="48" class="form-control form-control-sm font-mono" [ngModel]="backupHours()" (ngModelChange)="backupHours.set($event); scheduleRecalc()" />
+              </div>
+            } @else {
+              <div class="col-5">
+                <label class="ctrl-label">Autonomy (Days)</label>
+                <input type="number" min="0.25" max="5" step="0.25" class="form-control form-control-sm font-mono" [ngModel]="autonomyDays()" (ngModelChange)="autonomyDays.set($event); scheduleRecalc()" />
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Advanced Drawer -->
+        <button
+          type="button"
+          class="btn btn-xs btn-outline-secondary w-100 justify-content-between mt-1"
+          (click)="showAdvancedParams.set(!showAdvancedParams())">
+          <span>Cable Lengths, Coords &amp; Tilt</span>
+          <span>{{ showAdvancedParams() ? '▲' : '▼' }}</span>
+        </button>
+
+        @if (showAdvancedParams()) {
+          <div class="row g-2 mt-2 p-2 rounded-3 bg-soft-panel">
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input id="customCoordsSwitch" type="checkbox" class="form-check-input" [ngModel]="useCustomCoords()" (ngModelChange)="useCustomCoords.set($event); scheduleRecalc()" />
+                <label for="customCoordsSwitch" class="form-check-label fs-9">Custom Lat / Lon</label>
+              </div>
+            </div>
+            @if (useCustomCoords()) {
+              <div class="col-6">
+                <label class="ctrl-label">Lat (°N)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm font-mono" [ngModel]="customLat()" (ngModelChange)="customLat.set($event); scheduleRecalc()" />
+              </div>
+              <div class="col-6">
+                <label class="ctrl-label">Lon (°E)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm font-mono" [ngModel]="customLon()" (ngModelChange)="customLon.set($event); scheduleRecalc()" />
+              </div>
+            }
+            <div class="col-6">
+              <label class="ctrl-label">Tilt (°)</label>
+              <input type="number" min="0" max="60" placeholder="Auto" class="form-control form-control-sm font-mono" [ngModel]="tiltDeg()" (ngModelChange)="tiltDeg.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-6">
+              <label class="ctrl-label">Azimuth (°)</label>
+              <input type="number" min="0" max="360" class="form-control form-control-sm font-mono" [ngModel]="azimuthDeg()" (ngModelChange)="azimuthDeg.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-6">
+              <label class="ctrl-label">DC String (m)</label>
+              <input type="number" min="2" max="500" class="form-control form-control-sm font-mono" [ngModel]="dcStringLengthM()" (ngModelChange)="dcStringLengthM.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-6">
+              <label class="ctrl-label">AJB-Inv DC (m)</label>
+              <input type="number" min="2" max="500" class="form-control form-control-sm font-mono" [ngModel]="dcMainLengthM()" (ngModelChange)="dcMainLengthM.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-6">
+              <label class="ctrl-label">AC Run (m)</label>
+              <input type="number" min="2" max="1000" class="form-control form-control-sm font-mono" [ngModel]="acCableLengthM()" (ngModelChange)="acCableLengthM.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-6">
+              <label class="ctrl-label">Batt Run (m)</label>
+              <input type="number" min="1" max="50" class="form-control form-control-sm font-mono" [ngModel]="batteryCableLengthM()" (ngModelChange)="batteryCableLengthM.set($event); scheduleRecalc()" />
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input id="pvgisSwitch" type="checkbox" class="form-check-input" [ngModel]="usePvgis()" (ngModelChange)="usePvgis.set($event); scheduleRecalc()" />
+                <label for="pvgisSwitch" class="form-check-label fs-9">Use Live PVGIS TMY</label>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- RIGHT: RESULTS DASHBOARD -->
+    <div class="col-12 col-lg-8 col-xxl-9 sizing-col-right">
+      @if (result(); as r) {
+        <!-- 4 KPI Cards -->
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-xl-3">
+            <div class="st-card kpi-card p-3 h-100">
+              <div class="kicker text-muted">PV ARRAY</div>
+              <div class="kpi-val font-mono text-primary-accent">{{ r.summary.recommended_dc_kwp }} kWp</div>
+              <div class="fs-9 text-secondary">{{ r.pv_array.total_modules }} × {{ r.pv_array.module_wp }} Wp · {{ r.pv_array.total_strings }}×{{ r.pv_array.modules_per_string }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="st-card kpi-card p-3 h-100">
+              <div class="kicker text-muted">INVERTER / GRID</div>
+              <div class="kpi-val font-mono">{{ r.summary.recommended_ac_kw }} kW</div>
+              <div class="fs-9 text-secondary">{{ r.inverter.count }} Unit · {{ r.summary.grid_interface }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="st-card kpi-card p-3 h-100">
+              <div class="kicker text-muted">ANNUAL YIELD</div>
+              <div class="kpi-val font-mono text-success-dark">{{ r.summary.annual_generation_kwh | number:'1.0-0' }} kWh</div>
+              <div class="fs-9 text-secondary">{{ r.summary.daily_avg_generation_kwh }} kWh/day · PR {{ r.summary.performance_ratio_pct }}%</div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="st-card kpi-card p-3 h-100">
+              <div class="kicker text-muted">BESS STORAGE</div>
+              @if (r.bess.required) {
+                <div class="kpi-val font-mono text-info-dark">{{ r.bess.installed_kwh }} kWh</div>
+                <div class="fs-9 text-secondary">{{ r.bess.system_voltage_v }}V DC · {{ r.bess.chemistry }}</div>
+              } @else {
+                <div class="kpi-val font-mono text-muted">Not Req.</div>
+                <div class="fs-9 text-secondary">Net-Metered Grid</div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Filter Bar (All visible by default) -->
+        <div class="section-filter-bar mb-3">
+          <div class="erp-tabs scrollable-tabs" role="tablist">
+            <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'all'" (click)="activeSection.set('all')">
+              <app-icon name="summary" [size]="14"></app-icon>
+              <span>All Specs</span>
+            </button>
+            <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'pv'" (click)="activeSection.set('pv')">
+              <app-icon name="sun" [size]="14"></app-icon>
+              <span>PV &amp; Yield</span>
+            </button>
+            <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'bess'" (click)="activeSection.set('bess')">
+              <app-icon name="battery-charging" [size]="14"></app-icon>
+              <span>BESS</span>
+            </button>
+            <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'cables'" (click)="activeSection.set('cables')">
+              <app-icon name="circuit" [size]="14"></app-icon>
+              <span>Cables</span>
+              <span class="tab-count">{{ r.cables.length }}</span>
+            </button>
+            <button type="button" role="tab" class="erp-tab" [class.active]="activeSection() === 'earthing'" (click)="activeSection.set('earthing')">
+              <app-icon name="shield" [size]="14"></app-icon>
+              <span>Earthing &amp; BOS</span>
+              <span class="tab-count">{{ r.earthing_and_protection.total_earth_pits }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="specs-scroll-area d-flex flex-column gap-3">
+          <!-- PV & INVERTER + MONTHLY YIELD -->
+          @if (showSection('pv')) {
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <div class="st-card p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="section-title mb-0">PV Array &amp; Strings</h6>
+                    <span class="badge-pill" [class.badge-ok]="r.pv_array.voc_safety_ok && r.pv_array.mppt_window_ok" [class.badge-warn]="!r.pv_array.voc_safety_ok || !r.pv_array.mppt_window_ok">
+                      {{ r.pv_array.voc_safety_ok && r.pv_array.mppt_window_ok ? 'MPPT & Voc OK' : 'Check String' }}
+                    </span>
+                  </div>
+                  <table class="table table-sm detail-table mb-0">
+                    <tbody>
+                      <tr><td>Module</td><td class="text-end fw-semibold">{{ r.pv_array.module_name }}</td></tr>
+                      <tr><td>Strings</td><td class="text-end font-mono fw-bold text-primary-accent">{{ r.pv_array.total_strings }} × {{ r.pv_array.modules_per_string }} ({{ r.pv_array.total_modules }} Nos)</td></tr>
+                      <tr><td>Vmp (STC / Hot)</td><td class="text-end font-mono">{{ r.pv_array.string_vmp_stc_v }}V / {{ r.pv_array.string_vmp_hot_v }}V</td></tr>
+                      <tr><td>Cold Voc / Max</td><td class="text-end font-mono">{{ r.pv_array.string_voc_cold_v }}V / {{ r.pv_array.inverter_max_dc_v }}V</td></tr>
+                      <tr><td>MPPT Window</td><td class="text-end font-mono">{{ r.pv_array.inverter_mppt_window_v }}</td></tr>
+                      <tr><td>Area Req.</td><td class="text-end font-mono">~{{ r.summary.required_area_sqft | number:'1.0-0' }} sq.ft</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <div class="st-card p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="section-title mb-0">Inverter &amp; Grid</h6>
+                    <span class="font-mono fs-9 text-muted">DC/AC {{ r.summary.dc_ac_ratio }}</span>
+                  </div>
+                  <table class="table table-sm detail-table mb-0">
+                    <tbody>
+                      <tr><td>Topology</td><td class="text-end fw-semibold">{{ r.inverter.topology_label }}</td></tr>
+                      <tr><td>Rating</td><td class="text-end font-mono fw-bold">{{ r.inverter.count }} × {{ r.inverter.unit_rating_kw }} kW ({{ r.inverter.phase }})</td></tr>
+                      <tr><td>MPPTs / Unit</td><td class="text-end font-mono">{{ r.inverter.mppts_per_unit }}</td></tr>
+                      <tr><td>Specific Yield</td><td class="text-end font-mono">{{ r.summary.specific_yield_kwh_kwp_yr }} kWh/kWp/yr</td></tr>
+                      <tr><td>CUF / CO₂</td><td class="text-end font-mono">{{ r.summary.cuf_pct }}% · {{ r.summary.co2_offset_tonnes_yr }} t/yr</td></tr>
+                      <tr><td>Transformer</td><td class="text-end fs-9">{{ r.inverter.transformer_note }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="col-12">
+                <div class="st-card p-3">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-1">
+                    <h6 class="section-title mb-0">Monthly Yield (kWh) · Tilt {{ r.summary.tilt_deg }}°</h6>
+                    <span class="font-mono fs-9 text-muted">{{ r.summary.location_name }} · {{ r.summary.irradiance_source }}</span>
+                  </div>
+                  <div class="monthly-chart">
+                    @for (m of r.monthly_generation; track m.month) {
+                      <div class="bar-col">
+                        <div class="bar-value font-mono">{{ m.kwh | number:'1.0-0' }}</div>
+                        <div class="bar-track">
+                          <div class="bar-fill" [style.height.%]="barHeightPct(m.kwh)"></div>
+                        </div>
+                        <div class="bar-label font-mono">{{ m.month }}</div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- BESS -->
+          @if (showSection('bess')) {
+            <div class="st-card p-3">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h6 class="section-title mb-0">BESS Recommendation</h6>
+                <span class="badge-pill" [class.badge-ok]="r.bess.required" [class.badge-neutral]="!r.bess.required">
+                  {{ r.bess.required ? r.bess.installed_kwh + ' kWh @ ' + r.bess.system_voltage_v + 'V DC' : 'Not Required' }}
+                </span>
+              </div>
+              @if (r.bess.required) {
+                <div class="row g-2">
+                  <div class="col-6 col-md-3">
+                    <div class="mini-stat">
+                      <span class="mini-k">Chemistry</span>
+                      <span class="mini-v">{{ r.bess.chemistry }} ({{ r.bess.dod_pct }}% DoD)</span>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="mini-stat">
+                      <span class="mini-k">Usable / Gross</span>
+                      <span class="mini-v font-mono">{{ r.bess.usable_kwh }} / {{ r.bess.recommended_gross_kwh }} kWh</span>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="mini-stat">
+                      <span class="mini-k">Bank Rating</span>
+                      <span class="mini-v font-mono">{{ r.bess.total_ah_at_bus_v }} Ah · {{ r.bess.max_discharge_current_a }}A</span>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="mini-stat">
+                      <span class="mini-k">C-Rate</span>
+                      <span class="mini-v font-mono">{{ r.bess.c_rate }}</span>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <div class="mini-stat">
+                      <span class="mini-k">Recommended Bank &amp; BMS/PCS</span>
+                      <span class="mini-v">{{ r.bess.configuration }} — {{ r.bess.bms_pcs_note }}</span>
+                    </div>
+                  </div>
+                </div>
+              } @else {
+                <div class="fs-8 text-secondary">{{ r.bess.reason }}</div>
+              }
+            </div>
+          }
+
+          <!-- WIRE & CABLE SIZING -->
+          @if (showSection('cables')) {
+            <div class="st-card p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="section-title mb-0">Wire &amp; Cable Sizing</h6>
+                <span class="font-mono fs-9 text-muted">IS 694 / IS 7098 / EN 50618</span>
+              </div>
+
+              <!-- Desktop Table -->
+              <div class="table-responsive d-none d-md-block">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Circuit</th>
+                      <th>Cable Spec</th>
+                      <th>Runs</th>
+                      <th class="text-end">Current</th>
+                      <th class="text-end">Ampacity</th>
+                      <th class="text-end">V-Drop</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (c of r.cables; track c.circuit) {
+                      <tr>
+                        <td class="fw-semibold fs-8">{{ c.circuit }}</td>
+                        <td class="fs-8">{{ c.cable_type }}</td>
+                        <td class="font-mono fs-9">{{ c.runs }}</td>
+                        <td class="text-end font-mono fs-8">{{ c.design_current_a }} A</td>
+                        <td class="text-end font-mono fs-8">{{ c.total_ampacity_a }} A</td>
+                        <td class="text-end font-mono fs-8"><span class="badge-pill badge-ok">{{ c.voltage_drop_pct }}%</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Mobile Cards -->
+              <div class="d-md-none d-flex flex-column gap-2">
+                @for (c of r.cables; track c.circuit) {
+                  <div class="mobile-cable-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                      <strong class="fs-8">{{ c.circuit }}</strong>
+                      <span class="badge-pill badge-ok">{{ c.voltage_drop_pct }}% ΔV</span>
+                    </div>
+                    <div class="fs-9 text-secondary mt-1">{{ c.cable_type }}</div>
+                    <div class="d-flex justify-content-between font-mono fs-9 text-muted mt-1">
+                      <span>{{ c.runs }}</span>
+                      <span>{{ c.design_current_a }}A / {{ c.total_ampacity_a }}A</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- EARTHING & PROTECTION -->
+          @if (showSection('earthing')) {
+            <div class="row g-3">
+              <div class="col-12 col-md-5">
+                <div class="st-card p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="section-title mb-0">Earthing &amp; LA (IS 3043)</h6>
+                    <span class="font-mono fs-9 fw-bold text-primary-accent">{{ r.earthing_and_protection.target_earth_resistance_ohm }}</span>
+                  </div>
+                  <div class="pit-summary-grid mb-2">
+                    <div class="pit-box">
+                      <div class="font-mono fw-bold fs-5 text-primary-accent">{{ r.earthing_and_protection.total_earth_pits }}</div>
+                      <div class="fs-9 text-muted">Total</div>
+                    </div>
+                    <div class="pit-box">
+                      <div class="font-mono fw-bold fs-6">{{ r.earthing_and_protection.dc_earth_pits }}</div>
+                      <div class="fs-9 text-muted">DC</div>
+                    </div>
+                    <div class="pit-box">
+                      <div class="font-mono fw-bold fs-6">{{ r.earthing_and_protection.ac_earth_pits }}</div>
+                      <div class="fs-9 text-muted">AC</div>
+                    </div>
+                    <div class="pit-box">
+                      <div class="font-mono fw-bold fs-6">{{ r.earthing_and_protection.la_earth_pits }}</div>
+                      <div class="fs-9 text-muted">LA</div>
+                    </div>
+                  </div>
+                  <table class="table table-sm detail-table mb-0">
+                    <tbody>
+                      @if (r.earthing_and_protection.transformer_earth_pits > 0) {
+                        <tr><td>Transformer Pits</td><td class="text-end font-mono fw-bold">{{ r.earthing_and_protection.transformer_earth_pits }} (Neutral+Body)</td></tr>
+                      }
+                      <tr><td>Electrode</td><td class="text-end fs-9">{{ r.earthing_and_protection.electrode_spec }}</td></tr>
+                      <tr><td>DC Strip</td><td class="text-end fs-9">{{ r.earthing_and_protection.dc_earthing_conductor }}</td></tr>
+                      <tr><td>AC Strip</td><td class="text-end fs-9">{{ r.earthing_and_protection.ac_earthing_conductor }}</td></tr>
+                      <tr><td>Lightning</td><td class="text-end fs-9">{{ r.earthing_and_protection.lightning_protection }}</td></tr>
+                      <tr><td>LA Conductor</td><td class="text-end fs-9">{{ r.earthing_and_protection.la_down_conductor }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="col-12 col-md-7">
+                <div class="st-card p-3 h-100">
+                  <h6 class="section-title mb-2">Switchgear, SPD &amp; Metering</h6>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                      <tbody>
+                        @for (p of r.earthing_and_protection.protection_devices; track p.item) {
+                          <tr>
+                            <td class="fw-semibold fs-8">{{ p.item }}</td>
+                            <td class="font-mono fs-8 text-end">{{ p.spec }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="st-card p-4 text-center">
+          <div class="fs-8 text-secondary mb-2">
+            {{ isCalculating() ? 'Running pvlib-python simulation...' : 'Click Recalculate to run pvlib sizing.' }}
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="isCalculating()" (click)="calculateSizing()">
+            Run Sizing
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>
