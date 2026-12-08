@@ -27,8 +27,6 @@ export class NavService {
     { path: '/quotation', label: 'Quotation', icon: 'offer' },
     { path: '/document', label: 'Document', icon: 'agreement' },
     { path: '/sizing', label: 'Sizing', icon: 'circuit' },
-    { path: '/sizing-calculation', label: 'Sizing Calculation', icon: 'calculator' },
-    { path: '/sizing-calc', label: 'Calculator', icon: 'calculator' },
     { path: '/ledger', label: 'Ledger', icon: 'wallet' },
     { path: '/settings', label: 'Settings', icon: 'gear' }
   ];
@@ -61,10 +59,6 @@ export class NavService {
       this.pageTitle.set('Quotation');
     } else if (path.startsWith('/document') || path.startsWith('/agreement')) {
       this.pageTitle.set('Document');
-    } else if (path.startsWith('/sizing-calculation')) {
-      this.pageTitle.set('Sizing Calculation');
-    } else if (path.startsWith('/sizing-calc') || path.startsWith('/calculator')) {
-      this.pageTitle.set('Calculator');
     } else if (path === '/sizing' || path.startsWith('/sizing?')) {
       this.pageTitle.set('Sizing');
     } else if (path.startsWith('/ledger')) {
@@ -103,4 +97,3 @@ export class NavService {
     this.pageTitle.set(title);
   }
 }
-

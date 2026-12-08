@@ -14,9 +14,6 @@ export interface RoleAccessRule {
   documentAccess: boolean;
   documentMode: 'full' | 'view';
   
-  // Calculator Module
-  calculatorAccess: boolean;
-  
   // Ledger Module
   ledgerAccess: boolean;
   ledgerScope: 'all' | 'own'; // 'own' limits to own transactions

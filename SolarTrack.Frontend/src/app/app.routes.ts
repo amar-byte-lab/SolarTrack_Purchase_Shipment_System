@@ -10,8 +10,6 @@ import { SettingsComponent } from './features/settings/settings.component';
 import { FilesComponent } from './features/files/files.component';
 import { DocumentComponent } from './features/document/document.component';
 import { InventoryComponent } from './features/inventory/inventory.component';
-import { CalculatorComponent } from './features/calculator/calculator.component';
-import { SizingCalculationComponent } from './features/sizing-calculation/sizing-calculation.component';
 import { SizingComponent } from './features/sizing/sizing.component';
 import { CostAnalysisComponent } from './features/cost-analysis/cost-analysis.component';
 import { authGuard } from './core/guards/auth.guard';
@@ -35,9 +33,6 @@ export const routes: Routes = [
       { path: 'files', component: FilesComponent },
       { path: 'inventory', component: InventoryComponent },
       { path: 'sizing', component: SizingComponent },
-      { path: 'sizing-calculation', component: SizingCalculationComponent },
-      { path: 'sizing-calc', component: CalculatorComponent },
-      { path: 'calculator', component: CalculatorComponent },
       { path: 'document', component: DocumentComponent },
       { path: 'agreement', component: DocumentComponent },
       { path: '', redirectTo: 'summary', pathMatch: 'full' }

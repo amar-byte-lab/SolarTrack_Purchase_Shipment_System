@@ -160,8 +160,7 @@ Every page in the project has been updated and audited against the Squared Media
 | **Settings** | `/settings` | Company Profile, Office Addresses manager, Bank Details, Subsidy config table, Admin RBAC. | ✅ 100% Pass<br>Squared Media active tabs with Flame line indicator, 20px card radius. |
 | **Files** | `/files` | File list, search filter, multipart upload, preview modal, download, and delete dialog. | ✅ 100% Pass<br>Flame file icon containers, unified table style. |
 | **Documents & Agreements** | `/document`, `/agreement` | CustomerDirectoryComponent, CustomerImportModal, ProductSpecsModal, 5 DISCOM form components, A4 preview modal. | ✅ 100% Pass<br>Flame active selection border, Figtree typography. |
-| **Calculator & Inventory** | `/sizing-calc`, `/inventory` | System type selector, sizing result cards, appliance load manager, inventory categories and summary modal. | ✅ 100% Pass<br>Flame gradient inverter cards, pill status tags. |
-
+| **Inventory** | `/inventory` | Inventory categories and summary modal. | ✅ 100% Pass<br>Inventory status tags and summary cards. |`r`n
 ---
 
 ## 5. Mandatory Checklist for All Future Additions & Modifications
