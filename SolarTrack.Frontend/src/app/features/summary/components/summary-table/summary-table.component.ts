@@ -213,10 +213,10 @@ export class SummaryTableComponent {
   }
 
   get visibleColumnsCount(): number {
-    let count = 1; // Customer: Status is always visible
+    let count = 3; // Customer: Status, Customer Cost, Pending are always visible
     if (this.isColumnVisible('status')) count += 2; // Delayed from Login Date (Days), StatusEdit
     if (this.summaryService.showNetMeterColumn()) count += 1;
-    if (this.isColumnVisible('payments')) count += 3; // Customer Cost, Pending, Paid
+    if (this.isColumnVisible('payments')) count += 1; // Paid
     if (this.isColumnVisible('setDetails')) count += 2; // Panel Name, Inverter Name
     if (this.isColumnVisible('brokerName')) count += 1; // Broker Name
     if (this.authService.isAdmin()) count += 1;
@@ -748,7 +748,9 @@ export class SummaryTableComponent {
     }
 
     const visibleCols: { key: string; label: string }[] = [
-      { key: 'customer', label: 'Customer: Status' }
+      { key: 'customer', label: 'Customer: Status' },
+      { key: 'customerCost', label: 'Customer Cost' },
+      { key: 'pendingAmount', label: 'Pending' }
     ];
 
     if (this.isColumnVisible('status')) {
@@ -763,11 +765,7 @@ export class SummaryTableComponent {
     }
 
     if (this.isColumnVisible('payments')) {
-      visibleCols.push(
-        { key: 'customerCost', label: 'Customer Cost' },
-        { key: 'pendingAmount', label: 'Pending' },
-        { key: 'paidAmount', label: 'Paid' }
-      );
+      visibleCols.push({ key: 'paidAmount', label: 'Paid' });
     }
 
     if (this.isColumnVisible('setDetails')) {

@@ -26,7 +26,7 @@ import { AuthService } from './auth.service';
 import { RolePermissionService } from './role-permission.service';
 
 export const DEFAULT_SUMMARY_COLUMNS: SummaryColumn[] = [
-  { key: 'payments', label: 'Payments', visible: false },
+  { key: 'payments', label: 'Paid', visible: false },
   { key: 'status', label: 'Status', visible: false },
   { key: 'setDetails', label: 'Set Details', visible: false },
   { key: 'brokerName', label: 'Broker Name', visible: false }
