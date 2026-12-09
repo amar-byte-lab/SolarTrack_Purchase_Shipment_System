@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed, HostListener } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -7,9 +7,27 @@ import { forkJoin } from 'rxjs';
 import { SummaryService } from '../../core/services/summary.service';
 import { NavService } from '../../core/services/nav.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RolePermissionService } from '../../core/services/role-permission.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { SummaryTableRow, InstallmentRow, WORKFLOW_STAGES } from '../../core/models/summary.model';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+
+export type CostSortField =
+  | 'name'
+  | 'panel'
+  | 'inverter'
+  | 'askingPrice'
+  | 'paid'
+  | 'pending'
+  | 'billingPrice'
+  | 'systemCost'
+  | 'gst5'
+  | 'installCost'
+  | 'meterCost'
+  | 'deliveryCost'
+  | 'otherCost'
+  | 'description'
+  | 'totalCost';
 
 export interface EditableCostRow {
   slNo: number;
@@ -49,6 +67,7 @@ export class CostAnalysisComponent implements OnInit {
   summaryService = inject(SummaryService);
   navService = inject(NavService);
   authService = inject(AuthService);
+  rolePermissionService = inject(RolePermissionService);
   toastService = inject(ToastService);
   http = inject(HttpClient);
   router = inject(Router);
@@ -59,8 +78,8 @@ export class CostAnalysisComponent implements OnInit {
   selectedDistrict = signal<string>('ALL');
   selectedStage = signal<string>('ALL');
 
-  // Sort State for Panel Name & Inverter Name
-  sortField = signal<'panel' | 'inverter' | null>(null);
+  // Sort State for all data columns
+  sortField = signal<CostSortField | null>(null);
   sortDirection = signal<'asc' | 'desc'>('asc');
 
   // Google Note Modal State & Signals
@@ -115,9 +134,22 @@ export class CostAnalysisComponent implements OnInit {
   // Store version signal to trigger reactivity when store updates
   storeVersion = signal<number>(0);
 
+  private accessDeniedHandled = false;
+
+  constructor() {
+    effect(() => {
+      if (!this.rolePermissionService.isLoading() && !this.rolePermissionService.isCostAnalysisAccessible() && !this.accessDeniedHandled) {
+        this.accessDeniedHandled = true;
+        this.toastService.warning('Access denied: You do not have permission to view Cost Analysis.');
+        this.router.navigate(['/summary']);
+      }
+    });
+  }
+
   ngOnInit(): void {
-    if (!this.authService.isAdmin()) {
-      this.toastService.warning('Access denied: Cost Analysis is restricted to Administrators.');
+    if (!this.rolePermissionService.isLoading() && !this.rolePermissionService.isCostAnalysisAccessible()) {
+      this.accessDeniedHandled = true;
+      this.toastService.warning('Access denied: You do not have permission to view Cost Analysis.');
       this.router.navigate(['/summary']);
       return;
     }
@@ -318,10 +350,12 @@ export class CostAnalysisComponent implements OnInit {
         rawRow: r.row
       };
       this.editableStore.set(r.slNo, item);
-    } else if (!item.isDirty && item.initialPaid !== currentPaid) {
-      item.paid = currentPaid;
-      item.initialPaid = currentPaid;
+    } else if (!item.isDirty) {
       item.rawRow = r.row;
+      if (item.initialPaid !== currentPaid) {
+        item.paid = currentPaid;
+        item.initialPaid = currentPaid;
+      }
     }
     return item;
   }
@@ -386,22 +420,59 @@ export class CostAnalysisComponent implements OnInit {
       matching.push(editRow);
     }
 
-    // Apply sorting for Panel Name or Inverter Name
+    // Apply sorting across all data columns
     const currentSortField = this.sortField();
     if (currentSortField) {
       const dir = this.sortDirection() === 'asc' ? 1 : -1;
+      const isStringField =
+        currentSortField === 'name' ||
+        currentSortField === 'panel' ||
+        currentSortField === 'inverter' ||
+        currentSortField === 'description';
+
       matching.sort((a, b) => {
-        const valA = ((currentSortField === 'panel' ? a.pvModuleMake : a.inverterMake) || '').trim();
-        const valB = ((currentSortField === 'panel' ? b.pvModuleMake : b.inverterMake) || '').trim();
+        if (isStringField) {
+          const getStr = (row: EditableCostRow): string => {
+            switch (currentSortField) {
+              case 'name': return row.name || '';
+              case 'panel': return row.pvModuleMake || '';
+              case 'inverter': return row.inverterMake || '';
+              case 'description': return row.description || '';
+              default: return '';
+            }
+          };
 
-        const isEmptyA = !valA || valA === '—' || valA === '-';
-        const isEmptyB = !valB || valB === '—' || valB === '-';
+          const valA = getStr(a).trim();
+          const valB = getStr(b).trim();
+          const isEmptyA = !valA || valA === '—' || valA === '-';
+          const isEmptyB = !valB || valB === '—' || valB === '-';
 
-        if (isEmptyA && isEmptyB) return 0;
-        if (isEmptyA) return 1;
-        if (isEmptyB) return -1;
+          if (isEmptyA && isEmptyB) return 0;
+          if (isEmptyA) return 1;
+          if (isEmptyB) return -1;
 
-        return valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' }) * dir;
+          return valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' }) * dir;
+        }
+
+        const getNum = (row: EditableCostRow): number => {
+          switch (currentSortField) {
+            case 'askingPrice': return Number(row.askingPrice) || 0;
+            case 'paid': return Number(row.paid) || 0;
+            case 'pending': return this.getPending(row);
+            case 'billingPrice': return Number(row.billingPrice) || 0;
+            case 'systemCost': return Number(row.systemCost) || 0;
+            case 'gst5': return this.getGst5(row);
+            case 'installCost': return Number(row.installCost) || 0;
+            case 'meterCost': return Number(row.meterCost) || 0;
+            case 'deliveryCost': return Number(row.deliveryCost) || 0;
+            case 'otherCost': return Number(row.otherCost) || 0;
+            case 'totalCost': return this.getRowTotalCost(row);
+            default: return 0;
+          }
+        };
+
+        const diff = getNum(a) - getNum(b);
+        return diff !== 0 ? diff * dir : (a.slNo - b.slNo);
       });
     }
 
@@ -462,8 +533,10 @@ export class CostAnalysisComponent implements OnInit {
   });
 
   markDirty(r: EditableCostRow): void {
-    r.isDirty = true;
-    this.storeVersion.update(v => v + 1);
+    if (!r.isDirty) {
+      r.isDirty = true;
+      this.storeVersion.update(v => v + 1);
+    }
   }
 
   // Excluded rows from SummaryService
@@ -531,7 +604,7 @@ export class CostAnalysisComponent implements OnInit {
     }
   }
 
-  toggleSort(field: 'panel' | 'inverter'): void {
+  toggleSort(field: CostSortField): void {
     if (this.sortField() === field) {
       if (this.sortDirection() === 'asc') {
         this.sortDirection.set('desc');
@@ -609,6 +682,10 @@ export class CostAnalysisComponent implements OnInit {
   }
 
   saveNote(): void {
+    if (this.rolePermissionService.isCostAnalysisViewOnly()) {
+      this.toastService.warning('View-only access: Cannot save notes.');
+      return;
+    }
     const title = this.currentNoteTitle().trim() || 'Cost Analysis Notes';
     const content = this.currentNoteContent();
     const now = new Date().toISOString();
@@ -700,6 +777,7 @@ export class CostAnalysisComponent implements OnInit {
   }
 
   excludeSelected(): void {
+    if (this.rolePermissionService.isCostAnalysisViewOnly()) return;
     const ids = Array.from(this.selectedSlNos());
     if (ids.length > 0) {
       this.summaryService.excludeRows(ids);
@@ -709,11 +787,13 @@ export class CostAnalysisComponent implements OnInit {
   }
 
   restoreRow(slNo: number): void {
+    if (this.rolePermissionService.isCostAnalysisViewOnly()) return;
     this.summaryService.restoreRow(slNo);
     this.toastService.show('Customer restored to table.', 'success');
   }
 
   restoreAllExcluded(): void {
+    if (this.rolePermissionService.isCostAnalysisViewOnly()) return;
     const count = this.excludedCustomers().length;
     this.summaryService.restoreAllExcluded();
     this.isExcludedMenuOpen.set(false);
@@ -722,6 +802,10 @@ export class CostAnalysisComponent implements OnInit {
 
   // Save single row directly to backend
   saveRow(r: EditableCostRow): void {
+    if (this.rolePermissionService.isCostAnalysisViewOnly()) {
+      this.toastService.warning('View-only access: Cannot save changes.');
+      return;
+    }
     const newPaid = Number(r.paid) || 0;
     if (newPaid < 0) {
       this.toastService.warning('Paid amount cannot be negative.');
@@ -749,7 +833,7 @@ export class CostAnalysisComponent implements OnInit {
       gst_pct: 5,
       gst: calculatedGst,
       other: Number(r.otherCost) || 0,
-      otherComment: r.description || '',
+      otherComment: (r.description || '').replace(/\|/g, '/'),
       net_meter_payment: Number(r.meterCost) || 0,
       net_meter_paid: Boolean(Number(r.meterCost) > 0)
     };
@@ -815,22 +899,25 @@ export class CostAnalysisComponent implements OnInit {
       brokerNumber = `|expenses:${JSON.stringify(expenses)}`;
     }
 
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
     const payload: Partial<InstallmentRow> = {
       CommittedPrice: Number(r.askingPrice) || 0,
       VendorPrice: calculatedTotalExpense,
       NetMeterPayment: expenses.net_meter_payment,
       NetMeterPaid: expenses.net_meter_paid,
       BrokerNumber: brokerNumber,
+      Comment: r.description || '',
       CommittedBrand: committedBrand,
-      ProductSpecs: JSON.stringify(specs)
+      ProductSpecs: JSON.stringify(specs),
+      SpecsUpdatedAt: today
     };
     if (paidChanged) {
       payload.Total = newPaid;
     }
 
     const updateInstallment$ = this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${r.slNo}`, payload);
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const request$ = paidChanged
       ? forkJoin([updateInstallment$, this.summaryService.syncCustomerPaidTxns(r.slNo, newPaid, today, 'Cost Analysis')])
       : updateInstallment$;
@@ -850,6 +937,7 @@ export class CostAnalysisComponent implements OnInit {
           r.rawRow.Comment = r.description || '';
           r.rawRow.CommittedBrand = committedBrand;
           r.rawRow.ProductSpecs = specs;
+          r.rawRow.SpecsUpdatedAt = today;
           if (paidChanged) {
             r.rawRow.Total = newPaid;
           }
@@ -863,6 +951,7 @@ export class CostAnalysisComponent implements OnInit {
           Comment: r.description || '',
           CommittedBrand: committedBrand,
           ProductSpecs: specs,
+          SpecsUpdatedAt: today,
           ...(paidChanged ? { Total: newPaid } : {})
         });
         this.storeVersion.update(v => v + 1);

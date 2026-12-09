@@ -631,26 +631,81 @@
                       <span class="fw-bold text-dark fs-8">Other Modules</span>
                     </div>
 
-                    <div class="d-flex flex-column gap-2 mt-2">
-                      <div class="d-flex align-items-center justify-content-between">
-                        <span class="fs-8 text-dark">Inventory Module</span>
-                        <div class="form-check form-switch m-0">
-                          <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().inventoryAccess">
+                    <div class="d-flex flex-column gap-3 mt-2">
+                      <!-- Cost Analysis -->
+                      <div class="pb-2 border-bottom">
+                        <div class="d-flex align-items-center justify-content-between">
+                          <span class="fs-8 fw-semibold text-dark">Cost Analysis</span>
+                          <div class="form-check form-switch m-0">
+                            <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().costAnalysisAccess">
+                          </div>
                         </div>
+                        @if (currentRoleRule().costAnalysisAccess) {
+                          <div class="mt-2">
+                            <label class="form-label fs-9 text-secondary fw-semibold mb-1">Access Mode</label>
+                            <select class="form-select form-select-sm fs-8" [(ngModel)]="currentRoleRule().costAnalysisMode">
+                              <option value="full">Full Access (View, Edit &amp; Save Costs)</option>
+                              <option value="view">View Only (Read-Only &amp; Export)</option>
+                            </select>
+                          </div>
+                        }
                       </div>
 
-                      <div class="d-flex align-items-center justify-content-between">
-                        <span class="fs-8 text-dark">Files &amp; Media Module</span>
-                        <div class="form-check form-switch m-0">
-                          <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().filesAccess">
+                      <!-- Inventory Module -->
+                      <div class="pb-2 border-bottom">
+                        <div class="d-flex align-items-center justify-content-between">
+                          <span class="fs-8 fw-semibold text-dark">Inventory Module</span>
+                          <div class="form-check form-switch m-0">
+                            <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().inventoryAccess">
+                          </div>
                         </div>
+                        @if (currentRoleRule().inventoryAccess) {
+                          <div class="mt-2">
+                            <label class="form-label fs-9 text-secondary fw-semibold mb-1">Access Mode</label>
+                            <select class="form-select form-select-sm fs-8" [(ngModel)]="currentRoleRule().inventoryMode">
+                              <option value="full">Full Access (Add, Edit &amp; Manage Stock)</option>
+                              <option value="view">View Only</option>
+                            </select>
+                          </div>
+                        }
                       </div>
 
-                      <div class="d-flex align-items-center justify-content-between">
-                        <span class="fs-8 text-dark">System Settings</span>
-                        <div class="form-check form-switch m-0">
-                          <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().settingsAccess">
+                      <!-- Files & Media Module -->
+                      <div class="pb-2 border-bottom">
+                        <div class="d-flex align-items-center justify-content-between">
+                          <span class="fs-8 fw-semibold text-dark">Files &amp; Media Module</span>
+                          <div class="form-check form-switch m-0">
+                            <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().filesAccess">
+                          </div>
                         </div>
+                        @if (currentRoleRule().filesAccess) {
+                          <div class="mt-2">
+                            <label class="form-label fs-9 text-secondary fw-semibold mb-1">Access Mode</label>
+                            <select class="form-select form-select-sm fs-8" [(ngModel)]="currentRoleRule().filesMode">
+                              <option value="full">Full Access (Upload, Rename &amp; Delete Files)</option>
+                              <option value="view">View Only (Preview &amp; Download)</option>
+                            </select>
+                          </div>
+                        }
+                      </div>
+
+                      <!-- System Settings -->
+                      <div>
+                        <div class="d-flex align-items-center justify-content-between">
+                          <span class="fs-8 fw-semibold text-dark">System Settings</span>
+                          <div class="form-check form-switch m-0">
+                            <input class="form-check-input cursor-pointer" type="checkbox" [(ngModel)]="currentRoleRule().settingsAccess">
+                          </div>
+                        </div>
+                        @if (currentRoleRule().settingsAccess) {
+                          <div class="mt-2">
+                            <label class="form-label fs-9 text-secondary fw-semibold mb-1">Access Mode</label>
+                            <select class="form-select form-select-sm fs-8" [(ngModel)]="currentRoleRule().settingsMode">
+                              <option value="full">Full Access (Edit Settings, Users &amp; Rules)</option>
+                              <option value="view">View Only</option>
+                            </select>
+                          </div>
+                        }
                       </div>
                     </div>
                   </div>

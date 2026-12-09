@@ -13,7 +13,6 @@ import { InventoryComponent } from './features/inventory/inventory.component';
 import { SizingComponent } from './features/sizing/sizing.component';
 import { CostAnalysisComponent } from './features/cost-analysis/cost-analysis.component';
 import { authGuard } from './core/guards/auth.guard';
-import { adminGuard } from './core/guards/admin.guard';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -24,7 +23,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: 'summary', component: SummaryComponent },
-      { path: 'cost-analysis', component: CostAnalysisComponent, canActivate: [adminGuard] },
+      { path: 'cost-analysis', component: CostAnalysisComponent },
       { path: 'customer-cost', redirectTo: 'cost-analysis' },
       { path: 'quotation', component: QuotationComponent },
       { path: 'ledger', component: LedgerComponent },

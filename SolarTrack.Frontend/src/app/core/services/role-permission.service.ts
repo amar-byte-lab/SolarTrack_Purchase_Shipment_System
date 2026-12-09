@@ -17,9 +17,14 @@ export const DEFAULT_ROLE_RULES: RoleAccessRule[] = [
     documentMode: 'full',
     ledgerAccess: true,
     ledgerScope: 'all',
+    costAnalysisAccess: true,
+    costAnalysisMode: 'full',
     inventoryAccess: true,
+    inventoryMode: 'full',
     filesAccess: true,
-    settingsAccess: true
+    filesMode: 'full',
+    settingsAccess: true,
+    settingsMode: 'full'
   },
   {
     role: 'superadmin',
@@ -33,9 +38,14 @@ export const DEFAULT_ROLE_RULES: RoleAccessRule[] = [
     documentMode: 'full',
     ledgerAccess: true,
     ledgerScope: 'all',
+    costAnalysisAccess: true,
+    costAnalysisMode: 'full',
     inventoryAccess: true,
+    inventoryMode: 'full',
     filesAccess: true,
-    settingsAccess: true
+    filesMode: 'full',
+    settingsAccess: true,
+    settingsMode: 'full'
   },
   {
     role: 'Employee',
@@ -49,9 +59,14 @@ export const DEFAULT_ROLE_RULES: RoleAccessRule[] = [
     documentMode: 'view',
     ledgerAccess: true,
     ledgerScope: 'own',
+    costAnalysisAccess: false,
+    costAnalysisMode: 'view',
     inventoryAccess: false,
+    inventoryMode: 'view',
     filesAccess: false,
-    settingsAccess: false
+    filesMode: 'view',
+    settingsAccess: false,
+    settingsMode: 'view'
   },
   {
     role: 'Associates',
@@ -65,9 +80,14 @@ export const DEFAULT_ROLE_RULES: RoleAccessRule[] = [
     documentMode: 'view',
     ledgerAccess: true,
     ledgerScope: 'own',
+    costAnalysisAccess: false,
+    costAnalysisMode: 'view',
     inventoryAccess: false,
+    inventoryMode: 'view',
     filesAccess: false,
-    settingsAccess: false
+    filesMode: 'view',
+    settingsAccess: false,
+    settingsMode: 'view'
   },
   {
     role: 'partner',
@@ -81,9 +101,14 @@ export const DEFAULT_ROLE_RULES: RoleAccessRule[] = [
     documentMode: 'view',
     ledgerAccess: true,
     ledgerScope: 'own',
+    costAnalysisAccess: false,
+    costAnalysisMode: 'view',
     inventoryAccess: false,
+    inventoryMode: 'view',
     filesAccess: false,
-    settingsAccess: false
+    filesMode: 'view',
+    settingsAccess: false,
+    settingsMode: 'view'
   },
   {
     role: 'user',
@@ -97,9 +122,14 @@ export const DEFAULT_ROLE_RULES: RoleAccessRule[] = [
     documentMode: 'view',
     ledgerAccess: false,
     ledgerScope: 'own',
+    costAnalysisAccess: false,
+    costAnalysisMode: 'view',
     inventoryAccess: false,
+    inventoryMode: 'view',
     filesAccess: false,
-    settingsAccess: false
+    filesMode: 'view',
+    settingsAccess: false,
+    settingsMode: 'view'
   }
 ];
 
@@ -148,9 +178,14 @@ export class RolePermissionService {
       documentMode: 'view',
       ledgerAccess: true,
       ledgerScope: 'own',
+      costAnalysisAccess: false,
+      costAnalysisMode: 'view',
       inventoryAccess: false,
+      inventoryMode: 'view',
       filesAccess: false,
-      settingsAccess: false
+      filesMode: 'view',
+      settingsAccess: false,
+      settingsMode: 'view'
     };
   });
 
@@ -193,6 +228,31 @@ export class RolePermissionService {
     return this.currentRule().ledgerScope === 'own';
   });
 
+  isCostAnalysisAccessible = computed(() => {
+    if (this.authService.isAdmin()) return true;
+    return this.currentRule().costAnalysisAccess ?? false;
+  });
+
+  isCostAnalysisViewOnly = computed(() => {
+    if (this.authService.isAdmin()) return false;
+    return (this.currentRule().costAnalysisMode ?? 'view') === 'view';
+  });
+
+  isInventoryViewOnly = computed(() => {
+    if (this.authService.isAdmin()) return false;
+    return (this.currentRule().inventoryMode ?? 'view') === 'view';
+  });
+
+  isFilesViewOnly = computed(() => {
+    if (this.authService.isAdmin()) return false;
+    return (this.currentRule().filesMode ?? 'view') === 'view';
+  });
+
+  isSettingsViewOnly = computed(() => {
+    if (this.authService.isAdmin()) return false;
+    return (this.currentRule().settingsMode ?? 'view') === 'view';
+  });
+
   currentUserAllowedPartners = computed<string[]>(() => {
     const spec = this.currentUserSpecialConfig();
     if (spec && spec.isSpecialUser && Array.isArray(spec.allowedPartners) && spec.allowedPartners.length > 0) {
@@ -217,8 +277,19 @@ export class RolePermissionService {
           try {
             const parsed: RoleAccessRule[] = JSON.parse(rulesRow.Value);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              // Merge with default rules for any missing roles
-              const merged = [...parsed];
+              // Merge with default rules for any missing fields or roles
+              const merged = parsed.map(m => {
+                const def = DEFAULT_ROLE_RULES.find(d => d.role.toLowerCase() === m.role.toLowerCase());
+                return {
+                  ...(def || {}),
+                  ...m,
+                  costAnalysisAccess: m.costAnalysisAccess ?? (def?.costAnalysisAccess ?? false),
+                  costAnalysisMode: m.costAnalysisMode ?? (def?.costAnalysisMode ?? 'view'),
+                  inventoryMode: m.inventoryMode ?? (def?.inventoryMode ?? 'view'),
+                  filesMode: m.filesMode ?? (def?.filesMode ?? 'view'),
+                  settingsMode: m.settingsMode ?? (def?.settingsMode ?? 'view')
+                };
+              });
               DEFAULT_ROLE_RULES.forEach(def => {
                 if (!merged.some(m => m.role.toLowerCase() === def.role.toLowerCase())) {
                   merged.push(def);
@@ -286,9 +357,14 @@ export class RolePermissionService {
       documentMode: 'view',
       ledgerAccess: true,
       ledgerScope: 'own',
+      costAnalysisAccess: false,
+      costAnalysisMode: 'view',
       inventoryAccess: false,
+      inventoryMode: 'view',
       filesAccess: false,
-      settingsAccess: false
+      filesMode: 'view',
+      settingsAccess: false,
+      settingsMode: 'view'
     };
   }
 

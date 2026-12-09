@@ -27,7 +27,7 @@ export class SidebarComponent {
     const rule = this.rolePermissionService.currentRule();
 
     return this.navService.navItems.filter(item => {
-      if (item.path === '/cost-analysis') return false; // Strictly Admin only (Admin checked above on line 22)
+      if (item.path === '/cost-analysis') return !!rule.costAnalysisAccess;
       if (item.path === '/summary') return rule.summaryAccess;
       if (item.path === '/quotation') return rule.quotationAccess;
       if (item.path === '/document') return rule.documentAccess;

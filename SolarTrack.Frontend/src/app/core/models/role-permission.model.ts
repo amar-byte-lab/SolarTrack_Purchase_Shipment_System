@@ -18,14 +18,21 @@ export interface RoleAccessRule {
   ledgerAccess: boolean;
   ledgerScope: 'all' | 'own'; // 'own' limits to own transactions
   
+  // Cost Analysis Module
+  costAnalysisAccess: boolean;
+  costAnalysisMode: 'full' | 'view';
+
   // Inventory Module
   inventoryAccess: boolean;
+  inventoryMode: 'full' | 'view';
   
   // Files Module
   filesAccess: boolean;
+  filesMode: 'full' | 'view';
   
   // Settings Module
   settingsAccess: boolean;
+  settingsMode: 'full' | 'view';
 }
 
 export interface SpecialUserSettings {

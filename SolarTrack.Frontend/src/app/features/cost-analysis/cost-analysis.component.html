@@ -14,7 +14,7 @@
 
       <div class="d-flex align-items-center gap-1.5 ms-auto flex-nowrap">
         <button 
-          *ngIf="dirtyRowsCount() > 0"
+          *ngIf="dirtyRowsCount() > 0 && !rolePermissionService.isCostAnalysisViewOnly()"
           type="button" 
           class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 py-1 px-2.5 fs-8 shadow-sm flex-shrink-0"
           (click)="saveAllDirty()"
@@ -144,7 +144,7 @@
 
         <!-- Save All Changes Button (Visible when rows are modified) -->
         <button 
-          *ngIf="dirtyRowsCount() > 0"
+          *ngIf="dirtyRowsCount() > 0 && !rolePermissionService.isCostAnalysisViewOnly()"
           type="button" 
           class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 py-1 px-2.5 fs-8 shadow-sm flex-shrink-0"
           (click)="saveAllDirty()"
@@ -229,7 +229,7 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <!-- Exclude Selected Button -->
       <button 
-        *ngIf="selectedSlNos().size > 0"
+        *ngIf="selectedSlNos().size > 0 && !rolePermissionService.isCostAnalysisViewOnly()"
         type="button" 
         class="btn btn-sm btn-danger d-inline-flex align-items-center gap-1.5 py-1 px-2.5 shadow-sm fs-8"
         (click)="excludeSelected()"
@@ -308,7 +308,20 @@
                 title="Select all customers for exclusion" />
             </th>
             <th class="th-num text-center" style="width: 38px;">#</th>
-            <th class="th-customer text-nowrap" style="min-width: 125px; max-width: 145px; width: 135px;">Customer Name</th>
+            <th class="th-customer text-nowrap sortable-th" 
+                style="min-width: 125px; max-width: 145px; width: 135px;"
+                (click)="toggleSort('name')"
+                [attr.aria-sort]="sortField() === 'name' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Click to sort by Customer Name">
+              <div class="d-inline-flex align-items-center justify-content-between w-100">
+                <span>Customer Name</span>
+                <span class="sort-icon-box" [class.active]="sortField() === 'name'">
+                  <app-icon *ngIf="sortField() === 'name' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'name' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'name'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
             <th class="th-panel text-nowrap sortable-th" 
                 style="min-width: 110px; width: 120px;"
                 (click)="toggleSort('panel')"
@@ -337,18 +350,174 @@
                 </span>
               </div>
             </th>
-            <th class="th-asking text-end text-nowrap" style="min-width: 95px; width: 105px;">Asking Price</th>
-            <th class="th-paid text-end text-nowrap" style="min-width: 95px; width: 105px;">Paid</th>
-            <th class="th-pending text-end text-nowrap" style="min-width: 90px; width: 100px;" title="Pending = Asking Price - Paid">Pending</th>
-            <th class="th-billing text-end text-nowrap" style="min-width: 95px; width: 105px;" title="Billing Price (Inclusive of 5% GST)">Billing Price</th>
-            <th class="th-system text-end text-nowrap" style="min-width: 95px; width: 105px;">System Cost</th>
-            <th class="th-gst text-end" style="width: 66px; min-width: 62px;" title="GST@5% included in Billing Price (Billing × 5 / 105)">GST@5%</th>
-            <th class="th-install text-end" style="width: 72px; min-width: 68px;" title="Installation Cost">Install Cost</th>
-            <th class="th-meter text-end" style="width: 70px; min-width: 66px;" title="Net Meter Cost">Net Meter</th>
-            <th class="th-delivery text-end" style="width: 68px; min-width: 64px;" title="Delivery Cost">Delivery</th>
-            <th class="th-others text-end" style="width: 64px; min-width: 60px;">Others</th>
-            <th class="th-desc text-nowrap" style="min-width: 140px;">Descriptions</th>
-            <th class="th-total text-end text-nowrap" style="min-width: 95px; width: 105px;" title="Total Cost = System Cost + GST@5% + Install Cost + Net Meter + Delivery + Others">Total</th>
+            <th class="th-asking text-end text-nowrap sortable-th" 
+                style="min-width: 95px; width: 105px;"
+                (click)="toggleSort('askingPrice')"
+                [attr.aria-sort]="sortField() === 'askingPrice' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Click to sort by Asking Price">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Asking Price</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'askingPrice'">
+                  <app-icon *ngIf="sortField() === 'askingPrice' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'askingPrice' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'askingPrice'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-paid text-end text-nowrap sortable-th" 
+                style="min-width: 95px; width: 105px;"
+                (click)="toggleSort('paid')"
+                [attr.aria-sort]="sortField() === 'paid' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Click to sort by Paid">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Paid</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'paid'">
+                  <app-icon *ngIf="sortField() === 'paid' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'paid' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'paid'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-pending text-end text-nowrap sortable-th" 
+                style="min-width: 90px; width: 100px;" 
+                (click)="toggleSort('pending')"
+                [attr.aria-sort]="sortField() === 'pending' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Pending = Asking Price - Paid (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Pending</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'pending'">
+                  <app-icon *ngIf="sortField() === 'pending' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'pending' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'pending'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-billing text-end text-nowrap sortable-th" 
+                style="min-width: 95px; width: 105px;" 
+                (click)="toggleSort('billingPrice')"
+                [attr.aria-sort]="sortField() === 'billingPrice' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Billing Price (Inclusive of 5% GST) (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Billing Price</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'billingPrice'">
+                  <app-icon *ngIf="sortField() === 'billingPrice' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'billingPrice' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'billingPrice'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-system text-end text-nowrap sortable-th" 
+                style="min-width: 95px; width: 105px;"
+                (click)="toggleSort('systemCost')"
+                [attr.aria-sort]="sortField() === 'systemCost' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Click to sort by System Cost">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>System Cost</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'systemCost'">
+                  <app-icon *ngIf="sortField() === 'systemCost' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'systemCost' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'systemCost'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-gst text-end sortable-th" 
+                style="width: 78px; min-width: 74px;" 
+                (click)="toggleSort('gst5')"
+                [attr.aria-sort]="sortField() === 'gst5' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="GST@5% included in Billing Price (Billing × 5 / 105) (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>GST@5%</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'gst5'">
+                  <app-icon *ngIf="sortField() === 'gst5' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'gst5' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'gst5'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-install text-end sortable-th" 
+                style="width: 84px; min-width: 80px;" 
+                (click)="toggleSort('installCost')"
+                [attr.aria-sort]="sortField() === 'installCost' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Installation Cost (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Install Cost</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'installCost'">
+                  <app-icon *ngIf="sortField() === 'installCost' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'installCost' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'installCost'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-meter text-end sortable-th" 
+                style="width: 82px; min-width: 78px;" 
+                (click)="toggleSort('meterCost')"
+                [attr.aria-sort]="sortField() === 'meterCost' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Net Meter Cost (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Net Meter</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'meterCost'">
+                  <app-icon *ngIf="sortField() === 'meterCost' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'meterCost' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'meterCost'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-delivery text-end sortable-th" 
+                style="width: 80px; min-width: 76px;" 
+                (click)="toggleSort('deliveryCost')"
+                [attr.aria-sort]="sortField() === 'deliveryCost' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Delivery Cost (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Delivery</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'deliveryCost'">
+                  <app-icon *ngIf="sortField() === 'deliveryCost' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'deliveryCost' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'deliveryCost'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-others text-end sortable-th" 
+                style="width: 76px; min-width: 72px;"
+                (click)="toggleSort('otherCost')"
+                [attr.aria-sort]="sortField() === 'otherCost' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Click to sort by Others">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Others</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'otherCost'">
+                  <app-icon *ngIf="sortField() === 'otherCost' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'otherCost' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'otherCost'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-desc text-nowrap sortable-th" 
+                style="min-width: 140px;"
+                (click)="toggleSort('description')"
+                [attr.aria-sort]="sortField() === 'description' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Click to sort by Descriptions">
+              <div class="d-inline-flex align-items-center justify-content-between w-100">
+                <span>Descriptions</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'description'">
+                  <app-icon *ngIf="sortField() === 'description' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'description' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'description'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
+            <th class="th-total text-end text-nowrap sortable-th" 
+                style="min-width: 95px; width: 105px;" 
+                (click)="toggleSort('totalCost')"
+                [attr.aria-sort]="sortField() === 'totalCost' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : 'none'"
+                title="Total Cost = System Cost + GST@5% + Install Cost + Net Meter + Delivery + Others (Click to sort)">
+              <div class="d-inline-flex align-items-center justify-content-end gap-1 w-100">
+                <span>Total</span>
+                <span class="sort-icon-box flex-shrink-0" [class.active]="sortField() === 'totalCost'">
+                  <app-icon *ngIf="sortField() === 'totalCost' && sortDirection() === 'asc'" name="chevron-up" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <app-icon *ngIf="sortField() === 'totalCost' && sortDirection() === 'desc'" name="chevron-down" [size]="12" [strokeWidth]="2.5"></app-icon>
+                  <span *ngIf="sortField() !== 'totalCost'" class="sort-neutral text-muted">↕</span>
+                </span>
+              </div>
+            </th>
             <th class="th-actions text-center" style="width: 42px; min-width: 42px;">Save</th>
           </tr>
         </thead>
@@ -400,6 +569,7 @@
                 class="form-control form-control-sm table-input brand-input" 
                 [(ngModel)]="r.pvModuleMake" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 list="panelBrandsList"
                 placeholder="Panel Make" />
             </td>
@@ -411,6 +581,7 @@
                 class="form-control form-control-sm table-input brand-input font-mono" 
                 [(ngModel)]="r.inverterMake" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 list="inverterBrandsList"
                 placeholder="Inverter Make" />
             </td>
@@ -422,6 +593,7 @@
                 class="form-control form-control-sm table-input number-input" 
                 [(ngModel)]="r.askingPrice" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -433,6 +605,7 @@
                 class="form-control form-control-sm table-input number-input" 
                 [(ngModel)]="r.paid" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -449,6 +622,7 @@
                 class="form-control form-control-sm table-input number-input" 
                 [(ngModel)]="r.billingPrice" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -459,6 +633,7 @@
                 class="form-control form-control-sm table-input number-input" 
                 [(ngModel)]="r.systemCost" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -474,6 +649,7 @@
                 class="form-control form-control-sm table-input short-number-input" 
                 [(ngModel)]="r.installCost" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -484,6 +660,7 @@
                 class="form-control form-control-sm table-input short-number-input" 
                 [(ngModel)]="r.meterCost" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -494,6 +671,7 @@
                 class="form-control form-control-sm table-input short-number-input" 
                 [(ngModel)]="r.deliveryCost" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -504,6 +682,7 @@
                 class="form-control form-control-sm table-input short-number-input" 
                 [(ngModel)]="r.otherCost" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="0" />
             </td>
 
@@ -514,6 +693,7 @@
                 class="form-control form-control-sm table-input desc-input" 
                 [(ngModel)]="r.description" 
                 (ngModelChange)="markDirty(r)" 
+                [disabled]="rolePermissionService.isCostAnalysisViewOnly()"
                 placeholder="Add note..." />
             </td>
 
@@ -525,6 +705,7 @@
             <!-- Action (Icon Only, reduced column width) -->
             <td class="text-center" (click)="$event.stopPropagation()" style="width: 42px;">
               <button 
+                *ngIf="!rolePermissionService.isCostAnalysisViewOnly()"
                 type="button" 
                 class="btn btn-sm btn-save-icon shadow-none"
                 [class.btn-primary]="r.isDirty"
@@ -535,6 +716,7 @@
                 <span *ngIf="r.isSaving" class="spinner-border spinner-border-sm" role="status" style="width: 12px; height: 12px;"></span>
                 <app-icon *ngIf="!r.isSaving" name="check" [size]="13"></app-icon>
               </button>
+              <span *ngIf="rolePermissionService.isCostAnalysisViewOnly()" class="text-muted fs-9" title="View Only">—</span>
             </td>
           </tr>
         </tbody>
