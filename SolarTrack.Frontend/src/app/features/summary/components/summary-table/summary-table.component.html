@@ -121,9 +121,15 @@
           <th *ngIf="isColumnVisible('status')" class="th-col-delayed-login text-center text-nowrap" title="Customer Delayed from Login Date in Days">DELAYED FROM LOGIN (DAYS)</th>
           <th *ngIf="isColumnVisible('status')" class="th-col-statusedit text-nowrap">STATUS EDIT</th>
           <th *ngIf="summaryService.showNetMeterColumn()" class="th-col-netmeter-edit text-end text-nowrap">NETMETER</th>
-          <th class="th-col-custcost text-end text-nowrap">CUSTOMER COST</th>
-          <th class="th-col-pending text-end text-nowrap">PENDING</th>
-          <th *ngIf="isColumnVisible('payments')" class="th-col-paid text-end text-nowrap">PAID</th>
+          <th *ngIf="!isColumnVisible('payments')" class="th-col-pending text-end text-nowrap">PENDING</th>
+          <th *ngIf="isColumnVisible('payments')" class="th-col-cost-paid text-end text-nowrap">
+            <div class="cost-paid-grid cost-paid-header-grid">
+              <span>CUSTOMER COST</span>
+              <span>PAID</span>
+              <span>PENDING</span>
+              <span></span>
+            </div>
+          </th>
           <th *ngIf="isColumnVisible('setDetails')" class="th-col-pvmodule text-nowrap">PANEL NAME</th>
           <th *ngIf="isColumnVisible('setDetails')" class="th-col-inverter text-nowrap">INVERTER NAME</th>
           <th *ngIf="isColumnVisible('brokerName')" class="th-col-broker text-nowrap">BROKER NAME</th>
@@ -337,104 +343,94 @@
                 </div>
               </td>
 
-              <!-- Customer Cost Column (Editable) -->
-              <td class="td-col-custcost text-end text-nowrap" (click)="$event.stopPropagation()">
-                <!-- View Mode -->
-                <div *ngIf="!isCostEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1.5 w-100">
-                  <span class="fw-semibold text-dark fs-8">{{ fmtCurr(item.fin.turnover) }}</span>
-                  <button 
-                    type="button" 
-                    class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="startCostEdit(item)" 
-                    title="Edit Customer Cost">
-                    <app-icon name="edit" [size]="12"></app-icon>
-                  </button>
-                </div>
-
-                <!-- Edit Mode -->
-                <div *ngIf="isCostEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1">
-                  <div class="input-group input-group-sm cost-input-group">
-                    <span class="input-group-text bg-white px-1 py-0 fs-9 text-muted border-end-0">₹</span>
-                    <input 
-                      type="number" 
-                      class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
-                      [(ngModel)]="costEditDrafts[item.slNo]" 
-                      (keydown.enter)="saveCostEdit(item)"
-                      (keydown.escape)="cancelCostEdit(item.slNo)"
-                      placeholder="Cost"
-                      style="width: 85px;">
-                  </div>
-                  <button 
-                    type="button" 
-                    class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="saveCostEdit(item)" 
-                    [disabled]="isSavingCost(item.slNo)" 
-                    title="Save Cost">
-                    <span *ngIf="isSavingCost(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
-                    <app-icon *ngIf="!isSavingCost(item.slNo)" name="check" [size]="12"></app-icon>
-                  </button>
-                  <button 
-                    type="button" 
-                    class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="cancelCostEdit(item.slNo)" 
-                    title="Cancel">
-                    <app-icon name="x" [size]="12"></app-icon>
-                  </button>
-                </div>
-              </td>
-
-              <!-- Pending Column (Read-only) -->
-              <td class="td-col-pending text-end text-nowrap">
+              <!-- Pending Column (Read-only standalone when Paid column is not included) -->
+              <td *ngIf="!isColumnVisible('payments')" class="td-col-pending text-end text-nowrap">
                 <span class="fw-semibold fs-8" [ngClass]="item.fin.unpaid > 0 ? 'text-danger' : 'text-success'">
                   {{ fmtCurr(item.fin.unpaid) }}
                 </span>
               </td>
 
-              <!-- Paid Column (Editable) -->
-              <td *ngIf="isColumnVisible('payments')" class="td-col-paid text-end text-nowrap" (click)="$event.stopPropagation()">
-                <!-- View Mode -->
-                <div *ngIf="!isPaidEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1.5 w-100">
-                  <span class="fw-semibold text-success fs-8">{{ fmtCurr(item.fin.paid) }}</span>
-                  <button 
-                    type="button" 
-                    class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="startPaidEdit(item)" 
-                    title="Edit Paid Amount">
-                    <app-icon name="edit" [size]="12"></app-icon>
-                  </button>
-                </div>
-
-                <!-- Edit Mode -->
-                <div *ngIf="isPaidEditing(item.slNo)" class="d-inline-flex align-items-center justify-content-end gap-1">
-                  <div class="input-group input-group-sm cost-input-group">
-                    <span class="input-group-text bg-white px-1 py-0 fs-9 text-muted border-end-0">₹</span>
-                    <input 
-                      type="number" 
-                      min="0"
-                      step="any"
-                      class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
-                      [(ngModel)]="paidEditDrafts[item.slNo]" 
-                      (keydown.enter)="savePaidEdit(item)"
-                      (keydown.escape)="cancelPaidEdit(item.slNo)"
-                      placeholder="Paid"
-                      style="width: 85px;">
+              <!-- Combined Customer Cost, Paid & Pending Column (Visible when Paid checkbox is checked; single Edit button for all) -->
+              <td *ngIf="isColumnVisible('payments')" class="td-col-cost-paid text-end text-nowrap" (click)="$event.stopPropagation()">
+                <div class="cost-paid-box" [class.is-editing]="isCostPaidEditing(item.slNo)">
+                  <!-- View Mode -->
+                  <div *ngIf="!isCostPaidEditing(item.slNo)" class="cost-paid-grid">
+                    <span class="fw-semibold text-dark fs-8 text-end">{{ fmtCurr(item.fin.turnover) }}</span>
+                    <span class="fw-semibold text-success fs-8 text-end">{{ fmtCurr(item.fin.paid) }}</span>
+                    <span class="fw-semibold fs-8 text-end" [ngClass]="item.fin.unpaid > 0 ? 'text-danger' : 'text-success'">
+                      {{ fmtCurr(item.fin.unpaid) }}
+                    </span>
+                    <div class="cost-paid-actions">
+                      <button 
+                        type="button" 
+                        class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
+                        (click)="startCostPaidEdit(item)" 
+                        title="Edit Customer Cost, Paid & Pending">
+                        <app-icon name="edit" [size]="12"></app-icon>
+                      </button>
+                    </div>
                   </div>
-                  <button 
-                    type="button" 
-                    class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="savePaidEdit(item)" 
-                    [disabled]="isSavingPaid(item.slNo)" 
-                    title="Save Paid">
-                    <span *ngIf="isSavingPaid(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
-                    <app-icon *ngIf="!isSavingPaid(item.slNo)" name="check" [size]="12"></app-icon>
-                  </button>
-                  <button 
-                    type="button" 
-                    class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
-                    (click)="cancelPaidEdit(item.slNo)" 
-                    title="Cancel">
-                    <app-icon name="x" [size]="12"></app-icon>
-                  </button>
+
+                  <!-- Edit Mode -->
+                  <div *ngIf="isCostPaidEditing(item.slNo)" class="cost-paid-grid">
+                    <div class="input-group input-group-sm cost-input-group cost-paid-input-group">
+                      <span class="input-group-text px-1.5 py-0 fs-9 border-end-0">₹</span>
+                      <input 
+                        type="number" 
+                        min="0"
+                        step="any"
+                        class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
+                        [ngModel]="costEditDrafts[item.slNo]" 
+                        (ngModelChange)="onCostDraftChange(item.slNo, $event)"
+                        (keydown.enter)="saveCostPaidEdit(item)"
+                        (keydown.escape)="cancelCostPaidEdit(item.slNo)"
+                        placeholder="0">
+                    </div>
+                    <div class="input-group input-group-sm cost-input-group cost-paid-input-group">
+                      <span class="input-group-text px-1.5 py-0 fs-9 border-end-0">₹</span>
+                      <input 
+                        type="number" 
+                        min="0"
+                        step="any"
+                        class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
+                        [ngModel]="paidEditDrafts[item.slNo]" 
+                        (ngModelChange)="onPaidDraftChange(item.slNo, $event)"
+                        (keydown.enter)="saveCostPaidEdit(item)"
+                        (keydown.escape)="cancelCostPaidEdit(item.slNo)"
+                        placeholder="0">
+                    </div>
+                    <div class="input-group input-group-sm cost-input-group cost-paid-input-group">
+                      <span class="input-group-text px-1.5 py-0 fs-9 border-end-0">₹</span>
+                      <input 
+                        type="number" 
+                        min="0"
+                        step="any"
+                        class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end" 
+                        [ngModel]="pendingEditDrafts[item.slNo]" 
+                        (ngModelChange)="onPendingDraftChange(item.slNo, $event)"
+                        (keydown.enter)="saveCostPaidEdit(item)"
+                        (keydown.escape)="cancelCostPaidEdit(item.slNo)"
+                        placeholder="0">
+                    </div>
+                    <div class="cost-paid-actions">
+                      <button 
+                        type="button" 
+                        class="btn btn-xs btn-success d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
+                        (click)="saveCostPaidEdit(item)" 
+                        [disabled]="isSavingCostPaid(item.slNo)" 
+                        title="Save Customer Cost, Paid & Pending">
+                        <span *ngIf="isSavingCostPaid(item.slNo)" class="spinner-border spinner-border-sm" role="status"></span>
+                        <app-icon *ngIf="!isSavingCostPaid(item.slNo)" name="check" [size]="12"></app-icon>
+                      </button>
+                      <button 
+                        type="button" 
+                        class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
+                        (click)="cancelCostPaidEdit(item.slNo)" 
+                        title="Cancel">
+                        <app-icon name="x" [size]="12"></app-icon>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </td>
 
@@ -602,14 +598,16 @@
           <td *ngIf="summaryService.showNetMeterColumn()" class="tfoot-col-netmeter-edit text-end fw-bold text-nowrap fs-8">
             {{ fmtCurr(summaryService.totals().meter) }}
           </td>
-          <td class="tfoot-col-custcost text-end fw-bold text-nowrap fs-8">
-            {{ fmtCurr(summaryService.totals().turnover) }}
-          </td>
-          <td class="tfoot-col-pending text-end fw-bold text-nowrap fs-8 text-danger">
+          <td *ngIf="!isColumnVisible('payments')" class="tfoot-col-pending text-end fw-bold text-nowrap fs-8 text-danger">
             {{ fmtCurr(summaryService.totals().unpaid) }}
           </td>
-          <td *ngIf="isColumnVisible('payments')" class="tfoot-col-paid text-end fw-bold text-nowrap fs-8 text-success">
-            {{ fmtCurr(summaryService.totals().paid) }}
+          <td *ngIf="isColumnVisible('payments')" class="tfoot-col-cost-paid text-end fw-bold text-nowrap fs-8">
+            <div class="cost-paid-grid cost-paid-footer-grid">
+              <span class="text-dark">{{ fmtCurr(summaryService.totals().turnover) }}</span>
+              <span class="text-success">{{ fmtCurr(summaryService.totals().paid) }}</span>
+              <span class="text-danger">{{ fmtCurr(summaryService.totals().unpaid) }}</span>
+              <span></span>
+            </div>
           </td>
           <td *ngIf="isColumnVisible('setDetails')" class="tfoot-col-pvmodule text-center fs-8">-</td>
           <td *ngIf="isColumnVisible('setDetails')" class="tfoot-col-inverter text-center fs-8">-</td>

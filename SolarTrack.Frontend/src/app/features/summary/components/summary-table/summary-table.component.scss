@@ -482,12 +482,51 @@ tr.row-workflow-active .mw-workflow-btn {
   }
 }
 
-/* Customer Cost, Pending & Paid Columns */
+/* Customer Cost, Pending & Combined Cost/Paid Columns */
 .th-col-custcost, .td-col-custcost, .tfoot-col-custcost,
 .th-col-pending, .td-col-pending, .tfoot-col-pending,
 .th-col-paid, .td-col-paid, .tfoot-col-paid {
   min-width: 145px !important;
   text-align: right !important;
+}
+
+.th-col-cost-paid, .td-col-cost-paid, .tfoot-col-cost-paid {
+  min-width: 440px !important;
+  text-align: right !important;
+}
+
+.cost-paid-grid {
+  display: grid;
+  grid-template-columns: 112px 112px 112px 58px;
+  gap: 8px;
+  align-items: center;
+  justify-content: end;
+}
+
+.cost-paid-header-grid,
+.cost-paid-footer-grid {
+  padding: 0 7px;
+}
+
+.cost-paid-box {
+  display: inline-block;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 3px 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &.is-editing {
+    background-color: #fff7ed;
+    border-color: #fdba74;
+  }
+}
+
+.cost-paid-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 /* Set Details (Panel & Inverter) and Broker Columns */
@@ -528,6 +567,22 @@ tr.row-workflow-active .mw-workflow-btn {
 .cost-input-group {
   height: 28px;
   width: 110px;
+  flex-wrap: nowrap !important;
+
+  &.cost-paid-input-group {
+    width: 112px;
+
+    .input-group-text,
+    input {
+      background-color: #ffffff;
+    }
+
+    input {
+      min-width: 0;
+      width: 1% !important;
+      flex: 1 1 auto;
+    }
+  }
 
   .input-group-text {
     padding: 0 6px;
