@@ -482,11 +482,19 @@ tr.row-workflow-active .mw-workflow-btn {
   }
 }
 
-/* Customer Cost, Pending & Combined Cost/Paid Columns */
-.th-col-custcost, .td-col-custcost, .tfoot-col-custcost,
-.th-col-pending, .td-col-pending, .tfoot-col-pending,
+/* Customer Cost, Pending & Paid Columns */
+.th-col-custcost, .td-col-custcost, .tfoot-col-custcost {
+  min-width: 265px !important;
+  text-align: right !important;
+}
+
+.th-col-pending, .td-col-pending, .tfoot-col-pending {
+  min-width: 135px !important;
+  text-align: right !important;
+}
+
 .th-col-paid, .td-col-paid, .tfoot-col-paid {
-  min-width: 145px !important;
+  min-width: 185px !important;
   text-align: right !important;
 }
 

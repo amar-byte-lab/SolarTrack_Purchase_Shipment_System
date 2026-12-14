@@ -1,0 +1,215 @@
+<div *ngIf="isOpen" class="modal-backdrop fade show" (click)="onClose()"></div>
+
+<div
+  *ngIf="isOpen"
+  class="modal d-block"
+  tabindex="-1"
+  role="dialog"
+  aria-modal="true"
+  (click)="onBackdropClick($event)">
+  <div class="modal-dialog modal-dialog-centered modal-lg ph-dialog">
+    <div class="modal-content ph-card-box bg-white shadow-lg overflow-hidden border-0" (click)="$event.stopPropagation()">
+
+      <!-- Header -->
+      <div class="modal-header px-3.5 py-2.5 bg-light border-bottom d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2.5">
+          <div class="ph-header-icon d-flex align-items-center justify-content-center rounded-2 bg-success-subtle text-success">
+            <app-icon name="history" [size]="18" [strokeWidth]="2.2"></app-icon>
+          </div>
+          <div>
+            <h6 class="modal-title mb-0 fw-bold text-dark text-uppercase fs-7">
+              Payment History — {{ customerName }}
+            </h6>
+            <div class="text-muted fs-9 mt-0.5">
+              <span><strong>Consumer No:</strong> {{ consumerNo }}</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn-close fs-9" aria-label="Close" (click)="onClose()"></button>
+      </div>
+
+      <!-- Financial Summary Strip -->
+      <div class="px-3.5 py-2 bg-white border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3 flex-wrap fs-8">
+          <span class="px-2 py-1 rounded bg-light border">
+            <span class="text-muted me-1">Customer Cost:</span>
+            <strong class="text-dark font-monospace">{{ fmtCurr(customerCost) }}</strong>
+          </span>
+          <span class="px-2 py-1 rounded bg-success-subtle border border-success-subtle">
+            <span class="text-success-emphasis me-1">Paid:</span>
+            <strong class="text-success font-monospace">{{ fmtCurr(totalPaid) }}</strong>
+          </span>
+          <span class="px-2 py-1 rounded border" [ngClass]="pendingAmount > 0 ? 'bg-danger-subtle border-danger-subtle' : 'bg-success-subtle border-success-subtle'">
+            <span class="me-1" [ngClass]="pendingAmount > 0 ? 'text-danger-emphasis' : 'text-success-emphasis'">Pending:</span>
+            <strong class="font-monospace" [ngClass]="pendingAmount > 0 ? 'text-danger' : 'text-success'">{{ fmtCurr(pendingAmount) }}</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="modal-body p-3.5 bg-light-subtle ph-modal-body overflow-auto">
+
+        <!-- Add New Payment Form -->
+        <div class="card border rounded-2 bg-white shadow-xs mb-3">
+          <div class="card-body p-2.5">
+            <div class="fw-bold fs-8 text-dark mb-2">Add Payment Entry</div>
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-sm-3">
+                <label class="form-label fs-9 text-muted mb-1">Date</label>
+                <input type="date" class="form-control form-control-sm fs-8 font-monospace" [(ngModel)]="newDate">
+              </div>
+              <div class="col-12 col-sm-3">
+                <label class="form-label fs-9 text-muted mb-1">Amount (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  class="form-control form-control-sm fs-8 font-monospace text-end"
+                  [(ngModel)]="newAmount"
+                  (keydown.enter)="addPayment()"
+                  placeholder="0">
+              </div>
+              <div class="col-12 col-sm-4">
+                <label class="form-label fs-9 text-muted mb-1">Remark</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm fs-8"
+                  [(ngModel)]="newRemark"
+                  (keydown.enter)="addPayment()"
+                  placeholder="Optional remark...">
+              </div>
+              <div class="col-12 col-sm-2 d-grid">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-success d-inline-flex align-items-center justify-content-center gap-1 fs-8"
+                  (click)="addPayment()"
+                  [disabled]="isAdding">
+                  <span *ngIf="isAdding" class="spinner-border spinner-border-sm" role="status"></span>
+                  <app-icon *ngIf="!isAdding" name="plus" [size]="13"></app-icon>
+                  <span>Add</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Existing Transactions Table -->
+        <div class="card border rounded-2 bg-white shadow-xs overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 align-middle">
+              <thead class="table-light">
+                <tr class="fs-9 text-uppercase text-muted">
+                  <th class="ps-3">Date</th>
+                  <th class="text-end">Amount</th>
+                  <th>Remark</th>
+                  <th class="text-center pe-3" style="width: 100px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngIf="txns.length === 0">
+                  <td colspan="4" class="text-center py-4 text-muted fs-8">
+                    No payment transactions recorded yet.
+                    <div *ngIf="totalPaid > 0" class="fs-9 text-warning-emphasis mt-1">
+                      Note: Legacy paid total of {{ fmtCurr(totalPaid) }} exists without transaction entries.
+                    </div>
+                  </td>
+                </tr>
+
+                <tr *ngFor="let t of txns" class="fs-8">
+                  <!-- Date -->
+                  <td class="ps-3 text-nowrap">
+                    <ng-container *ngIf="editingTxnId !== t.TxnID">{{ formatDisplayDate(t.TxnDate) }}</ng-container>
+                    <input
+                      *ngIf="editingTxnId === t.TxnID"
+                      type="date"
+                      class="form-control form-control-xs fs-8 font-monospace"
+                      [(ngModel)]="editDate">
+                  </td>
+
+                  <!-- Amount -->
+                  <td class="text-end text-nowrap font-monospace fw-semibold text-success">
+                    <ng-container *ngIf="editingTxnId !== t.TxnID">{{ fmtCurr(t.Amount) }}</ng-container>
+                    <input
+                      *ngIf="editingTxnId === t.TxnID"
+                      type="number"
+                      min="0"
+                      step="any"
+                      class="form-control form-control-xs fs-8 font-monospace text-end ms-auto"
+                      style="width: 115px;"
+                      [(ngModel)]="editAmount"
+                      (keydown.enter)="saveEditTxn(t)"
+                      (keydown.escape)="cancelEditTxn()">
+                  </td>
+
+                  <!-- Remark -->
+                  <td>
+                    <ng-container *ngIf="editingTxnId !== t.TxnID">
+                      <span class="text-secondary">{{ t.Remark || '—' }}</span>
+                    </ng-container>
+                    <input
+                      *ngIf="editingTxnId === t.TxnID"
+                      type="text"
+                      class="form-control form-control-xs fs-8"
+                      [(ngModel)]="editRemark"
+                      (keydown.enter)="saveEditTxn(t)"
+                      (keydown.escape)="cancelEditTxn()"
+                      placeholder="Remark...">
+                  </td>
+
+                  <!-- Actions -->
+                  <td class="text-center pe-3 text-nowrap">
+                    <div *ngIf="editingTxnId !== t.TxnID" class="d-inline-flex align-items-center gap-1">
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-primary p-1 lh-1"
+                        (click)="startEditTxn(t)"
+                        [disabled]="savingTxnId === t.TxnID"
+                        title="Edit Transaction">
+                        <app-icon name="edit" [size]="12"></app-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-danger p-1 lh-1"
+                        (click)="deleteTxn(t)"
+                        [disabled]="savingTxnId === t.TxnID"
+                        title="Delete Transaction">
+                        <app-icon name="trash" [size]="12"></app-icon>
+                      </button>
+                    </div>
+
+                    <div *ngIf="editingTxnId === t.TxnID" class="d-inline-flex align-items-center gap-1">
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-success p-1 lh-1"
+                        (click)="saveEditTxn(t)"
+                        [disabled]="savingTxnId === t.TxnID"
+                        title="Save">
+                        <span *ngIf="savingTxnId === t.TxnID" class="spinner-border spinner-border-sm" role="status"></span>
+                        <app-icon *ngIf="savingTxnId !== t.TxnID" name="check" [size]="12"></app-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-secondary p-1 lh-1"
+                        (click)="cancelEditTxn()"
+                        title="Cancel">
+                        <app-icon name="x" [size]="12"></app-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer px-3 py-2 bg-light border-top d-flex align-items-center justify-content-end">
+        <button type="button" class="btn btn-sm btn-secondary px-3 py-1 fs-8" (click)="onClose()">
+          Close
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

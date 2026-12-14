@@ -10,13 +10,14 @@ import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog
 import { CustomerModalComponent } from '../../../../shared/components/customer-modal/customer-modal.component';
 import { WorkflowModalComponent } from '../../../../shared/components/workflow-modal/workflow-modal.component';
 import { CustomerHistoryModalComponent } from '../../../../shared/components/customer-history-modal/customer-history-modal.component';
+import { PaymentHistoryModalComponent } from '../../../../shared/components/payment-history-modal/payment-history-modal.component';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { InstallmentRow, SummaryTableRow, SummaryGroup } from '../../../../core/models/summary.model';
 
 @Component({
   selector: 'app-summary-table',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomerModalComponent, WorkflowModalComponent, CustomerHistoryModalComponent, IconComponent],
+  imports: [CommonModule, FormsModule, CustomerModalComponent, WorkflowModalComponent, CustomerHistoryModalComponent, PaymentHistoryModalComponent, IconComponent],
   templateUrl: './summary-table.component.html',
   styleUrls: ['./summary-table.component.scss']
 })
@@ -62,12 +63,10 @@ export class SummaryTableComponent {
   statusEditDrafts: { [slNo: number]: string } = {};
   savingStatusSlNos = signal<Set<number>>(new Set());
 
-  // Unified Customer Cost, Paid & Pending column state
-  editingCostPaidSlNo = signal<number | null>(null);
-  costEditDrafts: { [slNo: number]: number | string } = {};
-  paidEditDrafts: { [slNo: number]: number | string } = {};
-  pendingEditDrafts: { [slNo: number]: number | string } = {};
-  savingCostPaidSlNos = signal<Set<number>>(new Set());
+  // Customer Cost + Amount Input column state (single tick icon to save both)
+  costInputDrafts: { [slNo: number]: number | string } = {};
+  amountInputDrafts: { [slNo: number]: number | string } = {};
+  savingCostAmountSlNos = signal<Set<number>>(new Set());
 
   // Set Details (Panel Name & Inverter Name) column state
   editingPanelSlNo = signal<number | null>(null);
@@ -110,6 +109,30 @@ export class SummaryTableComponent {
   // Customer Status & Payment History Modal State
   isHistoryModalOpen = false;
   selectedRowForHistory: SummaryTableRow | null = null;
+
+  // Payment History Edit Modal State (opened from Paid column edit icon)
+  isPaymentHistoryModalOpen = false;
+  selectedRowForPaymentHistory: SummaryTableRow | null = null;
+
+  openPaymentHistory(item: SummaryTableRow): void {
+    this.selectedRowForPaymentHistory = item;
+    this.isPaymentHistoryModalOpen = true;
+  }
+
+  closePaymentHistory(): void {
+    this.isPaymentHistoryModalOpen = false;
+    this.selectedRowForPaymentHistory = null;
+  }
+
+  onPaymentHistoryUpdated(): void {
+    if (this.selectedRowForPaymentHistory) {
+      const slNo = this.selectedRowForPaymentHistory.slNo;
+      const updated = this.summaryService.filteredRows().find(r => r.slNo === slNo);
+      if (updated) {
+        this.selectedRowForPaymentHistory = updated;
+      }
+    }
+  }
 
   openCustomerHistory(item: SummaryTableRow): void {
     this.selectedRowForHistory = item;
@@ -211,13 +234,13 @@ export class SummaryTableComponent {
   }
 
   get visibleColumnsCount(): number {
-    let count = 1; // Customer: Status is always visible
+    let count = 2; // SL. + Customer: Status are always visible
     if (this.isColumnVisible('status')) count += 2; // Delayed from Login Date (Days), StatusEdit
     if (this.summaryService.showNetMeterColumn()) count += 1;
-    count += 1; // Either standalone Pending OR combined Customer Cost / Paid / Pending
+    if (this.isColumnVisible('payments')) count += 1; // Customer Cost (visible when Payment is checked)
+    count += 1; // Paid / Pending (always visible)
     if (this.isColumnVisible('setDetails')) count += 2; // Panel Name, Inverter Name
     if (this.isColumnVisible('brokerName')) count += 1; // Broker Name
-    if (this.authService.isAdmin()) count += 1;
     return count;
   }
 
@@ -285,81 +308,61 @@ export class SummaryTableComponent {
     });
   }
 
-  // Unified Customer Cost & Paid Edit helpers
-  isCostPaidEditing(slNo: number): boolean {
-    return this.editingCostPaidSlNo() === slNo;
-  }
-
-  isSavingCostPaid(slNo: number): boolean {
-    return this.savingCostPaidSlNos().has(slNo);
-  }
-
-  startCostPaidEdit(item: SummaryTableRow): void {
-    this.costEditDrafts[item.slNo] = item.fin.turnover;
-    this.paidEditDrafts[item.slNo] = item.fin.paid;
-    this.pendingEditDrafts[item.slNo] = item.fin.unpaid;
-    this.editingCostPaidSlNo.set(item.slNo);
-  }
-
-  cancelCostPaidEdit(slNo: number): void {
-    delete this.costEditDrafts[slNo];
-    delete this.paidEditDrafts[slNo];
-    delete this.pendingEditDrafts[slNo];
-    if (this.editingCostPaidSlNo() === slNo) {
-      this.editingCostPaidSlNo.set(null);
+  // Customer Cost + Amount Input helpers
+  getCostInputValue(item: SummaryTableRow): number | string {
+    if (Object.prototype.hasOwnProperty.call(this.costInputDrafts, item.slNo)) {
+      return this.costInputDrafts[item.slNo];
     }
+    return item.fin.turnover;
   }
 
-  onCostDraftChange(slNo: number, val: number | string): void {
-    this.costEditDrafts[slNo] = val;
-    const cost = (val === '' || val === null || val === undefined) ? 0 : Number(val);
-    const rawPaid = this.paidEditDrafts[slNo];
-    const paid = (rawPaid === '' || rawPaid === null || rawPaid === undefined) ? 0 : Number(rawPaid);
-    if (!isNaN(cost) && !isNaN(paid)) {
-      this.pendingEditDrafts[slNo] = Math.max(0, Math.round((cost - paid) * 100) / 100);
-    }
+  onCostInputChange(slNo: number, val: number | string): void {
+    this.costInputDrafts[slNo] = val;
   }
 
-  onPaidDraftChange(slNo: number, val: number | string): void {
-    this.paidEditDrafts[slNo] = val;
-    const rawCost = this.costEditDrafts[slNo];
+  onAmountInputChange(slNo: number, val: number | string): void {
+    this.amountInputDrafts[slNo] = val;
+  }
+
+  getLivePending(item: SummaryTableRow): number {
+    const hasCostDraft = Object.prototype.hasOwnProperty.call(this.costInputDrafts, item.slNo);
+    const rawCost = hasCostDraft ? this.costInputDrafts[item.slNo] : item.fin.turnover;
     const cost = (rawCost === '' || rawCost === null || rawCost === undefined) ? 0 : Number(rawCost);
-    const paid = (val === '' || val === null || val === undefined) ? 0 : Number(val);
-    if (!isNaN(cost) && !isNaN(paid)) {
-      this.pendingEditDrafts[slNo] = Math.max(0, Math.round((cost - paid) * 100) / 100);
-    }
+
+    const rawAmt = this.amountInputDrafts[item.slNo];
+    const addedAmt = (rawAmt === '' || rawAmt === null || rawAmt === undefined) ? 0 : Number(rawAmt);
+
+    const effectiveCost = isNaN(cost) ? Number(item.fin.turnover || 0) : cost;
+    const effectiveAdded = isNaN(addedAmt) ? 0 : addedAmt;
+    return Math.max(0, Math.round((effectiveCost - (Number(item.fin.paid || 0) + effectiveAdded)) * 100) / 100);
   }
 
-  onPendingDraftChange(slNo: number, val: number | string): void {
-    this.pendingEditDrafts[slNo] = val;
-    const rawCost = this.costEditDrafts[slNo];
-    const cost = (rawCost === '' || rawCost === null || rawCost === undefined) ? 0 : Number(rawCost);
-    const pending = (val === '' || val === null || val === undefined) ? 0 : Number(val);
-    if (!isNaN(cost) && !isNaN(pending)) {
-      this.paidEditDrafts[slNo] = Math.max(0, Math.round((cost - pending) * 100) / 100);
-    }
+  isSavingCostAmount(slNo: number): boolean {
+    return this.savingCostAmountSlNos().has(slNo);
   }
 
-  saveCostPaidEdit(item: SummaryTableRow): void {
+  saveCostAndAmount(item: SummaryTableRow): void {
     const slNo = item.slNo;
-    const rawCost = this.costEditDrafts[slNo];
+    if (this.isSavingCostAmount(slNo)) return;
+
+    const rawCost = this.getCostInputValue(item);
     const newCost = (rawCost === '' || rawCost === null || rawCost === undefined) ? 0 : Number(rawCost);
     if (isNaN(newCost) || newCost < 0) {
-      this.toastService.warning('Please enter a valid cost amount.');
+      this.toastService.warning('Please enter a valid Customer Cost amount.');
       return;
     }
 
-    const rawPaid = this.paidEditDrafts[slNo];
-    const newPaid = (rawPaid === '' || rawPaid === null || rawPaid === undefined) ? 0 : Number(rawPaid);
-    if (isNaN(newPaid) || newPaid < 0) {
-      this.toastService.warning('Please enter a valid paid amount.');
+    const rawAmt = this.amountInputDrafts[slNo];
+    const addedAmount = (rawAmt === '' || rawAmt === null || rawAmt === undefined) ? 0 : Number(rawAmt);
+    if (isNaN(addedAmount) || addedAmount < 0) {
+      this.toastService.warning('Please enter a valid payment amount.');
       return;
     }
 
     const costChanged = newCost !== Number(item.fin.turnover || 0);
-    const paidChanged = newPaid !== Number(item.fin.paid || 0);
-    if (!costChanged && !paidChanged) {
-      this.cancelCostPaidEdit(slNo);
+    const hasAddedAmount = addedAmount > 0;
+    if (!costChanged && !hasAddedAmount) {
+      this.toastService.info('No changes to save.');
       return;
     }
 
@@ -368,41 +371,42 @@ export class SummaryTableComponent {
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     const today = `${year}-${month}-${day}`;
-    const dateStr = `${day}-${month}-${year}`;
 
-    const currentSaving = new Set(this.savingCostPaidSlNos());
+    const currentSaving = new Set(this.savingCostAmountSlNos());
     currentSaving.add(slNo);
-    this.savingCostPaidSlNos.set(currentSaving);
+    this.savingCostAmountSlNos.set(currentSaving);
 
-    const save$ = (costChanged && paidChanged)
+    const save$ = (costChanged && hasAddedAmount)
       ? this.summaryService.saveCustomerCost(slNo, newCost).pipe(
-          switchMap(() => this.summaryService.updateCustomerPaidTotal(slNo, newPaid, today))
+          switchMap(() => this.summaryService.addCustomerPaymentTxn(slNo, addedAmount, today, 'Customer Payment (Summary)'))
         )
       : costChanged
         ? this.summaryService.saveCustomerCost(slNo, newCost)
-        : this.summaryService.updateCustomerPaidTotal(slNo, newPaid, today);
+        : this.summaryService.addCustomerPaymentTxn(slNo, addedAmount, today, 'Customer Payment (Summary)');
 
     save$.subscribe({
       next: () => {
-        const saving = new Set(this.savingCostPaidSlNos());
+        const saving = new Set(this.savingCostAmountSlNos());
         saving.delete(slNo);
-        this.savingCostPaidSlNos.set(saving);
+        this.savingCostAmountSlNos.set(saving);
 
-        this.cancelCostPaidEdit(slNo);
-        if (costChanged && paidChanged) {
-          this.toastService.success(`Customer Cost (${this.fmtCurr(newCost)}) & Paid (${this.fmtCurr(newPaid)}) updated with date (${dateStr}) successfully!`);
+        delete this.costInputDrafts[slNo];
+        delete this.amountInputDrafts[slNo];
+
+        if (costChanged && hasAddedAmount) {
+          this.toastService.success(`Customer Cost (${this.fmtCurr(newCost)}) & Payment (${this.fmtCurr(addedAmount)}) saved!`);
         } else if (costChanged) {
-          this.toastService.success(`Customer Cost updated to ${this.fmtCurr(newCost)} with date (${dateStr}) successfully!`);
+          this.toastService.success(`Customer Cost updated to ${this.fmtCurr(newCost)}!`);
         } else {
-          this.toastService.success(`Paid amount updated to ${this.fmtCurr(newPaid)} with date (${dateStr}) successfully!`);
+          this.toastService.success(`Payment of ${this.fmtCurr(addedAmount)} saved!`);
         }
         this.summaryService.loadAllData().subscribe();
       },
       error: (err) => {
-        const saving = new Set(this.savingCostPaidSlNos());
+        const saving = new Set(this.savingCostAmountSlNos());
         saving.delete(slNo);
-        this.savingCostPaidSlNos.set(saving);
-        this.toastService.error('Error updating Customer Cost / Paid: ' + (err.message || 'Server error'));
+        this.savingCostAmountSlNos.set(saving);
+        this.toastService.error('Error saving Customer Cost / Payment: ' + (err.message || 'Server error'));
       }
     });
   }
@@ -764,14 +768,13 @@ export class SummaryTableComponent {
       visibleCols.push({ key: 'netmeter', label: 'NetMeter' });
     }
 
-    visibleCols.push({ key: 'pendingAmount', label: 'Pending' });
-
     if (this.isColumnVisible('payments')) {
-      visibleCols.push(
-        { key: 'customerCost', label: 'Customer Cost' },
-        { key: 'paidAmount', label: 'Paid' }
-      );
+      visibleCols.push({ key: 'customerCost', label: 'Customer Cost' });
     }
+    visibleCols.push(
+      { key: 'paidAmount', label: 'Paid' },
+      { key: 'pendingAmount', label: 'Pending' }
+    );
 
     if (this.isColumnVisible('setDetails')) {
       visibleCols.push(

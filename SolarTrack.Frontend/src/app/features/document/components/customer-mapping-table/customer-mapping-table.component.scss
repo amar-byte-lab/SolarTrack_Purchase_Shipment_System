@@ -5,7 +5,53 @@
 .mapping-table-wrap {
   max-height: calc(100vh - 280px);
   max-height: calc(100dvh - 260px);
-  overflow-y: auto;
+  overflow: auto;
+}
+
+.mapping-col-chk {
+  position: sticky;
+  left: 0;
+  width: 40px;
+  min-width: 40px;
+  z-index: 3;
+  background-color: #ffffff;
+}
+
+thead th.mapping-col-chk {
+  z-index: 10;
+  background-color: #f8fafc;
+}
+
+.mapping-col-sl {
+  position: sticky;
+  left: 0;
+  width: 45px;
+  min-width: 45px;
+  border-right: 1px solid #e2e8f0 !important;
+
+  &.has-checkbox {
+    left: 40px;
+  }
+}
+
+thead th.mapping-col-sl {
+  z-index: 10;
+  background-color: #f8fafc;
+}
+
+tbody td.mapping-col-sl {
+  z-index: 3;
+  background-color: #ffffff;
+}
+
+tbody tr.table-light-warning td.mapping-col-sl,
+tbody tr.table-light-warning td.mapping-col-chk {
+  background-color: #fefce8 !important;
+}
+
+tbody tr:hover td.mapping-col-sl,
+tbody tr:hover td.mapping-col-chk {
+  background-color: #f8fafc;
 }
 
 @media (max-height: 768px) and (min-width: 769px) {

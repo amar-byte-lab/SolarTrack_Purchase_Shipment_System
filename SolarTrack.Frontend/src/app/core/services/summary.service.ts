@@ -26,7 +26,7 @@ import { AuthService } from './auth.service';
 import { RolePermissionService } from './role-permission.service';
 
 export const DEFAULT_SUMMARY_COLUMNS: SummaryColumn[] = [
-  { key: 'payments', label: 'Paid', visible: false },
+  { key: 'payments', label: 'Payment', visible: false },
   { key: 'status', label: 'Status', visible: false },
   { key: 'setDetails', label: 'Set Details', visible: false },
   { key: 'brokerName', label: 'Broker Name', visible: false }
@@ -1319,17 +1319,64 @@ export class SummaryService {
     };
 
     return this.http.post('/api/insert?table=installment_txns', txnPayload).pipe(
-      map(() => {
-        // Sync total on installment row
-        const existingTxns = this.getTxnsForCustomer(slNo);
-        const currentSum = existingTxns.reduce((s, t) => s + (Number(t.Amount) || 0), 0) + amount;
+      tap(() => {
+        this.rawTxnsSignal.update(all => [...all, txnPayload]);
+      }),
+      switchMap(() => {
+        const currentSum = this.getTxnsForCustomer(slNo).reduce((s, t) => s + (Number(t.Amount) || 0), 0);
         const cust = this.rawInstallmentsSignal().find(r => Number(r.SlNo) === Number(slNo));
         const currentPrice = Number(cust?.CommittedPrice) || 0;
         const patch: Partial<InstallmentRow> = { Total: currentSum };
         if (currentSum > currentPrice) {
           patch.CommittedPrice = currentSum;
         }
-        return this.updateCustomer(slNo, patch).subscribe();
+        return this.updateCustomer(slNo, patch).pipe(
+          tap(() => this.patchRawInstallment(slNo, patch))
+        );
+      })
+    );
+  }
+
+  // Update an individual customer payment transaction and sync total
+  updateCustomerPaymentTxn(txnId: string, slNo: number, amount: number, date: string, remark: string): Observable<any> {
+    const payload = {
+      Amount: amount,
+      TxnDate: date,
+      Remark: remark
+    };
+    return this.http.post(`/api/update?table=installment_txns&matchField=TxnID&matchValue=${encodeURIComponent(txnId)}`, payload).pipe(
+      tap(() => {
+        this.rawTxnsSignal.update(all =>
+          all.map(t => t.TxnID === txnId ? { ...t, Amount: amount, TxnDate: date, Remark: remark } : t)
+        );
+      }),
+      switchMap(() => {
+        const currentSum = this.getTxnsForCustomer(slNo).reduce((s, t) => s + (Number(t.Amount) || 0), 0);
+        const cust = this.rawInstallmentsSignal().find(r => Number(r.SlNo) === Number(slNo));
+        const currentPrice = Number(cust?.CommittedPrice) || 0;
+        const patch: Partial<InstallmentRow> = { Total: currentSum };
+        if (currentSum > currentPrice) {
+          patch.CommittedPrice = currentSum;
+        }
+        return this.updateCustomer(slNo, patch).pipe(
+          tap(() => this.patchRawInstallment(slNo, patch))
+        );
+      })
+    );
+  }
+
+  // Delete an individual customer payment transaction and sync total
+  deleteCustomerPaymentTxn(txnId: string, slNo: number): Observable<any> {
+    return this.http.post(`/api/delete?table=installment_txns&matchField=TxnID&matchValue=${encodeURIComponent(txnId)}`, {}).pipe(
+      tap(() => {
+        this.rawTxnsSignal.update(all => all.filter(t => t.TxnID !== txnId));
+      }),
+      switchMap(() => {
+        const currentSum = this.getTxnsForCustomer(slNo).reduce((s, t) => s + (Number(t.Amount) || 0), 0);
+        const patch: Partial<InstallmentRow> = { Total: currentSum };
+        return this.updateCustomer(slNo, patch).pipe(
+          tap(() => this.patchRawInstallment(slNo, patch))
+        );
       })
     );
   }

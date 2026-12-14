@@ -2,14 +2,14 @@
   <table class="table table-sm table-hover align-middle mb-0 fs-8">
     <thead class="table-light sticky-top">
       <tr>
-        <th *ngIf="showCheckbox" class="text-center" style="width: 40px;">
+        <th *ngIf="showCheckbox" class="text-center mapping-col-chk" style="width: 40px;">
           <input 
             type="checkbox" 
             [checked]="selectAll" 
             (change)="toggleSelectAll($event)"
             title="Select / Deselect all">
         </th>
-        <th class="text-center" style="width: 45px;">SL.</th>
+        <th class="text-center mapping-col-sl" [class.has-checkbox]="showCheckbox" style="width: 45px;">SL.</th>
         <th>Consumer Name</th>
         <th *ngIf="!hideConsumerAndApplNo">Consumer No</th>
         <th *ngIf="!hideConsumerAndApplNo">Appl. Number</th>
@@ -25,7 +25,7 @@
     <tbody>
       <tr *ngFor="let c of customers; let i = index" [class.table-light-warning]="c._isDirty">
         <!-- Checkbox Column -->
-        <td *ngIf="showCheckbox" class="text-center">
+        <td *ngIf="showCheckbox" class="text-center mapping-col-chk">
           <input 
             *ngIf="!c.IsDuplicate" 
             type="checkbox" 
@@ -34,7 +34,7 @@
         </td>
 
         <!-- SL. -->
-        <td class="text-center font-monospace">{{ c.SlNo || (i + 1) }}</td>
+        <td class="text-center font-monospace mapping-col-sl" [class.has-checkbox]="showCheckbox">{{ c.SlNo || (i + 1) }}</td>
 
         <!-- Consumer Name -->
         <td class="fw-semibold text-dark text-nowrap cursor-pointer" 

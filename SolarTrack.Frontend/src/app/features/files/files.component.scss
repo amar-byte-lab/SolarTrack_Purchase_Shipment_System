@@ -75,6 +75,29 @@
   td {
     padding: 8px 14px;
     vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  .files-col-sl {
+    position: sticky;
+    left: 0;
+    width: 45px;
+    min-width: 45px;
+    border-right: 1px solid #e2e8f0;
+  }
+
+  thead th.files-col-sl {
+    z-index: 10;
+    background: #f8fafc;
+  }
+
+  tbody td.files-col-sl {
+    z-index: 3;
+    background: #ffffff;
+  }
+
+  tbody tr:hover td.files-col-sl {
+    background: #f8fafc;
   }
 }
 
