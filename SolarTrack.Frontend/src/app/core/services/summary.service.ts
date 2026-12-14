@@ -1472,6 +1472,39 @@ export class SummaryService {
     );
   }
 
+  logActivity(entry: {
+    page: string;
+    table: string;
+    action: 'INSERT' | 'UPDATE' | 'DELETE';
+    recordId?: string | number;
+    customerName?: string;
+    consumerNo?: string;
+    changes: ActivityChange[];
+  }): void {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const currentUser = this.authService.currentUser();
+
+    const logItem: ActivityLogItem = {
+      id: `act_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      timestamp: now.toISOString(),
+      date: today,
+      time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+      page: entry.page,
+      table: entry.table,
+      action: entry.action,
+      user: currentUser?.username || 'Admin',
+      userRole: currentUser?.role || 'Admin',
+      recordId: entry.recordId,
+      customerName: entry.customerName || entry.page,
+      consumerNo: entry.consumerNo || '',
+      changes: entry.changes
+    };
+
+    this.rawActivityLogsSignal.update(logs => [logItem, ...logs]);
+    this.http.post('/api/activity-logs', logItem).subscribe({ error: () => {} });
+  }
+
   // Undo transaction handler
   undoActivity(act: ActivityLogItem): Observable<any> {
     try {

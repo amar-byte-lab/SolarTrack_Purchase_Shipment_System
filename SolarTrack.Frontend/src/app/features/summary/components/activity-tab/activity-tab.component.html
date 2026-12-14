@@ -110,6 +110,8 @@
       [class.stage-tag-1]="s.key === 'Summary'"
       [class.stage-tag-8]="s.key === 'Ledger'"
       [class.stage-tag-4]="s.key === 'Shipment'"
+      [class.stage-tag-5]="s.key === 'Cost Analysis'"
+      [class.stage-tag-7]="s.key === 'Settings'"
       [class.active]="s.active"
       (click)="setSource(s.key)"
       [title]="'Filter by Source: ' + s.label">
@@ -134,7 +136,7 @@
   <div *ngIf="filteredLogs().length === 0" class="text-center py-5 text-muted fs-8">
     <app-icon name="info" [size]="36" [strokeWidth]="1.5" customClass="text-secondary opacity-50 mb-2"></app-icon>
     <div class="fw-semibold fs-7 text-dark mb-1">No database transactions found for selected range</div>
-    <div class="fs-8 text-muted">Any updates, payments, stages, or changes on Summary and Ledger pages will appear here.</div>
+    <div class="fs-8 text-muted">Any updates, payments, stages, or changes on Summary, Ledger, Cost Analysis, and Settings pages will appear here.</div>
   </div>
 
   <div class="activity-timeline" *ngIf="filteredLogs().length > 0">
@@ -158,9 +160,19 @@
               Ledger
             </span>
             <span 
-              *ngIf="act.page !== 'Shipment' && act.page !== 'Ledger'" 
+              *ngIf="act.page === 'Cost Analysis'" 
+              class="badge bg-info-subtle text-info-emphasis border border-info-subtle fs-9 px-2 py-0.5">
+              Cost Analysis
+            </span>
+            <span 
+              *ngIf="act.page === 'Settings'" 
+              class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle fs-9 px-2 py-0.5">
+              Settings
+            </span>
+            <span 
+              *ngIf="act.page !== 'Shipment' && act.page !== 'Ledger' && act.page !== 'Cost Analysis' && act.page !== 'Settings'" 
               class="badge bg-primary-subtle text-primary border border-primary-subtle fs-9 px-2 py-0.5">
-              Summary
+              {{ act.page || 'Summary' }}
             </span>
 
             <!-- Action Badge -->

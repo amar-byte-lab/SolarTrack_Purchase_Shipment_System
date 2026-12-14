@@ -29,6 +29,7 @@ export class SettingsService {
   roles = signal<string[]>([]);
   isLoading = signal<boolean>(false);
   isSaving = signal<boolean>(false);
+  private lastSavedSettings: SettingsState | null = null;
 
   constructor(private http: HttpClient) {}
 
@@ -72,7 +73,7 @@ export class SettingsService {
             }
           }
 
-          this.settings.set({
+          const loadedSettings: SettingsState = {
             companyName: getVal('CompanyName', 'Shri Trutiyadev Solar Enterprises'),
             companyEmail: getVal('CompanyEmail', 'shritrutiyadevsolar@gmail.com'),
             companyPhone: getVal('CompanyPhone', '8763443172'),
@@ -88,7 +89,9 @@ export class SettingsService {
             upiId: getVal('CompanyUPI', ''),
             addresses: parsedAddresses,
             subsidies: parsedSubsidies
-          });
+          };
+          this.settings.set(loadedSettings);
+          this.lastSavedSettings = JSON.parse(JSON.stringify(loadedSettings));
         }
 
         // Process Auth Config
@@ -127,8 +130,64 @@ export class SettingsService {
     ];
 
     return this.http.post('/api/save-table', { table: 'settings', rows: settingsRows }).pipe(
-      tap(() => this.isSaving.set(false))
+      tap(() => {
+        this.isSaving.set(false);
+        this.lastSavedSettings = JSON.parse(JSON.stringify(s));
+      })
     );
+  }
+
+  getSettingsDiff(current: SettingsState): { field: string; oldVal?: string | null; newVal?: string | null }[] {
+    const prev = this.lastSavedSettings;
+    if (!prev) {
+      return [{ field: 'Company Profile & Settings', oldVal: null, newVal: 'Saved configuration' }];
+    }
+
+    const changes: { field: string; oldVal?: string | null; newVal?: string | null }[] = [];
+    const check = (label: string, oldV: any, newV: any) => {
+      const o = String(oldV ?? '').trim();
+      const n = String(newV ?? '').trim();
+      if (o !== n) {
+        changes.push({ field: label, oldVal: o || '(empty)', newVal: n || '(empty)' });
+      }
+    };
+
+    check('Company Name', prev.companyName, current.companyName);
+    check('Company Email', prev.companyEmail, current.companyEmail);
+    check('Company Phone', prev.companyPhone, current.companyPhone);
+    check('Company GST', prev.companyGst, current.companyGst);
+    check('Default GST (%)', prev.defaultGst, current.defaultGst);
+    check('Bank A/c Holder', prev.bankAcHolder, current.bankAcHolder);
+    check('Bank Name', prev.bankName, current.bankName);
+    check('Bank A/c No', prev.bankAcNo, current.bankAcNo);
+    check('Bank Branch', prev.bankBranch, current.bankBranch);
+    check('Bank IFSC', prev.bankIfsc, current.bankIfsc);
+    check('UPI ID', prev.upiId, current.upiId);
+    check('Terms & Conditions', prev.terms, current.terms);
+
+    const prevAddr = JSON.stringify(prev.addresses || []);
+    const currAddr = JSON.stringify(current.addresses || []);
+    if (prevAddr !== currAddr) {
+      changes.push({
+        field: 'Office Addresses',
+        oldVal: `${(prev.addresses || []).length} address(es)`,
+        newVal: `${(current.addresses || []).length} address(es)`
+      });
+    }
+
+    const prevSub = JSON.stringify(prev.subsidies || []);
+    const currSub = JSON.stringify(current.subsidies || []);
+    if (prevSub !== currSub) {
+      changes.push({
+        field: 'Government Subsidies',
+        oldVal: `${(prev.subsidies || []).length} slab(s)`,
+        newVal: `${(current.subsidies || []).length} slab(s)`
+      });
+    }
+
+    return changes.length > 0
+      ? changes
+      : [{ field: 'Company Profile & Settings', oldVal: null, newVal: 'Saved configuration' }];
   }
 
   saveAuthConfig(): Observable<any> {

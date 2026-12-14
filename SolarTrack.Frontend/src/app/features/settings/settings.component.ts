@@ -141,7 +141,17 @@ export class SettingsComponent implements OnInit {
     const updated = this.currentRoleRule();
     this.rolePermissionService.updateRule(updated);
     this.rolePermissionService.saveRules(this.rolePermissionService.roleRules()).subscribe({
-      next: () => this.toastService.success(`Access rules for role "${updated.role}" saved successfully!`),
+      next: () => {
+        this.summaryService.logActivity({
+          page: 'Settings',
+          table: 'role_rules',
+          action: 'UPDATE',
+          recordId: updated.role,
+          customerName: `Role Rules: ${updated.role}`,
+          changes: [{ field: 'Access Permissions', oldVal: null, newVal: `Updated rules for "${updated.role}"` }]
+        });
+        this.toastService.success(`Access rules for role "${updated.role}" saved successfully!`);
+      },
       error: () => this.toastService.error(`Failed to save rules for "${updated.role}".`)
     });
   }
@@ -233,9 +243,30 @@ export class SettingsComponent implements OnInit {
     }
     if (this.isEditMode()) {
       this.settingsService.updateUser(this.modalUser.userid, this.modalUser);
+      this.summaryService.logActivity({
+        page: 'Settings',
+        table: 'auth_config',
+        action: 'UPDATE',
+        recordId: this.modalUser.userid,
+        customerName: `User: ${this.modalUser.username}`,
+        changes: [
+          { field: 'Role', oldVal: null, newVal: this.modalUser.role },
+          { field: 'Status', oldVal: null, newVal: this.modalUser.status || 'Approved' }
+        ]
+      });
       this.toastService.success(`User "${this.modalUser.username}" updated.`);
     } else {
       this.settingsService.addUser(this.modalUser);
+      this.summaryService.logActivity({
+        page: 'Settings',
+        table: 'auth_config',
+        action: 'INSERT',
+        recordId: this.modalUser.userid,
+        customerName: `User: ${this.modalUser.username}`,
+        changes: [
+          { field: 'User Created', oldVal: null, newVal: `${this.modalUser.userid} (${this.modalUser.role})` }
+        ]
+      });
       this.toastService.success(`User "${this.modalUser.username}" added.`);
     }
 
@@ -266,6 +297,14 @@ export class SettingsComponent implements OnInit {
 
     if (confirmed) {
       this.settingsService.deleteUser(userid);
+      this.summaryService.logActivity({
+        page: 'Settings',
+        table: 'auth_config',
+        action: 'DELETE',
+        recordId: userid,
+        customerName: `User: ${userid}`,
+        changes: [{ field: 'User Removed', oldVal: userid, newVal: 'Deleted' }]
+      });
       this.toastService.success(`User "${userid}" deleted.`);
     }
   }
@@ -283,6 +322,14 @@ export class SettingsComponent implements OnInit {
       return;
     }
     this.settingsService.addRole(name);
+    this.summaryService.logActivity({
+      page: 'Settings',
+      table: 'auth_config',
+      action: 'INSERT',
+      recordId: name,
+      customerName: `Role: ${name}`,
+      changes: [{ field: 'Role Created', oldVal: null, newVal: name }]
+    });
     this.toastService.success(`Role "${name}" added.`);
     this.newRoleName = '';
   }
@@ -306,6 +353,14 @@ export class SettingsComponent implements OnInit {
     });
     if (confirmed) {
       this.settingsService.deleteRole(role);
+      this.summaryService.logActivity({
+        page: 'Settings',
+        table: 'auth_config',
+        action: 'DELETE',
+        recordId: role,
+        customerName: `Role: ${role}`,
+        changes: [{ field: 'Role Removed', oldVal: role, newVal: 'Deleted' }]
+      });
       this.toastService.success(`Role "${role}" removed.`);
     }
   }
@@ -319,14 +374,25 @@ export class SettingsComponent implements OnInit {
     const cleanedSubsidies = current.subsidies
       .filter(s => s && Number(s.kw) > 0);
 
-    this.settingsService.settings.set({
+    const updatedSettings = {
       ...current,
       addresses: cleanedAddresses,
       subsidies: cleanedSubsidies
-    });
+    };
+    const changes = this.settingsService.getSettingsDiff(updatedSettings);
+    this.settingsService.settings.set(updatedSettings);
 
     this.settingsService.saveSettings().subscribe({
-      next: () => this.toastService.success('Company profile & settings saved successfully!'),
+      next: () => {
+        this.summaryService.logActivity({
+          page: 'Settings',
+          table: 'settings',
+          action: 'UPDATE',
+          customerName: 'Company Profile & Settings',
+          changes
+        });
+        this.toastService.success('Company profile & settings saved successfully!');
+      },
       error: () => this.toastService.error('Failed to save settings to database.')
     });
   }

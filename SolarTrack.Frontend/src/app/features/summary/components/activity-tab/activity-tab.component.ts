@@ -166,7 +166,9 @@ export class ActivityTabComponent {
     const sources = [
       { key: 'ALL', label: 'All Pages' },
       { key: 'Summary', label: 'Summary' },
-      { key: 'Ledger', label: 'Ledger' }
+      { key: 'Ledger', label: 'Ledger' },
+      { key: 'Cost Analysis', label: 'Cost Analysis' },
+      { key: 'Settings', label: 'Settings' }
     ];
 
     return sources.map(s => {

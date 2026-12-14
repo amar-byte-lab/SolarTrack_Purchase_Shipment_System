@@ -688,6 +688,8 @@ export class CostAnalysisComponent implements OnInit {
     }
     const title = this.currentNoteTitle().trim() || 'Cost Analysis Notes';
     const content = this.currentNoteContent();
+    const prevTitle = this.savedNoteTitle();
+    const prevContent = this.savedNoteContent();
     const now = new Date().toISOString();
 
     this.isNoteSaving.set(true);
@@ -704,6 +706,17 @@ export class CostAnalysisComponent implements OnInit {
           this.savedNoteTitle.set(title);
           this.savedNoteContent.set(content);
           this.noteLastUpdated.set(now);
+          this.summaryService.logActivity({
+            page: 'Cost Analysis',
+            table: 'work_notes',
+            action: 'UPDATE',
+            recordId: 'cost_analysis_note',
+            customerName: title,
+            changes: [
+              ...(prevTitle !== title ? [{ field: 'Note Title', oldVal: prevTitle, newVal: title }] : []),
+              ...(prevContent !== content ? [{ field: 'Note Content', oldVal: prevContent || '(empty)', newVal: content || '(empty)' }] : [])
+            ]
+          });
           this.toastService.success('Note saved to database successfully!');
         },
         error: (err) => {
@@ -727,6 +740,17 @@ export class CostAnalysisComponent implements OnInit {
           this.savedNoteTitle.set(title);
           this.savedNoteContent.set(content);
           this.noteLastUpdated.set(now);
+          this.summaryService.logActivity({
+            page: 'Cost Analysis',
+            table: 'work_notes',
+            action: 'INSERT',
+            recordId: 'cost_analysis_note',
+            customerName: title,
+            changes: [
+              { field: 'Note Title', oldVal: null, newVal: title },
+              { field: 'Note Content', oldVal: null, newVal: content || '(empty)' }
+            ]
+          });
           this.toastService.success('Note saved to database successfully!');
         },
         error: (err) => {
@@ -917,6 +941,36 @@ export class CostAnalysisComponent implements OnInit {
       payload.Total = newPaid;
     }
 
+    const oldAsking = Number(r.rawRow?.CommittedPrice) || 0;
+    const oldVendor = Number(r.rawRow?.VendorPrice) || 0;
+    const oldPaid = Number(r.initialPaid) || 0;
+    const oldMeter = Number(r.rawRow?.NetMeterPayment) || 0;
+    const oldBrand = r.rawRow?.CommittedBrand || '';
+    const oldComment = r.rawRow?.Comment || '';
+
+    const activityChanges: { field: string; oldVal?: string | null; newVal?: string | null }[] = [];
+    if (oldAsking !== (Number(payload.CommittedPrice) || 0)) {
+      activityChanges.push({ field: 'Asking Price', oldVal: `₹${oldAsking.toLocaleString('en-IN')}`, newVal: `₹${(Number(payload.CommittedPrice) || 0).toLocaleString('en-IN')}` });
+    }
+    if (paidChanged) {
+      activityChanges.push({ field: 'Paid Amount', oldVal: `₹${oldPaid.toLocaleString('en-IN')}`, newVal: `₹${newPaid.toLocaleString('en-IN')}` });
+    }
+    if (oldVendor !== calculatedTotalExpense) {
+      activityChanges.push({ field: 'Total Expense', oldVal: `₹${oldVendor.toLocaleString('en-IN')}`, newVal: `₹${calculatedTotalExpense.toLocaleString('en-IN')}` });
+    }
+    if (oldMeter !== expenses.net_meter_payment) {
+      activityChanges.push({ field: 'Net Meter Payment', oldVal: `₹${oldMeter.toLocaleString('en-IN')}`, newVal: `₹${expenses.net_meter_payment.toLocaleString('en-IN')}` });
+    }
+    if (oldBrand !== committedBrand) {
+      activityChanges.push({ field: 'Module / Inverter Make', oldVal: oldBrand || '(empty)', newVal: committedBrand || '(empty)' });
+    }
+    if (oldComment !== (r.description || '')) {
+      activityChanges.push({ field: 'Description', oldVal: oldComment || '(empty)', newVal: r.description || '(empty)' });
+    }
+    if (activityChanges.length === 0) {
+      activityChanges.push({ field: 'Cost Analysis Updated', oldVal: null, newVal: `₹${calculatedTotalExpense.toLocaleString('en-IN')} total expense` });
+    }
+
     const updateInstallment$ = this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${r.slNo}`, payload);
     const request$ = paidChanged
       ? forkJoin([updateInstallment$, this.summaryService.syncCustomerPaidTxns(r.slNo, newPaid, today, 'Cost Analysis')])
@@ -953,6 +1007,15 @@ export class CostAnalysisComponent implements OnInit {
           ProductSpecs: specs,
           SpecsUpdatedAt: today,
           ...(paidChanged ? { Total: newPaid } : {})
+        });
+        this.summaryService.logActivity({
+          page: 'Cost Analysis',
+          table: 'installments',
+          action: 'UPDATE',
+          recordId: r.slNo,
+          customerName: r.name,
+          consumerNo: r.consumerNo,
+          changes: activityChanges
         });
         this.storeVersion.update(v => v + 1);
         this.toastService.success(`Saved "${r.name}" successfully.`);
