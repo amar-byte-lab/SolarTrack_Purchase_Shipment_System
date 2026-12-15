@@ -109,9 +109,6 @@
                 <tr *ngIf="txns.length === 0">
                   <td colspan="4" class="text-center py-4 text-muted fs-8">
                     No payment transactions recorded yet.
-                    <div *ngIf="totalPaid > 0" class="fs-9 text-warning-emphasis mt-1">
-                      Note: Legacy paid total of {{ fmtCurr(totalPaid) }} exists without transaction entries.
-                    </div>
                   </td>
                 </tr>
 

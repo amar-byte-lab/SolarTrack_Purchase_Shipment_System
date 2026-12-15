@@ -73,12 +73,7 @@ export class PaymentHistoryModalComponent implements OnChanges {
   }
 
   get totalPaid(): number {
-    const list = this.txns;
-    if (list.length > 0) {
-      return list.reduce((sum, t) => sum + (Number(t.Amount) || 0), 0);
-    }
-    const liveRow = this.summaryService.rawInstallments().find(r => Number(r.SlNo) === Number(this.slNo));
-    return Number(liveRow?.Total ?? this.summaryRow?.fin?.paid ?? 0);
+    return this.txns.reduce((sum, t) => sum + (Number(t.Amount) || 0), 0);
   }
 
   get pendingAmount(): number {
