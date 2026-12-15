@@ -1199,7 +1199,13 @@ export class SummaryService {
       CommittedPrice: cost,
       SpecsUpdatedAt: today,
       BrokerNumber: brokerNumber
-    });
+    }).pipe(
+      tap(() => this.patchRawInstallment(slNo, {
+        CommittedPrice: cost,
+        SpecsUpdatedAt: today,
+        BrokerNumber: brokerNumber
+      }))
+    );
   }
 
   // Save Panel / Inverter Make specs
@@ -1307,7 +1313,7 @@ export class SummaryService {
   }
 
   // Add Quick Payment Transaction
-  addCustomerPaymentTxn(slNo: number, amount: number, date: string, remark: string = 'Customer Payment (Manage Work)'): Observable<any> {
+  addCustomerPaymentTxn(slNo: number, amount: number, date: string, remark: string = 'Customer Payment (Manage Work)', autoBumpPrice: boolean = true): Observable<any> {
     const txnId = 'CTXN_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const txnPayload: InstallmentTxnRow = {
       TxnID: txnId,
@@ -1327,7 +1333,7 @@ export class SummaryService {
         const cust = this.rawInstallmentsSignal().find(r => Number(r.SlNo) === Number(slNo));
         const currentPrice = Number(cust?.CommittedPrice) || 0;
         const patch: Partial<InstallmentRow> = { Total: currentSum };
-        if (currentSum > currentPrice) {
+        if (autoBumpPrice && currentSum > currentPrice) {
           patch.CommittedPrice = currentSum;
         }
         return this.updateCustomer(slNo, patch).pipe(
