@@ -194,7 +194,7 @@
           <!-- Data Rows inside group (Rendered only when section is expanded) -->
           <ng-container *ngIf="!isGroupCollapsed(grp.name)">
             <tr 
-              *ngFor="let item of grp.list; let i = index" 
+              *ngFor="let item of grp.list; let i = index; trackBy: trackBySlNo" 
               class="sum-cust-row cursor-pointer" 
               [ngClass]="grp.rowClass"
               [class.row-workflow-active]="markedRowSlNo() === item.slNo"
@@ -372,7 +372,7 @@
                       min="0"
                       step="any"
                       class="form-control form-control-xs py-0 px-1.5 fs-8 font-monospace border-start-0 text-end"
-                      [ngModel]="amountInputDrafts[item.slNo]"
+                      [ngModel]="amountInputDrafts[item.slNo] ?? ''"
                       (ngModelChange)="onAmountInputChange(item.slNo, $event)"
                       (keydown.enter)="saveCostAndAmount(item)"
                       placeholder="Amount"

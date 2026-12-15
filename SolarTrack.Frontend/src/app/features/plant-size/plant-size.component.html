@@ -1,0 +1,231 @@
+<div class="plant-size-page">
+  <!-- Inputs -->
+  <div class="card ps-card mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label" for="plantType">Plant Type</label>
+          <select
+            id="plantType"
+            class="form-select"
+            [ngModel]="plantType()"
+            (ngModelChange)="plantType.set($event)">
+            <option value="Ongrid">Ongrid</option>
+            <option value="Offgrid">Offgrid</option>
+            <option value="Hybrid">Hybrid</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label" for="dailyUnits">Daily Units (kWh)</label>
+          <input
+            id="dailyUnits"
+            type="number"
+            min="0"
+            step="0.5"
+            class="form-control"
+            [ngModel]="dailyUnits()"
+            (ngModelChange)="dailyUnits.set($event)" />
+        </div>
+
+        @if (showBattery()) {
+          <div class="col-12 col-sm-6 col-md-4">
+            <label class="form-label" for="backupUnits">Backup Units (kWh)</label>
+            <input
+              id="backupUnits"
+              type="number"
+              min="0"
+              step="0.5"
+              class="form-control"
+              [ngModel]="backupUnits()"
+              (ngModelChange)="backupUnits.set($event)" />
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Results: Plant Capacity & Inverter -->
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-md-6">
+      <div class="card ps-card h-100">
+        <div class="card-body">
+          <div class="ps-label">Plant Capacity</div>
+          <div class="ps-value">{{ plantCapacityKw() | number:'1.2-2' }} kW</div>
+          <div class="ps-equation">
+            Plant Capacity in kW = Daily Units ({{ dailyUnits() || 0 }}) / 3.1 = <strong>{{ plantCapacityKw() | number:'1.2-2' }} kW</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-6">
+      <div class="card ps-card h-100">
+        <div class="card-body">
+          <div class="ps-label">Inverter Capacity</div>
+          @if (plantType() === 'Offgrid') {
+            <div class="ps-value">
+              {{ plantCapacityKw() | number:'1.2-2' }} kW
+              <span class="ps-subvalue">(Min)</span>
+            </div>
+            <div class="ps-equation">
+              Minimum Inverter = Plant Capacity ({{ plantCapacityKw() | number:'1.2-2' }}) × 1 = <strong>{{ plantCapacityKw() | number:'1.2-2' }} kW</strong>
+            </div>
+            @if (totalSimultaneousLoadW() > 0) {
+              <div class="ps-equation">
+                Actual Simultaneous Load = {{ totalSimultaneousLoadW() | number:'1.0-0' }} W ({{ totalSimultaneousLoadKw() | number:'1.2-2' }} kW) | Inverter (0.8 PF) = <strong>{{ offgridInverterKva() | number:'1.2-2' }} kVA</strong>
+              </div>
+            }
+            <button type="button" class="ps-blink-warning mt-2" (click)="openLoadModal()">
+              ⚠ Actual calculation: Click for Simultaneous Load Chart
+            </button>
+          } @else {
+            <div class="ps-value">
+              {{ inverterMinKw() | number:'1.2-2' }} – {{ inverterMaxKw() | number:'1.2-2' }} kW
+            </div>
+            <div class="ps-equation">
+              Inverter in kW = Plant Capacity ({{ plantCapacityKw() | number:'1.2-2' }}) × 0.8 to 1.0 = <strong>{{ inverterMinKw() | number:'1.2-2' }} – {{ inverterMaxKw() | number:'1.2-2' }} kW</strong>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Battery Section (Hybrid & Offgrid) -->
+  @if (showBattery()) {
+    <div class="card ps-card mb-3">
+      <div class="card-header ps-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>Battery</span>
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label mb-0" for="voltage">Voltage:</label>
+          <select
+            id="voltage"
+            class="form-select form-select-sm ps-voltage-select"
+            [ngModel]="voltage()"
+            (ngModelChange)="voltage.set(+$event)">
+            @for (v of voltageOptions; track v) {
+              <option [value]="v">{{ v }} V</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <div class="ps-battery-box">
+              <div class="ps-label">Lithium Battery</div>
+              <div class="ps-value-sm">
+                {{ lithiumKwh() | number:'1.2-2' }} kWh
+                <span class="ps-ah">/ {{ lithiumAh() | number:'1.0-0' }} Ah ({{ voltage() }}V)</span>
+              </div>
+              <div class="ps-equation">
+                Lithium Battery in kWh = Backup Units ({{ backupUnits() || 0 }}) × 1 × 1.36 = <strong>{{ lithiumKwh() | number:'1.2-2' }} kWh</strong>
+              </div>
+              <div class="ps-equation">
+                Battery Specification in Ah = ({{ lithiumKwh() | number:'1.2-2' }} × 1000) / {{ voltage() }} V = <strong>{{ lithiumAh() | number:'1.0-0' }} Ah</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <div class="ps-battery-box">
+              <div class="ps-label">Tubular Battery</div>
+              <div class="ps-value-sm">
+                {{ tubularKwh() | number:'1.2-2' }} kWh
+                <span class="ps-ah">/ {{ tubularAh() | number:'1.0-0' }} Ah ({{ voltage() }}V)</span>
+              </div>
+              <div class="ps-equation">
+                Tubular Battery in kWh = Backup Units ({{ backupUnits() || 0 }}) × 1 × 2.17 = <strong>{{ tubularKwh() | number:'1.2-2' }} kWh</strong>
+              </div>
+              <div class="ps-equation">
+                Battery Specification in Ah = ({{ tubularKwh() | number:'1.2-2' }} × 1000) / {{ voltage() }} V = <strong>{{ tubularAh() | number:'1.0-0' }} Ah</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Offgrid Simultaneous Load Chart Popup -->
+  @if (plantType() === 'Offgrid' && isLoadModalOpen()) {
+    <div class="ps-modal-backdrop" (click)="closeLoadModal()">
+      <div class="ps-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="ps-modal-header">
+          <span>Simultaneous Load Chart (Offgrid)</span>
+          <button type="button" class="btn-close" aria-label="Close" (click)="closeLoadModal()"></button>
+        </div>
+        <div class="ps-modal-body">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 ps-table">
+              <thead>
+                <tr>
+                  <th style="width: 48px;">Select</th>
+                  <th>Item</th>
+                  <th style="width: 140px;">Capacity (W)</th>
+                  <th style="width: 110px;">Quantity</th>
+                  <th class="text-end" style="width: 120px;">Total (W)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of loadItems(); track item.id) {
+                  <tr [class.table-active]="item.selected">
+                    <td>
+                      <input
+                        type="checkbox"
+                        class="form-check-input"
+                        [checked]="item.selected"
+                        (change)="toggleItem(item.id)" />
+                    </td>
+                    <td class="fw-medium" (click)="toggleItem(item.id)" style="cursor: pointer;">
+                      {{ item.name }}
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        class="form-control form-control-sm"
+                        [ngModel]="item.capacityW"
+                        (ngModelChange)="updateItemCapacity(item.id, $event)" />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="1"
+                        class="form-control form-control-sm"
+                        [ngModel]="item.quantity"
+                        (ngModelChange)="updateItemQuantity(item.id, $event)" />
+                    </td>
+                    <td class="text-end fw-semibold">
+                      {{ (item.selected ? item.capacityW * item.quantity : 0) | number:'1.0-0' }} W
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="ps-total-row">
+                  <td colspan="3" class="fw-bold">Total Simultaneous Load</td>
+                  <td colspan="2" class="text-end fw-bold">
+                    {{ totalSimultaneousLoadW() | number:'1.0-0' }} W ({{ totalSimultaneousLoadKw() | number:'1.2-2' }} kW)
+                  </td>
+                </tr>
+                <tr class="ps-inverter-row">
+                  <td colspan="3" class="fw-bold">
+                    Inverter Capacity = {{ totalSimultaneousLoadKw() | number:'1.2-2' }} / 0.8
+                  </td>
+                  <td colspan="2" class="text-end fw-bold">
+                    {{ offgridInverterKva() | number:'1.2-2' }} kVA
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+        <div class="ps-modal-footer">
+          <button type="button" class="btn btn-primary btn-sm" (click)="closeLoadModal()">Done</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

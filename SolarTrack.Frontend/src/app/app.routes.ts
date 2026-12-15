@@ -11,6 +11,7 @@ import { FilesComponent } from './features/files/files.component';
 import { DocumentComponent } from './features/document/document.component';
 import { InventoryComponent } from './features/inventory/inventory.component';
 import { SizingComponent } from './features/sizing/sizing.component';
+import { PlantSizeComponent } from './features/plant-size/plant-size.component';
 import { CostAnalysisComponent } from './features/cost-analysis/cost-analysis.component';
 import { authGuard } from './core/guards/auth.guard';
 
@@ -32,6 +33,7 @@ export const routes: Routes = [
       { path: 'files', component: FilesComponent },
       { path: 'inventory', component: InventoryComponent },
       { path: 'sizing', component: SizingComponent },
+      { path: 'plant-size', component: PlantSizeComponent },
       { path: 'document', component: DocumentComponent },
       { path: 'agreement', component: DocumentComponent },
       { path: '', redirectTo: 'summary', pathMatch: 'full' }

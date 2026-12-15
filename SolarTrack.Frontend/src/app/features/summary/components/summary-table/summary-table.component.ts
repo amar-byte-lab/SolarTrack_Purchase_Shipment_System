@@ -65,7 +65,7 @@ export class SummaryTableComponent {
 
   // Customer Cost + Amount Input column state (single tick icon to save both)
   costInputDrafts: { [slNo: number]: number | string } = {};
-  amountInputDrafts: { [slNo: number]: number | string } = {};
+  amountInputDrafts: { [slNo: number]: number | string | undefined } = {};
   savingCostAmountSlNos = signal<Set<number>>(new Set());
 
   // Set Details (Panel Name & Inverter Name) column state
@@ -308,6 +308,10 @@ export class SummaryTableComponent {
     });
   }
 
+  trackBySlNo(_index: number, item: SummaryTableRow): number {
+    return item.slNo;
+  }
+
   // Customer Cost + Amount Input helpers
   getCostInputValue(item: SummaryTableRow): number | string {
     if (Object.prototype.hasOwnProperty.call(this.costInputDrafts, item.slNo)) {
@@ -378,11 +382,11 @@ export class SummaryTableComponent {
 
     const save$ = (costChanged && hasAddedAmount)
       ? this.summaryService.saveCustomerCost(slNo, newCost).pipe(
-          switchMap(() => this.summaryService.addCustomerPaymentTxn(slNo, addedAmount, today, 'Customer Payment (Summary)'))
+          switchMap(() => this.summaryService.addCustomerPaymentTxn(slNo, addedAmount, today, 'Customer Payment (Summary)', false))
         )
       : costChanged
         ? this.summaryService.saveCustomerCost(slNo, newCost)
-        : this.summaryService.addCustomerPaymentTxn(slNo, addedAmount, today, 'Customer Payment (Summary)');
+        : this.summaryService.addCustomerPaymentTxn(slNo, addedAmount, today, 'Customer Payment (Summary)', false);
 
     save$.subscribe({
       next: () => {

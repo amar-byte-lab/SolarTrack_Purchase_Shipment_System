@@ -27,6 +27,7 @@ export class NavService {
     { path: '/quotation', label: 'Quotation', icon: 'offer' },
     { path: '/document', label: 'Document', icon: 'agreement' },
     { path: '/sizing', label: 'Sizing', icon: 'circuit' },
+    { path: '/plant-size', label: 'Plant Size', icon: 'calculator' },
     { path: '/ledger', label: 'Ledger', icon: 'wallet' },
     { path: '/settings', label: 'Settings', icon: 'gear' }
   ];
@@ -61,6 +62,8 @@ export class NavService {
       this.pageTitle.set('Document');
     } else if (path === '/sizing' || path.startsWith('/sizing?')) {
       this.pageTitle.set('Sizing');
+    } else if (path.startsWith('/plant-size')) {
+      this.pageTitle.set('Plant Size');
     } else if (path.startsWith('/ledger')) {
       this.pageTitle.set('Ledger');
     } else if (path.startsWith('/reports')) {
