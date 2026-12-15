@@ -138,6 +138,18 @@
             </div>
             <div class="ps-battery-controls">
               <div class="ps-voltage-inline">
+                <label for="backupDays">Days:</label>
+                <input
+                  id="backupDays"
+                  type="number"
+                  min="1"
+                  step="0.5"
+                  inputmode="decimal"
+                  class="form-control form-control-sm ps-days-input"
+                  [ngModel]="backupDays()"
+                  (ngModelChange)="backupDays.set($event)" />
+              </div>
+              <div class="ps-voltage-inline">
                 <label for="batteryAh">Ah:</label>
                 <input
                   id="batteryAh"
@@ -165,6 +177,22 @@
           </div>
 
           <ul class="ps-subpoints">
+            <li class="ps-charge-check-li">
+              @if (isBackupExceedingSolar()) {
+                <div class="ps-charge-warn">
+                  ⚠ <strong>Insufficient Solar:</strong> {{ backupUnits() || 0 }} kWh backup needs ~{{ solarNeededForLithium() | number:'1.1-1' }} kWh solar (Lithium) / ~{{ solarNeededForTubular() | number:'1.1-1' }} kWh (Tubular) due to charging losses.
+                  {{ dailyUnits() || 0 }} kWh/day solar gives max <strong>{{ maxLithiumBackupFromSolar() | number:'1.1-1' }} kWh</strong> (Li) / <strong>{{ maxTubularBackupFromSolar() | number:'1.1-1' }} kWh</strong> (Tubular) with zero daytime load
+                  @if (chargeDaysNeeded() > 0) {
+                    <span>(needs ~{{ chargeDaysNeeded() | number:'1.1-1' }} days, or min {{ minSolarForBackupKw() | number:'1.2-2' }} kWp solar)</span>.
+                  }
+                </div>
+              } @else {
+                <div class="ps-charge-ok">
+                  ✓ Solar Charge OK: {{ backupUnits() || 0 }} kWh backup needs ~{{ solarNeededForLithium() | number:'1.1-1' }} kWh solar (Daytime left: {{ daytimeBalanceKwh() | number:'1.1-1' }} kWh).
+                </div>
+              }
+            </li>
+
             <li>
               <div class="ps-sub-title">
                 Lithium (LiFePO4):
@@ -175,10 +203,13 @@
                 }
               </div>
               <div class="ps-sub-note">
-                • 80% DoD, 92% eff: {{ backupUnits() || 0 }} × 1.36 = {{ lithiumKwh() | number:'1.2-2' }} kWh
+                • 80% DoD, 92% eff: {{ backupUnits() || 0 }} × {{ backupDays() || 1 }} × 1.36 = {{ lithiumKwh() | number:'1.2-2' }} kWh
               </div>
               <div class="ps-sub-note">
                 • Ah = ({{ lithiumKwh() | number:'1.2-2' }} × 1000) / {{ voltage() }}V = {{ lithiumAh() | number:'1.0-0' }} Ah
+                @if (lithiumBatteryCount() > 0) {
+                  <span>→ {{ lithiumBatteryCount() }} Nos. (Bank: {{ lithiumInstalledKwh() | number:'1.2-2' }} kWh, Usable: {{ lithiumUsableKwh() | number:'1.2-2' }} kWh)</span>
+                }
               </div>
             </li>
 
@@ -192,12 +223,12 @@
                 }
               </div>
               <div class="ps-sub-note">
-                • 50% DoD, 92% eff: {{ backupUnits() || 0 }} × 2.17 = {{ tubularKwh() | number:'1.2-2' }} kWh
+                • 50% DoD, 92% eff: {{ backupUnits() || 0 }} × {{ backupDays() || 1 }} × 2.17 = {{ tubularKwh() | number:'1.2-2' }} kWh
               </div>
               <div class="ps-sub-note">
                 • Ah = ({{ tubularKwh() | number:'1.2-2' }} × 1000) / {{ voltage() }}V = {{ tubularAh() | number:'1.0-0' }} Ah
                 @if (tubularTotalBatteryCount() > 0) {
-                  <span>({{ tubularBatteryCount12V() }} series × {{ tubularParallelStrings() }} parallel)</span>
+                  <span>({{ tubularBatteryCount12V() }} series × {{ tubularParallelStrings() }} parallel = {{ tubularTotalBatteryCount() }} Nos. • Bank: {{ tubularInstalledKwh() | number:'1.2-2' }} kWh, Usable: {{ tubularUsableKwh() | number:'1.2-2' }} kWh)</span>
                 }
               </div>
             </li>

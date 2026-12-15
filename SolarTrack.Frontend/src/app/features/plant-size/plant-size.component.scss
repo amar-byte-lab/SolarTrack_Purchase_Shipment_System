@@ -183,8 +183,13 @@
   color: var(--st-text-muted, #64748b);
 }
 
+.ps-days-input {
+  width: 58px;
+  text-align: right;
+}
+
 .ps-ah-input {
-  width: 72px;
+  width: 68px;
   text-align: right;
 }
 
@@ -198,6 +203,31 @@
   margin-left: 0.3rem;
   font-weight: 700;
   color: #15803d;
+}
+
+.ps-charge-check-li {
+  list-style: none;
+  margin-left: -1.1rem;
+}
+
+.ps-charge-warn {
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.81rem;
+  line-height: 1.4;
+}
+
+.ps-charge-ok {
+  padding: 0.38rem 0.6rem;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  font-size: 0.81rem;
+  line-height: 1.4;
 }
 
 .ps-action-li {

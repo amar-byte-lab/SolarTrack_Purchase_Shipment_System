@@ -25,6 +25,7 @@ export class PlantSizeComponent {
   backupUnits = signal<number>(5);
   voltage = signal<number>(48);
   batteryAh = signal<number>(100);
+  backupDays = signal<number>(1);
   isLoadModalOpen = signal<boolean>(false);
   copied = signal<boolean>(false);
 
@@ -96,13 +97,15 @@ export class PlantSizeComponent {
   // Lithium (LiFePO4): 80% DoD, 92% inverter eff -> factor = 1 / (0.80 * 0.92) = 1.36
   lithiumKwh = computed(() => {
     const bUnits = Math.max(0, Number(this.backupUnits()) || 0);
-    return bUnits > 0 ? bUnits * 1.36 : 0;
+    const days = Math.max(1, Number(this.backupDays()) || 1);
+    return bUnits > 0 ? bUnits * days * 1.36 : 0;
   });
 
   // Tubular (Lead-Acid): 50% DoD, 92% inverter eff -> factor = 1 / (0.50 * 0.92) = 2.17
   tubularKwh = computed(() => {
     const bUnits = Math.max(0, Number(this.backupUnits()) || 0);
-    return bUnits > 0 ? bUnits * 2.17 : 0;
+    const days = Math.max(1, Number(this.backupDays()) || 1);
+    return bUnits > 0 ? bUnits * days * 2.17 : 0;
   });
 
   lithiumAh = computed(() => {
@@ -132,6 +135,59 @@ export class PlantSizeComponent {
   tubularTotalBatteryCount = computed(() =>
     this.tubularBatteryCount12V() * this.tubularParallelStrings()
   );
+
+  // Actual installed battery bank capacity (kWh) & usable backup (kWh)
+  lithiumInstalledKwh = computed(() => {
+    const ah = Math.max(0, Number(this.batteryAh()) || 0);
+    const v = Number(this.voltage()) || 0;
+    return (this.lithiumBatteryCount() * v * ah) / 1000;
+  });
+
+  lithiumUsableKwh = computed(() => this.lithiumInstalledKwh() * 0.8 * 0.92);
+
+  tubularInstalledKwh = computed(() => {
+    const ah = Math.max(0, Number(this.batteryAh()) || 0);
+    return (this.tubularTotalBatteryCount() * 12 * ah) / 1000;
+  });
+
+  tubularUsableKwh = computed(() => this.tubularInstalledKwh() * 0.5 * 0.92);
+
+  // Solar-to-Battery energy balance check (accounting for round-trip charging/inverter losses)
+  // Lithium ~85% round-trip efficiency, Tubular ~78% round-trip efficiency
+  solarNeededForLithium = computed(() => {
+    const backup = Math.max(0, Number(this.backupUnits()) || 0);
+    return backup > 0 ? backup / 0.85 : 0;
+  });
+
+  solarNeededForTubular = computed(() => {
+    const backup = Math.max(0, Number(this.backupUnits()) || 0);
+    return backup > 0 ? backup / 0.78 : 0;
+  });
+
+  maxLithiumBackupFromSolar = computed(() => Math.max(0, Number(this.dailyUnits()) || 0) * 0.85);
+  maxTubularBackupFromSolar = computed(() => Math.max(0, Number(this.dailyUnits()) || 0) * 0.78);
+
+  isBackupExceedingSolar = computed(() => {
+    const daily = Math.max(0, Number(this.dailyUnits()) || 0);
+    return this.solarNeededForLithium() > daily;
+  });
+
+  daytimeBalanceKwh = computed(() => {
+    const daily = Math.max(0, Number(this.dailyUnits()) || 0);
+    return Math.max(0, daily - this.solarNeededForLithium());
+  });
+
+  // Days required to charge the battery from Daily Solar (with zero daytime load)
+  chargeDaysNeeded = computed(() => {
+    const daily = Math.max(0, Number(this.dailyUnits()) || 0);
+    return daily > 0 ? this.solarNeededForLithium() / daily : 0;
+  });
+
+  // Minimum solar plant kWp needed to generate enough energy in 1 day for this backup
+  minSolarForBackupKw = computed(() => {
+    const factor = this.generationFactor();
+    return this.solarNeededForLithium() > 0 && factor > 0 ? this.solarNeededForLithium() / factor : 0;
+  });
 
   // Offgrid simultaneous load & inverter capacity
   totalSimultaneousLoadW = computed(() => {
@@ -221,9 +277,10 @@ export class PlantSizeComponent {
 
     if (this.showBattery()) {
       const ah = Number(this.batteryAh()) || 100;
-      lines.push(`3. Battery (${this.voltage()}V, ${ah}Ah):`);
-      lines.push(`   - Lithium (80% DoD): ${this.lithiumKwh().toFixed(2)} kWh / ${Math.round(this.lithiumAh())} Ah -> ${this.lithiumBatteryCount()} Nos. (${this.voltage()}V ${ah}Ah)`);
-      lines.push(`   - Tubular (50% DoD): ${this.tubularKwh().toFixed(2)} kWh / ${Math.round(this.tubularAh())} Ah -> ${this.tubularTotalBatteryCount()} Nos. (12V ${ah}Ah)`);
+      const days = Math.max(1, Number(this.backupDays()) || 1);
+      lines.push(`3. Battery (${days} Day, ${this.voltage()}V, ${ah}Ah):`);
+      lines.push(`   - Lithium (80% DoD): ${this.lithiumKwh().toFixed(2)} kWh / ${Math.round(this.lithiumAh())} Ah -> ${this.lithiumBatteryCount()} Nos. (${this.voltage()}V ${ah}Ah, Bank: ${this.lithiumInstalledKwh().toFixed(2)} kWh)`);
+      lines.push(`   - Tubular (50% DoD): ${this.tubularKwh().toFixed(2)} kWh / ${Math.round(this.tubularAh())} Ah -> ${this.tubularTotalBatteryCount()} Nos. (12V ${ah}Ah, Bank: ${this.tubularInstalledKwh().toFixed(2)} kWh)`);
     }
 
     navigator.clipboard?.writeText(lines.join('\n')).then(() => {
