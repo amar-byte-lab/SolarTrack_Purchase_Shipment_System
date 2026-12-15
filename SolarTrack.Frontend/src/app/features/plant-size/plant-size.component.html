@@ -1,4 +1,23 @@
 <div class="ps-note-page">
+  <!-- Top Tabs -->
+  <div class="ps-tabs">
+    <button
+      type="button"
+      class="ps-tab-btn"
+      [class.active]="activeTab() === 'note'"
+      (click)="activeTab.set('note')">
+      Plant Size Note
+    </button>
+    <button
+      type="button"
+      class="ps-tab-btn"
+      [class.active]="activeTab() === 'specs'"
+      (click)="activeTab.set('specs')">
+      Standard Specs (1–1000 kW)
+    </button>
+  </div>
+
+  @if (activeTab() === 'note') {
   <div class="ps-note-sheet">
     <!-- Note Header -->
     <div class="ps-note-header">
@@ -87,28 +106,32 @@
           <span class="ps-point-title">Inverter Capacity:</span>
           @if (plantType() === 'Offgrid') {
             <span class="ps-point-result">
-              {{ offgridMinInverterKva() | number:'1.2-2' }} kVA <small class="ps-muted">(Min)</small>
+              {{ offgridStandardKva() }} kVA <small class="ps-muted">({{ offgridRecommendedKva() | number:'1.2-2' }} kVA req)</small>
             </span>
           } @else {
             <span class="ps-point-result">
-              {{ inverterMinKw() | number:'1.2-2' }} – {{ inverterMaxKw() | number:'1.2-2' }} kW
+              {{ standardGridInverterKw() }} kW <small class="ps-muted">({{ inverterMinKw() | number:'1.2-2' }}–{{ inverterMaxKw() | number:'1.2-2' }} kW)</small>
             </span>
           }
         </div>
         <ul class="ps-subpoints">
+          <li>
+            Type: <strong>{{ inverterTypeLabel() }}</strong>
+          </li>
           @if (plantType() === 'Offgrid') {
             <li>
-              Minimum Inverter (0.8 PF): {{ plantCapacityKw() | number:'1.2-2' }} kW / 0.8 =
-              <strong>{{ offgridMinInverterKva() | number:'1.2-2' }} kVA</strong>
+              Solar Array Min: <strong>{{ offgridMinInverterKva() | number:'1.2-2' }} kVA</strong>
+              <span class="ps-muted">(~1 kVA per kWp PV)</span>
             </li>
             @if (totalSimultaneousLoadW() > 0) {
               <li>
                 Simultaneous Load: {{ totalSimultaneousLoadW() | number:'1.0-0' }} W
-                ({{ totalSimultaneousLoadKw() | number:'1.2-2' }} kW)
+                ({{ totalSimultaneousLoadKw() | number:'1.2-2' }} kW) →
+                <strong>{{ offgridInverterKva() | number:'1.2-2' }} kVA</strong> <span class="ps-muted">(0.8 PF)</span>
               </li>
               <li>
-                Load Inverter (0.8 PF): {{ offgridInverterKva() | number:'1.2-2' }} kVA →
-                Recommended: <strong>{{ offgridStandardKva() }} kVA</strong>
+                Recommended Standard: <strong>{{ offgridStandardKva() }} kVA</strong>
+                <span class="ps-muted">(covers both solar &amp; load)</span>
               </li>
             }
             <li class="ps-action-li">
@@ -118,8 +141,10 @@
             </li>
           } @else {
             <li>
-              DC:AC Sizing (0.8–1.0×): {{ plantCapacityKw() | number:'1.2-2' }} × 0.8 to 1.0 =
+              {{ plantType() }} Sizing ({{ inverterMinFactor() | number:'1.1-1' }}–1.0× PV):
+              {{ plantCapacityKw() | number:'1.2-2' }} × {{ inverterMinFactor() | number:'1.1-1' }}–1.0 =
               <strong>{{ inverterMinKw() | number:'1.2-2' }} – {{ inverterMaxKw() | number:'1.2-2' }} kW</strong>
+              → Std: <strong>{{ standardGridInverterKw() }} kW</strong>
             </li>
             <li>
               Odisha DISCOM Phase: <strong>{{ phaseLabel() }}</strong>
@@ -149,30 +174,6 @@
                   [ngModel]="backupDays()"
                   (ngModelChange)="backupDays.set($event)" />
               </div>
-              <div class="ps-voltage-inline">
-                <label for="batteryAh">Ah:</label>
-                <input
-                  id="batteryAh"
-                  type="number"
-                  min="1"
-                  step="10"
-                  inputmode="numeric"
-                  class="form-control form-control-sm ps-ah-input"
-                  [ngModel]="batteryAh()"
-                  (ngModelChange)="batteryAh.set($event)" />
-              </div>
-              <div class="ps-voltage-inline">
-                <label for="voltage">Voltage:</label>
-                <select
-                  id="voltage"
-                  class="form-select form-select-sm ps-voltage-select"
-                  [ngModel]="voltage()"
-                  (ngModelChange)="voltage.set(+$event)">
-                  @for (v of voltageOptions; track v) {
-                    <option [value]="v">{{ v }} V</option>
-                  }
-                </select>
-              </div>
             </div>
           </div>
 
@@ -194,19 +195,42 @@
             </li>
 
             <li>
-              <div class="ps-sub-title">
-                Lithium (LiFePO4):
-                <strong>{{ lithiumKwh() | number:'1.2-2' }} kWh</strong>
-                <span class="ps-ah">/ {{ lithiumAh() | number:'1.0-0' }} Ah ({{ voltage() }}V)</span>
-                @if (lithiumBatteryCount() > 0) {
-                  <span class="ps-bat-count">→ {{ lithiumBatteryCount() }} Nos. ({{ voltage() }}V {{ batteryAh() || 0 }}Ah)</span>
-                }
+              <div class="ps-sub-head-row">
+                <div class="ps-sub-title">
+                  Lithium (LiFePO4):
+                  <strong>{{ lithiumKwh() | number:'1.2-2' }} kWh</strong>
+                  <span class="ps-ah">/ {{ lithiumAh() | number:'1.0-0' }} Ah ({{ lithiumVoltage() }}V)</span>
+                  @if (lithiumBatteryCount() > 0) {
+                    <span class="ps-bat-count">→ {{ lithiumBatteryCount() }} Nos. ({{ lithiumVoltage() }}V {{ lithiumBatteryAh() || 0 }}Ah)</span>
+                  }
+                </div>
+                <div class="ps-bat-inline-inputs">
+                  <select
+                    aria-label="Lithium Voltage"
+                    class="form-select form-select-sm ps-mini-select"
+                    [ngModel]="lithiumVoltage()"
+                    (ngModelChange)="lithiumVoltage.set(+$event)">
+                    @for (v of voltageOptions; track v) {
+                      <option [value]="v">{{ v }}V</option>
+                    }
+                  </select>
+                  <input
+                    aria-label="Lithium Ah"
+                    type="number"
+                    min="1"
+                    step="10"
+                    inputmode="numeric"
+                    class="form-control form-control-sm ps-mini-ah"
+                    [ngModel]="lithiumBatteryAh()"
+                    (ngModelChange)="lithiumBatteryAh.set($event)" />
+                  <span class="ps-mini-unit">Ah</span>
+                </div>
               </div>
               <div class="ps-sub-note">
                 • 80% DoD, 92% eff: {{ backupUnits() || 0 }} × {{ backupDays() || 1 }} × 1.36 = {{ lithiumKwh() | number:'1.2-2' }} kWh
               </div>
               <div class="ps-sub-note">
-                • Ah = ({{ lithiumKwh() | number:'1.2-2' }} × 1000) / {{ voltage() }}V = {{ lithiumAh() | number:'1.0-0' }} Ah
+                • Ah = ({{ lithiumKwh() | number:'1.2-2' }} × 1000) / {{ lithiumVoltage() }}V = {{ lithiumAh() | number:'1.0-0' }} Ah
                 @if (lithiumBatteryCount() > 0) {
                   <span>→ {{ lithiumBatteryCount() }} Nos. (Bank: {{ lithiumInstalledKwh() | number:'1.2-2' }} kWh, Usable: {{ lithiumUsableKwh() | number:'1.2-2' }} kWh)</span>
                 }
@@ -214,19 +238,42 @@
             </li>
 
             <li>
-              <div class="ps-sub-title">
-                Tubular (Lead-Acid):
-                <strong>{{ tubularKwh() | number:'1.2-2' }} kWh</strong>
-                <span class="ps-ah">/ {{ tubularAh() | number:'1.0-0' }} Ah ({{ voltage() }}V)</span>
-                @if (tubularTotalBatteryCount() > 0) {
-                  <span class="ps-bat-count">→ {{ tubularTotalBatteryCount() }} Nos. (12V {{ batteryAh() || 0 }}Ah)</span>
-                }
+              <div class="ps-sub-head-row">
+                <div class="ps-sub-title">
+                  Tubular (Lead-Acid):
+                  <strong>{{ tubularKwh() | number:'1.2-2' }} kWh</strong>
+                  <span class="ps-ah">/ {{ tubularAh() | number:'1.0-0' }} Ah ({{ tubularVoltage() }}V)</span>
+                  @if (tubularTotalBatteryCount() > 0) {
+                    <span class="ps-bat-count">→ {{ tubularTotalBatteryCount() }} Nos. (12V {{ tubularBatteryAh() || 0 }}Ah)</span>
+                  }
+                </div>
+                <div class="ps-bat-inline-inputs">
+                  <select
+                    aria-label="Tubular Voltage"
+                    class="form-select form-select-sm ps-mini-select"
+                    [ngModel]="tubularVoltage()"
+                    (ngModelChange)="tubularVoltage.set(+$event)">
+                    @for (v of voltageOptions; track v) {
+                      <option [value]="v">{{ v }}V</option>
+                    }
+                  </select>
+                  <input
+                    aria-label="Tubular Ah"
+                    type="number"
+                    min="1"
+                    step="10"
+                    inputmode="numeric"
+                    class="form-control form-control-sm ps-mini-ah"
+                    [ngModel]="tubularBatteryAh()"
+                    (ngModelChange)="tubularBatteryAh.set($event)" />
+                  <span class="ps-mini-unit">Ah</span>
+                </div>
               </div>
               <div class="ps-sub-note">
                 • 50% DoD, 92% eff: {{ backupUnits() || 0 }} × {{ backupDays() || 1 }} × 2.17 = {{ tubularKwh() | number:'1.2-2' }} kWh
               </div>
               <div class="ps-sub-note">
-                • Ah = ({{ tubularKwh() | number:'1.2-2' }} × 1000) / {{ voltage() }}V = {{ tubularAh() | number:'1.0-0' }} Ah
+                • Ah = ({{ tubularKwh() | number:'1.2-2' }} × 1000) / {{ tubularVoltage() }}V = {{ tubularAh() | number:'1.0-0' }} Ah
                 @if (tubularTotalBatteryCount() > 0) {
                   <span>({{ tubularBatteryCount12V() }} series × {{ tubularParallelStrings() }} parallel = {{ tubularTotalBatteryCount() }} Nos. • Bank: {{ tubularInstalledKwh() | number:'1.2-2' }} kWh, Usable: {{ tubularUsableKwh() | number:'1.2-2' }} kWh)</span>
                 }
@@ -237,6 +284,274 @@
       }
     </ol>
   </div>
+  }
+
+  @if (activeTab() === 'specs') {
+    <div class="ps-note-sheet ps-specs-sheet">
+      <div class="ps-specs-top">
+        <div>
+          <h2 class="ps-note-title">Standardized Specifications (1 – 1000 kW)</h2>
+          <div class="ps-note-subtitle">Odisha solar reference • {{ specPlantType() }} • search any kW (e.g. 125)</div>
+        </div>
+        <div class="ps-specs-filters">
+          <select
+            aria-label="Filter by Plant Type"
+            class="form-select ps-spec-type-select"
+            [ngModel]="specPlantType()"
+            (ngModelChange)="specPlantType.set($event)">
+            <option value="Ongrid">Ongrid</option>
+            <option value="Offgrid">Offgrid</option>
+            <option value="Hybrid">Hybrid</option>
+          </select>
+          <div class="ps-search-wrap">
+            <input
+              type="text"
+              class="form-control ps-search-input"
+              placeholder="Search kW (e.g. 125)..."
+              [ngModel]="specSearch()"
+              (ngModelChange)="specSearch.set($event)" />
+            @if (specSearch()) {
+              <button type="button" class="ps-search-clear" (click)="specSearch.set('')" title="Clear">×</button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="ps-specs-meta">
+        Showing {{ filteredSpecs().length }} of {{ totalMatchingSpecs() }} sizes
+      </div>
+
+      <div class="table-responsive ps-specs-table-wrap">
+        <table class="table table-hover align-middle mb-0 ps-specs-table">
+          <thead>
+            <tr>
+              <th>Plant Capacity</th>
+              <th>Inverter Capacity</th>
+              <th>Battery Capacity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filteredSpecs(); track row.kw) {
+              <tr>
+                <td>
+                  <div class="ps-cell-main">{{ row.kw }} kWp</div>
+                  <div class="ps-cell-sub">{{ row.panels550W }} × 550Wp • ~{{ (row.dailyUnits * specYieldRatio()) | number:'1.0-0' }} u/day</div>
+                  <button type="button" class="ps-cell-btn mt-1" (click)="openMonthlyModal(row)">
+                    📅 Monthly Gen
+                  </button>
+                </td>
+                <td>
+                  @if (specPlantType() === 'Offgrid') {
+                    <div class="ps-cell-main">{{ row.offgridInverterKva }} kVA</div>
+                    <div class="ps-cell-sub">{{ specInverterTypeLabel() }}</div>
+                    <div class="ps-cell-sub">0.8 PF • {{ row.phase }}</div>
+                  } @else {
+                    <div class="ps-cell-main">{{ row.ongridInverterKw }} kW</div>
+                    <div class="ps-cell-sub">{{ specInverterTypeLabel() }}</div>
+                    <div class="ps-cell-sub">{{ row.phase }}</div>
+                  }
+                </td>
+                <td>
+                  @if (specPlantType() === 'Ongrid') {
+                    <div class="ps-cell-main text-muted">No Battery</div>
+                    <div class="ps-cell-sub">Grid-Tied System</div>
+                  } @else {
+                    <div class="ps-spec-bat-line">
+                      <span class="ps-cell-sub">
+                        Lithium: <strong>{{ row.lithiumKwh }} kWh</strong> ({{ getSpecLiTotalAh(row) }} Ah) → <strong>{{ getSpecLiNos(row) }} Nos.</strong>
+                      </span>
+                      <div class="ps-bat-inline-inputs">
+                        <select
+                          aria-label="Row Lithium Voltage"
+                          class="form-select form-select-sm ps-mini-select"
+                          [ngModel]="getSpecLiV(row)"
+                          (ngModelChange)="updateSpecBattery(row.kw, { liV: +$event })">
+                          @for (v of specVoltageOptions; track v) {
+                            <option [value]="v">{{ v }}V</option>
+                          }
+                        </select>
+                        <input
+                          aria-label="Row Lithium Ah"
+                          type="number"
+                          min="1"
+                          step="10"
+                          inputmode="numeric"
+                          class="form-control form-control-sm ps-mini-ah"
+                          [ngModel]="getSpecLiAh(row)"
+                          (ngModelChange)="updateSpecBattery(row.kw, { liAh: +$event })" />
+                        <span class="ps-mini-unit">Ah</span>
+                      </div>
+                    </div>
+
+                    <div class="ps-spec-bat-line">
+                      <span class="ps-cell-sub">
+                        Tubular: <strong>{{ row.tubularKwh }} kWh</strong> ({{ getSpecTubTotalAh(row) }} Ah) → <strong>{{ getSpecTubNos(row) }} Nos.</strong> <small>(12V)</small>
+                      </span>
+                      <div class="ps-bat-inline-inputs">
+                        <select
+                          aria-label="Row Tubular Voltage"
+                          class="form-select form-select-sm ps-mini-select"
+                          [ngModel]="getSpecTubV(row)"
+                          (ngModelChange)="updateSpecBattery(row.kw, { tubV: +$event })">
+                          @for (v of specVoltageOptions; track v) {
+                            <option [value]="v">{{ v }}V</option>
+                          }
+                        </select>
+                        <input
+                          aria-label="Row Tubular Ah"
+                          type="number"
+                          min="1"
+                          step="10"
+                          inputmode="numeric"
+                          class="form-control form-control-sm ps-mini-ah"
+                          [ngModel]="getSpecTubAh(row)"
+                          (ngModelChange)="updateSpecBattery(row.kw, { tubAh: +$event })" />
+                        <span class="ps-mini-unit">Ah</span>
+                      </div>
+                    </div>
+                    <button type="button" class="ps-cell-btn ps-cell-btn-bat mt-1" (click)="openBackupModal(row)">
+                      📈 Backup Graph
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="text-center py-4 text-muted">
+                  No plant size matches "{{ specSearch() }}". Enter a number from 1 to 1000.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (!specSearch() && specLimit() < 1000) {
+        <div class="text-center mt-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="showMoreSpecs()">
+            Show Next 50 ({{ specLimit() }} / 1000)
+          </button>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Month-wise Actual Generation Popup -->
+  @if (selectedMonthlySpec(); as mSpec) {
+    <div class="ps-modal-backdrop" (click)="closeMonthlyModal()">
+      <div class="ps-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="ps-modal-header">
+          <div>
+            <span>Month-wise Generation — {{ mSpec.kw }} kWp ({{ specPlantType() }}, Odisha)</span>
+            <div class="ps-modal-sub">Annual Total: ~{{ annualGenerationKwh() | number:'1.0-0' }} kWh/year</div>
+          </div>
+          <button type="button" class="btn-close" aria-label="Close" (click)="closeMonthlyModal()"></button>
+        </div>
+        <div class="ps-modal-body ps-modal-pad">
+          <div class="ps-month-bars">
+            @for (m of monthlyGenerationData(); track m.month) {
+              <div class="ps-month-row">
+                <span class="ps-month-name">{{ m.month }}</span>
+                <div class="ps-month-track">
+                  <div class="ps-month-fill" [style.width.%]="(m.kwh / maxMonthlyKwh()) * 100"></div>
+                </div>
+                <span class="ps-month-val">{{ m.kwh | number:'1.0-0' }} <small>kWh</small></span>
+                <span class="ps-month-rate">({{ m.kwhPerKwDay }}/d)</span>
+              </div>
+            }
+          </div>
+        </div>
+        <div class="ps-modal-footer">
+          <button type="button" class="btn btn-primary btn-sm" (click)="closeMonthlyModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Backup Time Graph Popup -->
+  @if (selectedBackupSpec(); as bSpec) {
+    <div class="ps-modal-backdrop" (click)="closeBackupModal()">
+      <div class="ps-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="ps-modal-header">
+          <div>
+            <span>Backup Time Graph — {{ bSpec.kw }} kW ({{ bSpec.batteryVoltage }})</span>
+            <div class="ps-modal-sub">Lithium: {{ bSpec.lithiumKwh }} kWh ({{ bSpec.lithiumAh }} Ah, {{ bSpec.lithiumNos }} Nos.) • Tubular: {{ bSpec.tubularKwh }} kWh ({{ bSpec.tubularAh }} Ah, {{ bSpec.tubularNos }} Nos.)</div>
+          </div>
+          <button type="button" class="btn-close" aria-label="Close" (click)="closeBackupModal()"></button>
+        </div>
+        <div class="ps-modal-body ps-modal-pad">
+          <!-- Load % Selector -->
+          <div class="ps-load-pct-bar">
+            <span class="ps-load-pct-label">Load: <strong>{{ backupLoadKw() | number:'1.2-2' }} kW</strong></span>
+            <div class="ps-pct-btns">
+              @for (pct of [25, 50, 75, 100]; track pct) {
+                <button
+                  type="button"
+                  class="ps-pct-btn"
+                  [class.active]="backupGraphLoadPct() === pct"
+                  (click)="backupGraphLoadPct.set(pct)">
+                  {{ pct }}%
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- SVG Backup Time Graph (Battery % vs Hours) -->
+          <div class="ps-graph-card">
+            <svg viewBox="0 0 260 115" class="ps-backup-svg" role="img" aria-label="Battery Backup Time Graph">
+              <!-- Grid lines -->
+              <line x1="20" y1="10" x2="245" y2="10" stroke="#e2e8f0" stroke-width="1" />
+              <line x1="20" y1="55" x2="245" y2="55" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+              <line x1="20" y1="82" x2="245" y2="82" stroke="#fecaca" stroke-width="1" stroke-dasharray="3,3" />
+              <line x1="20" y1="100" x2="245" y2="100" stroke="#94a3b8" stroke-width="1" />
+              <line x1="20" y1="10" x2="20" y2="100" stroke="#94a3b8" stroke-width="1" />
+
+              <!-- Y-axis labels -->
+              <text x="2" y="13" font-size="7" fill="#64748b">100%</text>
+              <text x="5" y="57" font-size="7" fill="#64748b">50%</text>
+              <text x="5" y="84" font-size="7" fill="#dc2626">20%</text>
+              <text x="8" y="102" font-size="7" fill="#64748b">0%</text>
+
+              <!-- X-axis labels -->
+              <text x="20" y="111" font-size="7" fill="#64748b">0h</text>
+              <text x="125" y="111" font-size="7" fill="#64748b">{{ (backupGraphMaxHours() / 2) | number:'1.1-1' }}h</text>
+              <text x="230" y="111" font-size="7" fill="#64748b">{{ backupGraphMaxHours() }}h</text>
+
+              <!-- Tubular curve (100% -> 50% cutoff) -->
+              <polyline
+                fill="none"
+                stroke="#0284c7"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                [attr.points]="tubularCurvePoints()" />
+
+              <!-- Lithium curve (100% -> 20% cutoff) -->
+              <polyline
+                fill="none"
+                stroke="#ea580c"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                [attr.points]="lithiumCurvePoints()" />
+            </svg>
+
+            <div class="ps-graph-legend">
+              <div class="ps-legend-item">
+                <span class="ps-dot ps-dot-li"></span>
+                <span>Lithium (80% DoD): <strong>{{ lithiumBackupHours() | number:'1.1-1' }} hrs</strong></span>
+              </div>
+              <div class="ps-legend-item">
+                <span class="ps-dot ps-dot-tub"></span>
+                <span>Tubular (50% DoD): <strong>{{ tubularBackupHours() | number:'1.1-1' }} hrs</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ps-modal-footer">
+          <button type="button" class="btn btn-primary btn-sm" (click)="closeBackupModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  }
 
   <!-- Offgrid Simultaneous Load Chart Popup -->
   @if (plantType() === 'Offgrid' && isLoadModalOpen()) {
