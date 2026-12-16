@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin, Observable, tap } from 'rxjs';
+import { forkJoin, Observable, tap, finalize, catchError, throwError } from 'rxjs';
 import { ManagedUser, SettingsState } from '../models/settings.model';
 
 @Injectable({
@@ -39,8 +39,8 @@ export class SettingsService {
       settingsList: this.http.get<{ Key: string; Value: string }[]>('/api/get?table=settings'),
       authConfig: this.http.get<{ users: ManagedUser[]; roles: string[] }>('/api/auth-config')
     }).pipe(
+      finalize(() => this.isLoading.set(false)),
       tap(({ settingsList, authConfig }) => {
-        this.isLoading.set(false);
 
         // Process Settings List
         if (settingsList && Array.isArray(settingsList)) {
@@ -129,11 +129,11 @@ export class SettingsService {
       { Key: 'GovtSubsidies', Value: JSON.stringify(s.subsidies) }
     ];
 
-    return this.http.post('/api/save-table', { table: 'settings', rows: settingsRows }).pipe(
+    return this.http.post('/api/insert-batch?table=settings', settingsRows).pipe(
       tap(() => {
-        this.isSaving.set(false);
         this.lastSavedSettings = JSON.parse(JSON.stringify(s));
-      })
+      }),
+      finalize(() => this.isSaving.set(false))
     );
   }
 
@@ -197,31 +197,63 @@ export class SettingsService {
     });
   }
 
-  addUser(user: ManagedUser): void {
-    this.users.set([...this.users(), user]);
-    this.saveAuthConfig().subscribe();
+  private commitAuthConfig(nextUsers: ManagedUser[], nextRoles: string[]): Observable<any> {
+    const prevUsers = this.users();
+    const prevRoles = this.roles();
+    this.users.set(nextUsers);
+    this.roles.set(nextRoles);
+
+    return this.saveAuthConfig().pipe(
+      catchError(err => {
+        this.users.set(prevUsers);
+        this.roles.set(prevRoles);
+        return throwError(() => err);
+      })
+    );
   }
 
-  updateUser(userid: string, updated: ManagedUser): void {
-    this.users.set(this.users().map(u => u.userid === userid ? updated : u));
-    this.saveAuthConfig().subscribe();
+  addUser(user: ManagedUser): Observable<any> {
+    const normalized: ManagedUser = {
+      ...user,
+      userid: user.userid.trim().toLowerCase(),
+      username: user.username.trim(),
+      email: user.email.trim()
+    };
+    return this.commitAuthConfig([...this.users(), normalized], this.roles());
   }
 
-  deleteUser(userid: string): void {
-    this.users.set(this.users().filter(u => u.userid !== userid));
-    this.saveAuthConfig().subscribe();
+  updateUser(userid: string, updated: ManagedUser): Observable<any> {
+    const targetId = userid.trim().toLowerCase();
+    const normalized: ManagedUser = {
+      ...updated,
+      userid: targetId,
+      username: updated.username.trim(),
+      email: updated.email.trim()
+    };
+    const nextUsers = this.users().map(u =>
+      u.userid.trim().toLowerCase() === targetId ? normalized : u
+    );
+    return this.commitAuthConfig(nextUsers, this.roles());
   }
 
-  addRole(role: string): void {
-    if (!this.roles().includes(role)) {
-      this.roles.set([...this.roles(), role]);
-      this.saveAuthConfig().subscribe();
-    }
+  deleteUser(userid: string): Observable<any> {
+    const targetId = userid.trim().toLowerCase();
+    const nextUsers = this.users().filter(u => u.userid.trim().toLowerCase() !== targetId);
+    return this.commitAuthConfig(nextUsers, this.roles());
   }
 
-  deleteRole(role: string): void {
-    this.roles.set(this.roles().filter(r => r !== role));
-    this.saveAuthConfig().subscribe();
+  addRole(role: string): Observable<any> {
+    const trimmed = role.trim();
+    const nextRoles = this.roles().some(r => r.toLowerCase() === trimmed.toLowerCase())
+      ? this.roles()
+      : [...this.roles(), trimmed];
+    return this.commitAuthConfig(this.users(), nextRoles);
+  }
+
+  deleteRole(role: string): Observable<any> {
+    const target = role.trim().toLowerCase();
+    const nextRoles = this.roles().filter(r => r.toLowerCase() !== target);
+    return this.commitAuthConfig(this.users(), nextRoles);
   }
 
   // --- Database Backup & Export Operations ---

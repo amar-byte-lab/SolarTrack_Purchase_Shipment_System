@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, catchError, of } from 'rxjs';
+import { Observable, tap, catchError, finalize, of } from 'rxjs';
 import { RoleAccessRule, SpecialUserSettings } from '../models/role-permission.model';
 import { AuthService } from './auth.service';
 
@@ -268,9 +268,9 @@ export class RolePermissionService {
   loadRules(): void {
     this.isLoading.set(true);
     this.http.get<{ Key: string; Value: string }[]>('/api/get?table=settings').pipe(
-      catchError(() => of([]))
+      catchError(() => of([])),
+      finalize(() => this.isLoading.set(false))
     ).subscribe(list => {
-      this.isLoading.set(false);
       if (Array.isArray(list)) {
         const rulesRow = list.find(s => s.Key === 'RoleAccessRules');
         if (rulesRow && rulesRow.Value) {
@@ -322,11 +322,8 @@ export class RolePermissionService {
       Key: 'RoleAccessRules',
       Value: JSON.stringify(rules)
     };
-    return this.http.post('/api/save-table', {
-      table: 'settings',
-      rows: [row]
-    }).pipe(
-      tap(() => this.isSaving.set(false))
+    return this.http.post('/api/insert-batch?table=settings', [row]).pipe(
+      finalize(() => this.isSaving.set(false))
     );
   }
 
@@ -336,10 +333,7 @@ export class RolePermissionService {
       Key: 'SpecialUserSettings',
       Value: JSON.stringify(settings)
     };
-    return this.http.post('/api/save-table', {
-      table: 'settings',
-      rows: [row]
-    });
+    return this.http.post('/api/insert-batch?table=settings', [row]);
   }
 
   getRuleForRole(roleName: string): RoleAccessRule {

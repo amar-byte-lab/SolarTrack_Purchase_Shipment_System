@@ -147,34 +147,45 @@ public class AuthController : ControllerBase
 
         // 1. Sync Roles
         var currentRolesList = await _dbService.GetTableAsync("roles");
-        var currentRoles = currentRolesList.Select(r => r.TryGetValue("role", out var val) ? val?.ToString() : null)
+        var currentRoles = currentRolesList.Select(r => r.TryGetValue("role", out var val) ? val?.ToString()?.Trim() : null)
                                            .Where(r => !string.IsNullOrEmpty(r))
+                                           .Select(r => r!)
                                            .ToList();
 
-        foreach (var r in payload.Roles)
+        var protectedRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            if (!currentRoles.Contains(r))
+            "admin", "superadmin", "user", "employee", "associates"
+        };
+
+        foreach (var rawRole in payload.Roles)
+        {
+            var r = rawRole?.Trim();
+            if (!string.IsNullOrEmpty(r) && !currentRoles.Any(cr => string.Equals(cr, r, StringComparison.OrdinalIgnoreCase)))
             {
                 await _dbService.InsertRowAsync("roles", new Dictionary<string, object?> { ["role"] = r });
+                currentRoles.Add(r);
             }
         }
 
         foreach (var r in currentRoles)
         {
-            if (!payload.Roles.Contains(r!) && !string.Equals(r, "admin", StringComparison.OrdinalIgnoreCase) && !string.Equals(r, "user", StringComparison.OrdinalIgnoreCase) && !string.Equals(r, "employee", StringComparison.OrdinalIgnoreCase))
+            if (!payload.Roles.Any(pr => string.Equals(pr?.Trim(), r, StringComparison.OrdinalIgnoreCase)) && !protectedRoles.Contains(r))
             {
-                await _dbService.DeleteRowAsync("roles", "role", r!);
+                await _dbService.DeleteRowAsync("roles", "role", r);
             }
         }
 
         // 2. Sync Users
         var currentUsers = await _dbService.GetTableAsync("users");
-        var newUserids = payload.Users.Select(u => (u.TryGetValue("userid", out var uid) ? uid?.ToString() : "")?.ToLowerInvariant()).ToList();
+        var newUserids = payload.Users
+            .Select(u => (u.TryGetValue("userid", out var uid) ? uid?.ToString() : "")?.Trim().ToLowerInvariant())
+            .Where(id => !string.IsNullOrEmpty(id))
+            .ToHashSet();
 
         foreach (var cu in currentUsers)
         {
-            var cuid = (cu.TryGetValue("userid", out var uid) ? uid?.ToString() : "")?.ToLowerInvariant();
-            if (!string.IsNullOrEmpty(cuid) && !newUserids.Contains(cuid) && cuid != "admin")
+            var cuid = (cu.TryGetValue("userid", out var uid) ? uid?.ToString() : "")?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(cuid) && !newUserids.Contains(cuid) && cuid != "admin" && cuid != "amar")
             {
                 await _dbService.DeleteRowAsync("users", "userid", cuid);
             }
@@ -186,7 +197,12 @@ public class AuthController : ControllerBase
             if (string.IsNullOrEmpty(userid)) continue;
 
             var existing = currentUsers.FirstOrDefault(cu =>
-                string.Equals((cu.TryGetValue("userid", out var id) ? id?.ToString() : null)?.ToLowerInvariant(), userid));
+                string.Equals((cu.TryGetValue("userid", out var id) ? id?.ToString() : null)?.Trim(), userid, StringComparison.OrdinalIgnoreCase));
+
+            var incomingPassword = u.TryGetValue("password", out var pw) ? pw?.ToString() : null;
+            var resolvedPassword = !string.IsNullOrEmpty(incomingPassword)
+                ? incomingPassword
+                : (existing != null && existing.TryGetValue("password", out var exPw) ? exPw : "");
 
             var userData = new Dictionary<string, object?>
             {
@@ -194,7 +210,7 @@ public class AuthController : ControllerBase
                 ["username"] = u.TryGetValue("username", out var un) ? un : userid,
                 ["email"] = u.TryGetValue("email", out var em) ? em : (existing != null && existing.TryGetValue("email", out var exEm) ? exEm : $"{userid}@example.com"),
                 ["mobile"] = u.TryGetValue("mobile", out var mb) ? mb : (existing != null && existing.TryGetValue("mobile", out var exMb) ? exMb : ""),
-                ["password"] = u.TryGetValue("password", out var pw) ? pw : "",
+                ["password"] = resolvedPassword,
                 ["role"] = u.TryGetValue("role", out var rl) ? rl : "user",
                 ["status"] = u.TryGetValue("status", out var st) ? st : (existing != null && existing.TryGetValue("status", out var exSt) ? exSt : "Approved"),
                 ["created_at"] = existing != null && existing.TryGetValue("created_at", out var exCa) ? exCa : DateTime.UtcNow.ToString("o")

@@ -237,54 +237,98 @@ export class SettingsComponent implements OnInit {
   }
 
   onSaveUserModal(): void {
-    if (!this.modalUser.userid || !this.modalUser.username || !this.modalUser.email) {
+    const uid = (this.modalUser.userid || '').trim().toLowerCase();
+    const uname = (this.modalUser.username || '').trim();
+    const email = (this.modalUser.email || '').trim();
+
+    if (!uid || !uname || !email) {
       this.toastService.warning('Please fill in User ID, Name, and Email.');
       return;
     }
-    if (this.isEditMode()) {
-      this.settingsService.updateUser(this.modalUser.userid, this.modalUser);
-      this.summaryService.logActivity({
-        page: 'Settings',
-        table: 'auth_config',
-        action: 'UPDATE',
-        recordId: this.modalUser.userid,
-        customerName: `User: ${this.modalUser.username}`,
-        changes: [
-          { field: 'Role', oldVal: null, newVal: this.modalUser.role },
-          { field: 'Status', oldVal: null, newVal: this.modalUser.status || 'Approved' }
-        ]
-      });
-      this.toastService.success(`User "${this.modalUser.username}" updated.`);
-    } else {
-      this.settingsService.addUser(this.modalUser);
-      this.summaryService.logActivity({
-        page: 'Settings',
-        table: 'auth_config',
-        action: 'INSERT',
-        recordId: this.modalUser.userid,
-        customerName: `User: ${this.modalUser.username}`,
-        changes: [
-          { field: 'User Created', oldVal: null, newVal: `${this.modalUser.userid} (${this.modalUser.role})` }
-        ]
-      });
-      this.toastService.success(`User "${this.modalUser.username}" added.`);
+
+    if (!this.isEditMode()) {
+      if (!this.modalUser.password) {
+        this.toastService.warning('Please enter a password for the new user.');
+        return;
+      }
+      const existingUsers = this.settingsService.users();
+      if (existingUsers.some(u => u.userid?.trim().toLowerCase() === uid)) {
+        this.toastService.warning(`User ID "${uid}" already exists.`);
+        return;
+      }
+      if (existingUsers.some(u => u.email?.trim().toLowerCase() === email.toLowerCase())) {
+        this.toastService.warning(`Email "${email}" is already in use.`);
+        return;
+      }
     }
 
-    // Save special user mapping into settings
-    const specs = { ...this.rolePermissionService.specialUsers() };
-    const uid = this.modalUser.userid.toLowerCase().trim();
-    if (this.modalUser.isSpecialUser || (this.modalUser.allowedPartners && this.modalUser.allowedPartners.length > 0) || this.modalUser.assignedPartner) {
-      specs[uid] = {
-        isSpecialUser: this.modalUser.isSpecialUser || false,
-        allowedPartners: this.modalUser.allowedPartners || [],
-        assignedPartner: this.modalUser.assignedPartner || ''
-      };
-    } else {
-      delete specs[uid];
-    }
-    this.rolePermissionService.saveSpecialUsers(specs).subscribe();
+    const userPayload: ManagedUser = {
+      ...this.modalUser,
+      userid: uid,
+      username: uname,
+      email
+    };
 
-    this.isUserModalOpen.set(false);
+    const save$ = this.isEditMode()
+      ? this.settingsService.updateUser(uid, userPayload)
+      : this.settingsService.addUser(userPayload);
+
+    save$.subscribe({
+      next: () => {
+        if (this.isEditMode()) {
+          this.summaryService.logActivity({
+            page: 'Settings',
+            table: 'auth_config',
+            action: 'UPDATE',
+            recordId: uid,
+            customerName: `User: ${uname}`,
+            changes: [
+              { field: 'Role', oldVal: null, newVal: userPayload.role },
+              { field: 'Status', oldVal: null, newVal: userPayload.status || 'Approved' }
+            ]
+          });
+          this.toastService.success(`User "${uname}" updated.`);
+        } else {
+          this.summaryService.logActivity({
+            page: 'Settings',
+            table: 'auth_config',
+            action: 'INSERT',
+            recordId: uid,
+            customerName: `User: ${uname}`,
+            changes: [
+              { field: 'User Created', oldVal: null, newVal: `${uid} (${userPayload.role})` }
+            ]
+          });
+          this.toastService.success(`User "${uname}" added.`);
+        }
+
+        // Save special user mapping into settings (upsert only SpecialUserSettings)
+        const specs = { ...this.rolePermissionService.specialUsers() };
+        const hasSpecial = !!(userPayload.isSpecialUser || (userPayload.allowedPartners && userPayload.allowedPartners.length > 0) || userPayload.assignedPartner);
+        const hadSpecial = !!specs[uid];
+
+        if (hasSpecial) {
+          specs[uid] = {
+            isSpecialUser: userPayload.isSpecialUser || false,
+            allowedPartners: userPayload.allowedPartners || [],
+            assignedPartner: userPayload.assignedPartner || ''
+          };
+          this.rolePermissionService.saveSpecialUsers(specs).subscribe({
+            error: () => this.toastService.error('User saved, but failed to save multi-partner access settings.')
+          });
+        } else if (hadSpecial) {
+          delete specs[uid];
+          this.rolePermissionService.saveSpecialUsers(specs).subscribe({
+            error: () => this.toastService.error('User saved, but failed to clear multi-partner access settings.')
+          });
+        }
+
+        this.isUserModalOpen.set(false);
+      },
+      error: () => {
+        this.toastService.error(`Failed to save user "${uname}". Please try again.`);
+      }
+    });
   }
 
   async onDeleteUser(userid: string): Promise<void> {
@@ -296,16 +340,29 @@ export class SettingsComponent implements OnInit {
     });
 
     if (confirmed) {
-      this.settingsService.deleteUser(userid);
-      this.summaryService.logActivity({
-        page: 'Settings',
-        table: 'auth_config',
-        action: 'DELETE',
-        recordId: userid,
-        customerName: `User: ${userid}`,
-        changes: [{ field: 'User Removed', oldVal: userid, newVal: 'Deleted' }]
+      this.settingsService.deleteUser(userid).subscribe({
+        next: () => {
+          const uid = userid.trim().toLowerCase();
+          const specs = { ...this.rolePermissionService.specialUsers() };
+          if (specs[uid]) {
+            delete specs[uid];
+            this.rolePermissionService.saveSpecialUsers(specs).subscribe();
+          }
+
+          this.summaryService.logActivity({
+            page: 'Settings',
+            table: 'auth_config',
+            action: 'DELETE',
+            recordId: userid,
+            customerName: `User: ${userid}`,
+            changes: [{ field: 'User Removed', oldVal: userid, newVal: 'Deleted' }]
+          });
+          this.toastService.success(`User "${userid}" deleted.`);
+        },
+        error: () => {
+          this.toastService.error(`Failed to delete user "${userid}".`);
+        }
       });
-      this.toastService.success(`User "${userid}" deleted.`);
     }
   }
 
@@ -321,21 +378,27 @@ export class SettingsComponent implements OnInit {
       this.toastService.warning(`Role "${name}" already exists.`);
       return;
     }
-    this.settingsService.addRole(name);
-    this.summaryService.logActivity({
-      page: 'Settings',
-      table: 'auth_config',
-      action: 'INSERT',
-      recordId: name,
-      customerName: `Role: ${name}`,
-      changes: [{ field: 'Role Created', oldVal: null, newVal: name }]
+    this.settingsService.addRole(name).subscribe({
+      next: () => {
+        this.summaryService.logActivity({
+          page: 'Settings',
+          table: 'auth_config',
+          action: 'INSERT',
+          recordId: name,
+          customerName: `Role: ${name}`,
+          changes: [{ field: 'Role Created', oldVal: null, newVal: name }]
+        });
+        this.toastService.success(`Role "${name}" added.`);
+        this.newRoleName = '';
+      },
+      error: () => {
+        this.toastService.error(`Failed to add role "${name}".`);
+      }
     });
-    this.toastService.success(`Role "${name}" added.`);
-    this.newRoleName = '';
   }
 
   async onRemoveRole(role: string): Promise<void> {
-    const reserved = ['admin', 'superadmin', 'user'];
+    const reserved = ['admin', 'superadmin', 'user', 'employee', 'associates'];
     if (reserved.includes(role.toLowerCase())) {
       this.toastService.warning(`Role "${role}" is a system role and cannot be deleted.`);
       return;
@@ -352,16 +415,22 @@ export class SettingsComponent implements OnInit {
       isDanger: true
     });
     if (confirmed) {
-      this.settingsService.deleteRole(role);
-      this.summaryService.logActivity({
-        page: 'Settings',
-        table: 'auth_config',
-        action: 'DELETE',
-        recordId: role,
-        customerName: `Role: ${role}`,
-        changes: [{ field: 'Role Removed', oldVal: role, newVal: 'Deleted' }]
+      this.settingsService.deleteRole(role).subscribe({
+        next: () => {
+          this.summaryService.logActivity({
+            page: 'Settings',
+            table: 'auth_config',
+            action: 'DELETE',
+            recordId: role,
+            customerName: `Role: ${role}`,
+            changes: [{ field: 'Role Removed', oldVal: role, newVal: 'Deleted' }]
+          });
+          this.toastService.success(`Role "${role}" removed.`);
+        },
+        error: () => {
+          this.toastService.error(`Failed to remove role "${role}".`);
+        }
       });
-      this.toastService.success(`Role "${role}" removed.`);
     }
   }
 
