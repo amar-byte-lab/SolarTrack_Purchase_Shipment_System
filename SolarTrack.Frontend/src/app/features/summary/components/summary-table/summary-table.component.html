@@ -58,7 +58,7 @@
   <!-- Separate Select Columns Dropdown & Standalone Copy Button -->
   <div class="d-flex align-items-center gap-2 ms-0 ms-md-auto">
     <!-- Select Columns Dropdown Button -->
-    <div class="dropdown position-relative sum-columns-dropdown-container" *ngIf="authService.isAdmin() && !rolePermissionService.isSummaryDefaultViewOnly()">
+    <div class="dropdown position-relative sum-columns-dropdown-container" *ngIf="!rolePermissionService.isSummaryDefaultViewOnly()">
       <button 
         class="btn btn-sm btn-outline-secondary dropdown-toggle d-inline-flex align-items-center gap-1.5 py-1 px-2.5 bg-white shadow-none fs-8" 
         type="button" 
@@ -214,7 +214,7 @@
                     (click)="toggleRowSelection(item.slNo, $event)">
                   <span class="fw-bold text-dark fs-8" [title]="item.name">{{ item.name }}</span>
                   <button
-                    *ngIf="authService.isAdmin()"
+                    *ngIf="authService.isAdmin() || rolePermissionService.isSummaryActionPopup()"
                     type="button"
                     class="btn btn-xs p-0.5 lh-1 border-0 bg-transparent flex-shrink-0"
                     [ngClass]="rolePermissionService.isSummaryActionPopup() ? 'text-info' : 'text-primary'"
@@ -268,7 +268,7 @@
 
                   <!-- Edit Button (Icon Only - when not editing) -->
                   <button 
-                    *ngIf="!isStatusEditing(item.slNo)" 
+                    *ngIf="!isStatusEditing(item.slNo) && (authService.isAdmin() || !rolePermissionService.isSummaryActionPopup())" 
                     type="button" 
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn" 
                     (click)="startStatusEdit(item)" 
@@ -308,6 +308,7 @@
                     {{ fmtCurr(item.fin.meter) }}
                   </span>
                   <button
+                    *ngIf="authService.isAdmin() || !rolePermissionService.isSummaryActionPopup()"
                     type="button"
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
                     (click)="startNetMeterEdit(item)"
@@ -402,6 +403,7 @@
                     </span>
                   </div>
                   <button
+                    *ngIf="authService.isAdmin() || !rolePermissionService.isSummaryActionPopup()"
                     type="button"
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
                     (click)="openPaymentHistory(item)"
@@ -418,6 +420,7 @@
                     {{ item.pvModuleMake || '—' }}
                   </span>
                   <button
+                    *ngIf="authService.isAdmin() || !rolePermissionService.isSummaryActionPopup()"
                     type="button"
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
                     (click)="startPanelEdit(item)"
@@ -461,6 +464,7 @@
                     {{ item.inverterMake || '—' }}
                   </span>
                   <button
+                    *ngIf="authService.isAdmin() || !rolePermissionService.isSummaryActionPopup()"
                     type="button"
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
                     (click)="startInverterEdit(item)"
@@ -512,7 +516,7 @@
                   </select>
 
                   <button
-                    *ngIf="!isBrokerEditing(item.slNo)"
+                    *ngIf="!isBrokerEditing(item.slNo) && (authService.isAdmin() || !rolePermissionService.isSummaryActionPopup())"
                     type="button"
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center justify-content-center shadow-none flex-shrink-0 status-icon-btn"
                     (click)="startBrokerEdit(item)"

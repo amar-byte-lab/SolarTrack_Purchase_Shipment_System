@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, forkJoin, map, of, catchError } from 'rxjs';
+import { Observable, forkJoin, map, finalize } from 'rxjs';
 import { Borrower, BorrowerTxn } from '../models/ledger.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { RolePermissionService } from '../../../core/services/role-permission.service';
@@ -53,16 +53,6 @@ export class LedgerService {
                  identifiers.includes(bCreated) || 
                  (userMob && bMob === userMob);
         });
-
-        if (sourceList.length === 0) {
-          sourceList = [{
-            BorrowerID: -1,
-            Name: currentUser.username || currentUser.userid,
-            Mobile: currentUser.mobile || '',
-            Status: 'Active',
-            CreatedAt: new Date().toISOString()
-          }];
-        }
       }
     }
 
@@ -198,18 +188,15 @@ export class LedgerService {
 
     return forkJoin({
       borrowers: this.http.get<any>(`/api/borrower-list?userId=${encodeURIComponent(userId)}`).pipe(
-        map(res => (res?.value || res?.data || res || []) as Borrower[]),
-        catchError(() => of([] as Borrower[]))
+        map(res => (res?.value || res?.data || res || []) as Borrower[])
       ),
       txns: this.http.get<any>(`/api/borrower-txns?userId=${encodeURIComponent(userId)}`).pipe(
-        map(res => (res?.value || res?.data || res || []) as BorrowerTxn[]),
-        catchError(() => of([] as BorrowerTxn[]))
+        map(res => (res?.value || res?.data || res || []) as BorrowerTxn[])
       )
     }).pipe(
       map(res => {
         this.rawBorrowersSignal.set(res.borrowers);
         this.rawTxnsSignal.set(res.txns);
-        this.isLoading.set(false);
 
         // If a borrower was selected, update its reference
         const currentSel = this.selectedBorrower();
@@ -227,7 +214,8 @@ export class LedgerService {
         }
 
         return res;
-      })
+      }),
+      finalize(() => this.isLoading.set(false))
     );
   }
 

@@ -59,10 +59,18 @@ export class LedgerComponent implements OnInit {
   newBorrowerAddress = '';
 
   // Transaction form
-  todayStr = new Date().toISOString().slice(0, 10);
+  private toLocalDateStr(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  todayStr = this.toLocalDateStr(new Date());
   txnDate = this.todayStr;
   txnAmount: number | null = null;
   txnRemarks = '';
+  isSaving = signal<boolean>(false);
 
   // Filter dropdown state
   isFilterMenuOpen = false;
@@ -120,23 +128,27 @@ export class LedgerComponent implements OnInit {
   }
 
   saveNewBorrower(): void {
+    if (this.isSaving()) return;
     const name = this.newBorrowerName.trim();
     if (!name) {
       this.toastService.show('Please enter customer name.', 'warning');
       return;
     }
 
+    this.isSaving.set(true);
     this.ledgerService.addBorrower({
       Name: name,
       Mobile: this.newBorrowerMobile.trim(),
       Address: this.newBorrowerAddress.trim()
     }).subscribe({
       next: () => {
+        this.isSaving.set(false);
         this.closeAddBorrowerModal();
         this.toastService.show(`Customer "${name}" added successfully!`, 'success');
         this.loadData();
       },
       error: () => {
+        this.isSaving.set(false);
         this.toastService.show('Failed to add customer.', 'danger');
       }
     });
@@ -147,7 +159,13 @@ export class LedgerComponent implements OnInit {
     if (this.activeActionsBorrowerId() === borrower.BorrowerID) {
       return;
     }
-    this.openStatement(borrower);
+    if (this.borrowerClickTimer) {
+      clearTimeout(this.borrowerClickTimer);
+    }
+    this.borrowerClickTimer = setTimeout(() => {
+      this.borrowerClickTimer = null;
+      this.openStatement(borrower);
+    }, 220);
   }
 
   onBorrowerDblClick(borrower: Borrower, event: MouseEvent): void {
@@ -412,6 +430,8 @@ export class LedgerComponent implements OnInit {
       return;
     }
 
+    if (this.isSaving()) return;
+    this.isSaving.set(true);
     this.ledgerService.updateTransaction({
       TxnID: this.editTxnId,
       Amount: amt,
@@ -419,21 +439,28 @@ export class LedgerComponent implements OnInit {
       TxnDate: this.editTxnDate,
       Remarks: this.editTxnRemarks.trim()
     }).subscribe({
-      next: () => {
+      next: (res: any) => {
+        this.isSaving.set(false);
+        if (res && res.success === false) {
+          this.toastService.show(res.error || 'Failed to update transaction.', 'danger');
+          return;
+        }
         this.cancelEditTxn();
         this.toastService.show('Transaction updated successfully!', 'success');
         this.loadData();
         this.scrollToLatestTxn();
       },
       error: () => {
+        this.isSaving.set(false);
         this.toastService.show('Failed to update transaction.', 'danger');
       }
     });
   }
 
   saveTxn(type: 'Credit' | 'Debit'): void {
+    if (this.isSaving()) return;
     const sel = this.ledgerService.selectedBorrower();
-    if (!sel) return;
+    if (!sel || Number(sel.BorrowerID) <= 0) return;
 
     const amt = Number(this.txnAmount);
     if (!amt || amt <= 0) {
@@ -441,6 +468,7 @@ export class LedgerComponent implements OnInit {
       return;
     }
 
+    this.isSaving.set(true);
     this.ledgerService.addTransaction({
       BorrowerID: Number(sel.BorrowerID),
       Amount: amt,
@@ -448,7 +476,12 @@ export class LedgerComponent implements OnInit {
       TxnDate: this.txnDate || this.todayStr,
       Remarks: this.txnRemarks.trim()
     }).subscribe({
-      next: () => {
+      next: (res: any) => {
+        this.isSaving.set(false);
+        if (res && res.success === false) {
+          this.toastService.show(res.error || 'Failed to record transaction.', 'danger');
+          return;
+        }
         const typeLabel = type === 'Credit' ? 'Given' : 'Received';
         this.toastService.show(`₹${amt.toLocaleString('en-IN')} ${typeLabel} recorded successfully!`, 'success');
         this.txnAmount = null;
@@ -540,7 +573,8 @@ export class LedgerComponent implements OnInit {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(15, 23, 42);
-    doc.text(`Customer: ${sel.Name}`, marginX + 4, y + 6);
+    const nameLines = doc.splitTextToSize(`Customer: ${sel.Name}`, contentWidth - 65);
+    doc.text(nameLines[0] || '', marginX + 4, y + 6);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
@@ -548,7 +582,8 @@ export class LedgerComponent implements OnInit {
     const phoneStr = sel.Mobile ? `Phone: ${sel.Mobile}` : 'Phone: -';
     const addrStr = sel.Address ? `Address: ${sel.Address}` : '';
     const details = addrStr ? `${phoneStr}  |  ${addrStr}` : phoneStr;
-    doc.text(details, marginX + 4, y + 12);
+    const detailLines = doc.splitTextToSize(details, contentWidth - 65);
+    doc.text(detailLines[0] || '', marginX + 4, y + 12);
 
     const periodStr = txns.length > 0 
       ? `Total Records: ${txns.length} transactions` 
@@ -749,8 +784,10 @@ export class LedgerComponent implements OnInit {
       doc.text(`Rs. ${totalReceived.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, curX + colW.received - 2, y + 5.5, { align: 'right' });
       curX += colW.received;
 
-      doc.setTextColor(balColor[0], balColor[1], balColor[2]);
-      doc.text(balAmountStr, curX + colW.bal - 2, y + 5.5, { align: 'right' });
+      const totalBalColor = runningBal > 0.01 ? [220, 38, 38] : (runningBal < -0.01 ? [22, 163, 74] : [100, 116, 139]);
+      const totalBalStr = (runningBal >= 0 ? 'Rs. ' : '- Rs. ') + Math.abs(runningBal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      doc.setTextColor(totalBalColor[0], totalBalColor[1], totalBalColor[2]);
+      doc.text(totalBalStr, curX + colW.bal - 2, y + 5.5, { align: 'right' });
 
       y += 12;
     }

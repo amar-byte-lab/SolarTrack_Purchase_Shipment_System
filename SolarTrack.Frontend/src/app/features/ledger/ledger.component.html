@@ -242,7 +242,7 @@
           <span 
             class="badge border px-2 py-0.5 fs-8"
             [ngClass]="(ledgerService.selectedBorrower()?.balance || 0) > 0.01 ? 'bg-danger-subtle text-danger border-danger-subtle' : ((ledgerService.selectedBorrower()?.balance || 0) < -0.01 ? 'bg-success-subtle text-success border-success-subtle' : 'bg-light text-secondary border')">
-            {{ (ledgerService.selectedBorrower()?.balance || 0) >= 0 ? '-' : '+' }}{{ fmtMoney(ledgerService.selectedBorrower()?.balance) }}
+            {{ ledgerService.isMasked() ? '₹ •••••' : (((ledgerService.selectedBorrower()?.balance || 0) >= 0 ? '+' : '-') + fmtMoney(ledgerService.selectedBorrower()?.balance)) }}
           </span>
         </div>
 

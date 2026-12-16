@@ -70,10 +70,10 @@ public class BorrowerController : ControllerBase
     [HttpPost("api/borrower-txn-delete")]
     public async Task<IActionResult> DeleteBorrowerTxn([FromBody] DeleteTxnPayload body)
     {
-        if (body?.TxnID != null)
-        {
-            await _dbService.DeleteBorrowerTxnAsync(body.TxnID);
-        }
+        if (body?.TxnID == null)
+            return BadRequest(new { success = false, error = "TxnID is required" });
+
+        await _dbService.DeleteBorrowerTxnAsync(body.TxnID);
         return Ok(new { success = true });
     }
 
@@ -85,10 +85,10 @@ public class BorrowerController : ControllerBase
     [HttpPost("api/borrower-delete")]
     public async Task<IActionResult> DeleteBorrower([FromBody] DeleteBorrowerPayload body)
     {
-        if (body?.BorrowerID != null)
-        {
-            await _dbService.DeleteBorrowerAsync(body.BorrowerID);
-        }
+        if (body?.BorrowerID == null)
+            return BadRequest(new { success = false, error = "BorrowerID is required" });
+
+        await _dbService.DeleteBorrowerAsync(body.BorrowerID);
         return Ok(new { success = true });
     }
 }

@@ -383,7 +383,8 @@ ELSE
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("SQL Server DeleteRowAsync failed for '{Table}': {Message}.", tableName, ex.Message);
+                _logger.LogError(ex, "SQL Server DeleteRowAsync failed for '{Table}': {Message}.", tableName, ex.Message);
+                throw;
             }
         }
 
@@ -413,7 +414,8 @@ ELSE
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("SQL Server DeleteRowsAsync failed for '{Table}': {Message}.", tableName, ex.Message);
+                _logger.LogError(ex, "SQL Server DeleteRowsAsync failed for '{Table}': {Message}.", tableName, ex.Message);
+                throw;
             }
         }
 
@@ -481,7 +483,8 @@ ELSE
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("SQL Server ReplaceTableAsync failed for '{Table}': {Message}.", tableName, ex.Message);
+                _logger.LogError(ex, "SQL Server ReplaceTableAsync failed for '{Table}': {Message}.", tableName, ex.Message);
+                throw;
             }
         }
 
@@ -496,15 +499,55 @@ ELSE
         if (string.IsNullOrEmpty(uid)) return [];
 
         var list = await GetTableAsync("borrowers");
-        return list.Where(b =>
+
+        // Check if user is admin/amar or has a role with all-ledger scope
+        var isAdminAccount = uid == "admin" || uid == "amar";
+        string userName = "";
+        string userMobile = "";
+        string userRole = "";
+
+        if (!isAdminAccount)
         {
-            var creator = (b.TryGetValue("CreatedBy", out var c1) ? c1?.ToString() : (b.TryGetValue("createdby", out var c2) ? c2?.ToString() : null)) ?? "";
-            var creatorLower = creator.Trim().ToLowerInvariant();
+            var users = await GetTableAsync("users");
+            var matchedUser = users.FirstOrDefault(u =>
+                string.Equals((u.TryGetValue("userid", out var id) ? id?.ToString() : null)?.Trim(), uid, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals((u.TryGetValue("username", out var un) ? un?.ToString() : null)?.Trim(), uid, StringComparison.OrdinalIgnoreCase));
+
+            if (matchedUser != null)
+            {
+                userName = (matchedUser.TryGetValue("username", out var un) ? un?.ToString() : null)?.Trim().ToLowerInvariant() ?? "";
+                userMobile = (matchedUser.TryGetValue("mobile", out var mb) ? mb?.ToString() : null)?.Trim() ?? "";
+                userRole = (matchedUser.TryGetValue("role", out var rl) ? rl?.ToString() : null)?.Trim().ToLowerInvariant() ?? "";
+                if (userRole == "admin" || userRole == "superadmin")
+                {
+                    isAdminAccount = true;
+                }
+            }
+        }
+
+        if (isAdminAccount)
+        {
             if (uid == "admin" || uid == "amar")
             {
-                return creatorLower == "admin" || creatorLower == "amar";
+                return list.Where(b =>
+                {
+                    var creator = (b.TryGetValue("CreatedBy", out var c1) ? c1?.ToString() : (b.TryGetValue("createdby", out var c2) ? c2?.ToString() : null)) ?? "";
+                    var creatorLower = creator.Trim().ToLowerInvariant();
+                    return creatorLower == "admin" || creatorLower == "amar" || string.IsNullOrEmpty(creatorLower);
+                }).ToList();
             }
-            return creatorLower.Equals(uid, StringComparison.OrdinalIgnoreCase);
+            return list;
+        }
+
+        return list.Where(b =>
+        {
+            var creator = ((b.TryGetValue("CreatedBy", out var c1) ? c1?.ToString() : (b.TryGetValue("createdby", out var c2) ? c2?.ToString() : null)) ?? "").Trim().ToLowerInvariant();
+            var bName = ((b.TryGetValue("Name", out var n1) ? n1?.ToString() : null) ?? "").Trim().ToLowerInvariant();
+            var bMob = ((b.TryGetValue("Mobile", out var m1) ? m1?.ToString() : null) ?? "").Trim();
+
+            return creator == uid ||
+                   (!string.IsNullOrEmpty(userName) && bName == userName) ||
+                   (!string.IsNullOrEmpty(userMobile) && bMob == userMobile);
         }).ToList();
     }
 
@@ -575,7 +618,8 @@ ELSE
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("SQL Server AddBorrowerAsync failed: {Msg}", ex.Message);
+                _logger.LogError(ex, "SQL Server AddBorrowerAsync failed: {Msg}", ex.Message);
+                throw;
             }
         }
 
@@ -624,6 +668,13 @@ ELSE
         var type = body.TryGetValue("Type", out var ty) ? ty?.ToString() : "Credit";
         var remarks = body.TryGetValue("Remarks", out var rem) ? rem?.ToString() : "";
 
+        if (borrowerId <= 0)
+            return new { success = false, error = "Valid BorrowerID is required." };
+        if (amount <= 0)
+            return new { success = false, error = "Amount must be greater than 0." };
+        if (!string.Equals(type, "Credit", StringComparison.OrdinalIgnoreCase) && !string.Equals(type, "Debit", StringComparison.OrdinalIgnoreCase))
+            return new { success = false, error = "Type must be Credit or Debit." };
+
         var item = new Dictionary<string, object?>
         {
             ["BorrowerID"] = borrowerId,
@@ -648,7 +699,8 @@ ELSE
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("SQL Server AddBorrowerTxnAsync failed: {Msg}", ex.Message);
+                _logger.LogError(ex, "SQL Server AddBorrowerTxnAsync failed: {Msg}", ex.Message);
+                throw;
             }
         }
 

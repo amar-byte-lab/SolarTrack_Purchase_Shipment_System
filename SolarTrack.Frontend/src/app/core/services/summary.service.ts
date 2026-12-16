@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin, Observable, map, of, catchError, throwError, tap, switchMap } from 'rxjs';
+import { forkJoin, Observable, map, of, catchError, throwError, tap, switchMap, finalize } from 'rxjs';
 import { 
   InstallmentRow, 
   InstallmentTxnRow, 
@@ -891,9 +891,9 @@ export class SummaryService {
         this.rawBorrowersSignal.set(res.borrowers);
         this.rawBorrowerTxnsSignal.set(res.borrowerTxns);
         this.rawActivityLogsSignal.set(res.logs);
-        this.isLoading.set(false);
         return res;
-      })
+      }),
+      finalize(() => this.isLoading.set(false))
     );
   }
 
@@ -1073,7 +1073,8 @@ export class SummaryService {
     };
 
     // Optimistically update local rawInstallmentsSignal item so UI updates immediately
-    const updatedRaw = this.rawInstallmentsSignal().map(r => {
+    const prevRaw = this.rawInstallmentsSignal();
+    const updatedRaw = prevRaw.map(r => {
       if (Number(r.SlNo) === Number(slNo) || String(r.SlNo) === String(slNo)) {
         return { ...r, ...payload };
       }
@@ -1081,7 +1082,12 @@ export class SummaryService {
     });
     this.rawInstallmentsSignal.set(updatedRaw);
 
-    return this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${slNo}`, payload);
+    return this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${slNo}`, payload).pipe(
+      catchError(err => {
+        this.rawInstallmentsSignal.set(prevRaw);
+        return throwError(() => err);
+      })
+    );
   }
 
   // NetMeter inline update
@@ -1170,10 +1176,12 @@ export class SummaryService {
       ]
     };
 
-    // Post log asynchronously, don't block
-    this.http.post('/api/activity-logs', logItem).subscribe({ error: () => {} });
-
-    return this.saveStageProgress(slNo, patch);
+    return this.saveStageProgress(slNo, patch).pipe(
+      tap(() => {
+        // Post log asynchronously only after DB update succeeds
+        this.http.post('/api/activity-logs', logItem).subscribe({ error: () => {} });
+      })
+    );
   }
 
   // Customer Cost update with current date
@@ -1358,12 +1366,7 @@ export class SummaryService {
       }),
       switchMap(() => {
         const currentSum = this.getTxnsForCustomer(slNo).reduce((s, t) => s + (Number(t.Amount) || 0), 0);
-        const cust = this.rawInstallmentsSignal().find(r => Number(r.SlNo) === Number(slNo));
-        const currentPrice = Number(cust?.CommittedPrice) || 0;
         const patch: Partial<InstallmentRow> = { Total: currentSum };
-        if (currentSum > currentPrice) {
-          patch.CommittedPrice = currentSum;
-        }
         return this.updateCustomer(slNo, patch).pipe(
           tap(() => this.patchRawInstallment(slNo, patch))
         );
@@ -1395,7 +1398,11 @@ export class SummaryService {
       Number(t.SlNo) === Number(slNo) && (t.TxnType === 'Customer' || !t.TxnType || t.TxnType === '');
 
     if (newPaid === 0) {
-      return this.http.post(`/api/delete?table=installment_txns&matchField=SlNo&matchValue=${slNo}`, {}).pipe(
+      const txnIds = txns.map(t => t.TxnID).filter(Boolean);
+      if (txnIds.length === 0) {
+        return of({ success: true });
+      }
+      return this.http.post('/api/delete-batch?table=installment_txns&matchField=TxnID', { matchValues: txnIds }).pipe(
         tap(() => {
           this.rawTxnsSignal.update(all => all.filter(t => !isCustomerTxn(t)));
         })
@@ -1471,10 +1478,22 @@ export class SummaryService {
 
   // Clear All Customer Payments
   clearCustomerPayments(slNo: number): Observable<any> {
-    return this.http.post(`/api/delete?table=installment_txns&matchField=SlNo&matchValue=${slNo}`, {}).pipe(
-      map(() => {
-        return this.updateCustomer(slNo, { Total: 0 }).subscribe();
-      })
+    const txns = this.getTxnsForCustomer(slNo);
+    const txnIds = txns.map(t => t.TxnID).filter(Boolean);
+    const isCustomerTxn = (t: InstallmentTxnRow) =>
+      Number(t.SlNo) === Number(slNo) && (t.TxnType === 'Customer' || !t.TxnType || t.TxnType === '');
+
+    const delete$ = txnIds.length > 0
+      ? this.http.post('/api/delete-batch?table=installment_txns&matchField=TxnID', { matchValues: txnIds }).pipe(
+          tap(() => {
+            this.rawTxnsSignal.update(all => all.filter(t => !isCustomerTxn(t)));
+          })
+        )
+      : of({ success: true });
+
+    return delete$.pipe(
+      switchMap(() => this.updateCustomer(slNo, { Total: 0 })),
+      tap(() => this.patchRawInstallment(slNo, { Total: 0 }))
     );
   }
 
@@ -1631,7 +1650,9 @@ export class SummaryService {
     }
 
     const paid = payMap.get(Number(r.SlNo)) || 0;
-    const turnover = Number(r.CommittedPrice) || (expenses && Number(expenses.partner)) || 0;
+    const turnover = (r.CommittedPrice !== undefined && r.CommittedPrice !== null && (r.CommittedPrice as any) !== '')
+      ? Number(r.CommittedPrice)
+      : ((expenses && Number(expenses.partner)) || 0);
     const unpaid = Math.max(0, turnover - paid);
 
     const material = (expenses.material !== undefined && expenses.material !== '')

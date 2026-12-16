@@ -19,7 +19,14 @@ export class ActivityTabComponent {
   confirmDialogService = inject(ConfirmDialogService);
   toastService = inject(ToastService);
 
-  todayISO = new Date().toISOString().slice(0, 10);
+  private toLocalDateStr(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  todayISO = this.toLocalDateStr(new Date());
   searchQuery = signal<string>('');
   fromDate = signal<string>(this.todayISO);
   toDate = signal<string>(this.todayISO);
@@ -87,17 +94,17 @@ export class ActivityTabComponent {
 
   setPreset(preset: string): void {
     this.selectedPreset.set(preset);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this.toLocalDateStr(new Date());
 
     if (preset === 'TODAY') {
       this.fromDate.set(today);
       this.toDate.set(today);
     } else if (preset === 'YESTERDAY') {
-      const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const y = this.toLocalDateStr(new Date(Date.now() - 86400000));
       this.fromDate.set(y);
       this.toDate.set(y);
     } else if (preset === '7DAYS') {
-      const d7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const d7 = this.toLocalDateStr(new Date(Date.now() - 7 * 86400000));
       this.fromDate.set(d7);
       this.toDate.set(today);
     } else if (preset === 'ALL') {
@@ -166,6 +173,7 @@ export class ActivityTabComponent {
     const sources = [
       { key: 'ALL', label: 'All Pages' },
       { key: 'Summary', label: 'Summary' },
+      { key: 'Shipment', label: 'Shipment' },
       { key: 'Ledger', label: 'Ledger' },
       { key: 'Cost Analysis', label: 'Cost Analysis' },
       { key: 'Settings', label: 'Settings' }
@@ -199,9 +207,9 @@ export class ActivityTabComponent {
     }
 
     const confirmed = await this.confirmDialogService.confirm({
-      title: 'Revert Database Transaction',
-      message: `Are you sure you want to revert this database transaction for "${act.customerName || 'Customer'}"? The previous data will be restored directly into the database.`,
-      confirmText: 'Yes, Undo Change',
+      title: 'Mark Activity as Undone',
+      message: `Mark this activity log entry for "${act.customerName || 'Customer'}" as undone? Note: This marks the log entry locally and does not automatically modify database records.`,
+      confirmText: 'Mark Undone',
       isDanger: true
     });
 
@@ -209,10 +217,10 @@ export class ActivityTabComponent {
 
     this.summaryService.undoActivity(act).subscribe({
       next: () => {
-        this.toastService.show('Transaction successfully reverted and database restored!', 'success');
+        this.toastService.show('Activity entry marked as undone.', 'success');
       },
       error: (err) => {
-        this.toastService.show(err.message || 'Failed to undo transaction', 'danger');
+        this.toastService.show(err.message || 'Failed to mark activity as undone', 'danger');
       }
     });
   }

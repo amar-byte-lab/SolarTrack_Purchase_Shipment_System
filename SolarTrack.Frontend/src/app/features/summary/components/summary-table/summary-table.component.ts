@@ -643,7 +643,7 @@ export class SummaryTableComponent {
   }
 
   openEditCustomer(row: InstallmentRow): void {
-    if (!this.authService.isAdmin()) return;
+    if (!this.authService.isAdmin() && !this.rolePermissionService.isSummaryActionPopup()) return;
     this.markedRowSlNo.set(row.SlNo);
     this.selectedCustomerForEdit = row;
     this.isEditModalOpen = true;
@@ -745,7 +745,9 @@ export class SummaryTableComponent {
   onCommentChange(slNo: number, event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input) {
-      this.summaryService.saveComment(slNo, input.value).subscribe();
+      this.summaryService.saveComment(slNo, input.value).subscribe({
+        error: () => this.toastService.error('Failed to save comment.')
+      });
     }
   }
 

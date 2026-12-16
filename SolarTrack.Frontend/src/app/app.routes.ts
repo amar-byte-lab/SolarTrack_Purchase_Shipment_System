@@ -14,6 +14,7 @@ import { SizingComponent } from './features/sizing/sizing.component';
 import { PlantSizeComponent } from './features/plant-size/plant-size.component';
 import { CostAnalysisComponent } from './features/cost-analysis/cost-analysis.component';
 import { authGuard } from './core/guards/auth.guard';
+import { rolePermissionGuard } from './core/guards/role-permission.guard';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -24,10 +25,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: 'summary', component: SummaryComponent },
-      { path: 'cost-analysis', component: CostAnalysisComponent },
+      { path: 'cost-analysis', component: CostAnalysisComponent, canActivate: [rolePermissionGuard('costAnalysisAccess')] },
       { path: 'customer-cost', redirectTo: 'cost-analysis' },
       { path: 'quotation', component: QuotationComponent },
-      { path: 'ledger', component: LedgerComponent },
+      { path: 'ledger', component: LedgerComponent, canActivate: [rolePermissionGuard('ledgerAccess')] },
       { path: 'reports', component: ReportsComponent },
       { path: 'settings', component: SettingsComponent },
       { path: 'files', component: FilesComponent },

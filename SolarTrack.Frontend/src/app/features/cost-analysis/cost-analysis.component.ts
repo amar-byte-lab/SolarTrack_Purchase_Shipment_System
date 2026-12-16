@@ -159,7 +159,7 @@ export class CostAnalysisComponent implements OnInit {
     if (this.summaryService.baseRows().length === 0) {
       this.summaryService.loadAllData().subscribe({
         next: () => {},
-        error: (err) => console.error('Error loading cost data:', err)
+        error: () => this.toastService.error('Failed to load cost analysis data.')
       });
     }
   }
@@ -213,11 +213,15 @@ export class CostAnalysisComponent implements OnInit {
       }
 
       if (search) {
+        const stored = this.editableStore.get(r.slNo);
         const matchesName = (r.name || '').toLowerCase().includes(search);
         const matchesConsumer = (r.consumerNo || '').toLowerCase().includes(search);
         const matchesDistrict = (r.district || '').toLowerCase().includes(search);
         const matchesPartner = (r.brokerName || '').toLowerCase().includes(search);
-        if (!matchesName && !matchesConsumer && !matchesDistrict && !matchesPartner) return;
+        const matchesPanel = ((stored?.pvModuleMake ?? r.pvModuleMake) || '').toLowerCase().includes(search);
+        const matchesInverter = ((stored?.inverterMake ?? r.inverterMake) || '').toLowerCase().includes(search);
+        const matchesDesc = ((stored?.description ?? r.row?.Comment ?? r.fin?.comment) || '').toLowerCase().includes(search);
+        if (!matchesName && !matchesConsumer && !matchesDistrict && !matchesPartner && !matchesPanel && !matchesInverter && !matchesDesc) return;
       }
 
       total++;
@@ -266,11 +270,15 @@ export class CostAnalysisComponent implements OnInit {
       }
 
       if (search) {
+        const stored = this.editableStore.get(r.slNo);
         const matchesName = (r.name || '').toLowerCase().includes(search);
         const matchesConsumer = (r.consumerNo || '').toLowerCase().includes(search);
         const matchesDistrict = (r.district || '').toLowerCase().includes(search);
         const matchesPartner = (r.brokerName || '').toLowerCase().includes(search);
-        if (!matchesName && !matchesConsumer && !matchesDistrict && !matchesPartner) return;
+        const matchesPanel = ((stored?.pvModuleMake ?? r.pvModuleMake) || '').toLowerCase().includes(search);
+        const matchesInverter = ((stored?.inverterMake ?? r.inverterMake) || '').toLowerCase().includes(search);
+        const matchesDesc = ((stored?.description ?? r.row?.Comment ?? r.fin?.comment) || '').toLowerCase().includes(search);
+        if (!matchesName && !matchesConsumer && !matchesDistrict && !matchesPartner && !matchesPanel && !matchesInverter && !matchesDesc) return;
       }
 
       total++;
@@ -351,6 +359,22 @@ export class CostAnalysisComponent implements OnInit {
       };
       this.editableStore.set(r.slNo, item);
     } else if (!item.isDirty) {
+      item.name = r.name;
+      item.consumerNo = r.consumerNo;
+      item.district = r.district;
+      item.brokerName = r.brokerName;
+      item.pvModuleMake = (!r.pvModuleMake || r.pvModuleMake === '—' || r.pvModuleMake === '-') ? '' : r.pvModuleMake;
+      item.inverterMake = (!r.inverterMake || r.inverterMake === '—' || r.inverterMake === '-') ? '' : r.inverterMake;
+      item.stageIdx = r.stageIdx;
+      item.stageName = r.stageName;
+      item.askingPrice = r.fin.turnover || 0;
+      item.billingPrice = r.fin.billing || 0;
+      item.systemCost = r.fin.material || 0;
+      item.installCost = r.fin.install || 0;
+      item.meterCost = r.fin.meter || 0;
+      item.deliveryCost = r.fin.delivery || 0;
+      item.otherCost = r.fin.others || 0;
+      item.description = r.row.Comment || r.fin.comment || '';
       item.rawRow = r.row;
       if (item.initialPaid !== currentPaid) {
         item.paid = currentPaid;
@@ -830,9 +854,15 @@ export class CostAnalysisComponent implements OnInit {
       this.toastService.warning('View-only access: Cannot save changes.');
       return;
     }
+    if (r.isSaving) return;
     const newPaid = Number(r.paid) || 0;
     if (newPaid < 0) {
       this.toastService.warning('Paid amount cannot be negative.');
+      return;
+    }
+    const costFields = [r.askingPrice, r.billingPrice, r.systemCost, r.installCost, r.meterCost, r.deliveryCost, r.otherCost];
+    if (costFields.some(v => Number(v || 0) < 0)) {
+      this.toastService.warning('Cost and price values cannot be negative.');
       return;
     }
 
@@ -859,7 +889,7 @@ export class CostAnalysisComponent implements OnInit {
       other: Number(r.otherCost) || 0,
       otherComment: (r.description || '').replace(/\|/g, '/'),
       net_meter_payment: Number(r.meterCost) || 0,
-      net_meter_paid: Boolean(Number(r.meterCost) > 0)
+      net_meter_paid: Number(r.meterCost) > 0 ? true : Boolean(r.rawRow?.NetMeterPaid)
     };
 
     // Parse or build product specifications for Module & Inverter Make
@@ -872,8 +902,8 @@ export class CostAnalysisComponent implements OnInit {
       }
     }
 
-    const panelVal = (r.pvModuleMake || '').trim();
-    const inverterVal = (r.inverterMake || '').trim();
+    const panelVal = (r.pvModuleMake || '').trim().replace(/\|/g, '/');
+    const inverterVal = (r.inverterMake || '').trim().replace(/\|/g, '/');
 
     if (!specs.PvModule) specs.PvModule = {};
     specs.PvModule.Make = panelVal;
@@ -1030,11 +1060,21 @@ export class CostAnalysisComponent implements OnInit {
 
   // Save all modified rows
   saveAllDirty(): void {
-    const dirty = Array.from(this.editableStore.values()).filter(r => r.isDirty);
+    const dirty = Array.from(this.editableStore.values()).filter(r => r.isDirty && !r.isSaving);
     if (dirty.length === 0) return;
 
-    dirty.forEach(r => this.saveRow(r));
-    this.toastService.info(`Saving ${dirty.length} modified customer(s)...`);
+    const validDirty = dirty.filter(r => {
+      const paid = Number(r.paid) || 0;
+      const costs = [r.askingPrice, r.billingPrice, r.systemCost, r.installCost, r.meterCost, r.deliveryCost, r.otherCost];
+      return paid >= 0 && !costs.some(v => Number(v || 0) < 0);
+    });
+    if (validDirty.length === 0) {
+      this.toastService.warning('Fix negative cost/paid values before saving.');
+      return;
+    }
+
+    validDirty.forEach(r => this.saveRow(r));
+    this.toastService.info(`Saving ${validDirty.length} modified customer(s)...`);
   }
 
   // Export to Excel / CSV

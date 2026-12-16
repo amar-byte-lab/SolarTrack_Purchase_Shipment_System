@@ -123,5 +123,6 @@ export class SummaryToolbarComponent {
     this.summaryService.selectedDistricts.set([]);
     this.summaryService.selectedStage.set('ALL');
     this.summaryService.selectedPaymentFilters.set([]);
+    this.summaryService.showNetMeterColumn.set(false);
   }
 }
