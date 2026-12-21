@@ -15,10 +15,12 @@ export class SummaryToolbarComponent {
   summaryService = inject(SummaryService);
 
   isPartnerMenuOpen = false;
+  isExcelStatusMenuOpen = false;
   isFiltersCollapsed = signal<boolean>(false);
 
   toggleFiltersCollapse(): void {
     this.isPartnerMenuOpen = false;
+    this.isExcelStatusMenuOpen = false;
     this.isFiltersCollapsed.update(v => !v);
   }
 
@@ -26,6 +28,7 @@ export class SummaryToolbarComponent {
     return Boolean(
       this.summaryService.searchText().trim() ||
       this.summaryService.selectedPartners().length > 0 ||
+      this.summaryService.selectedExcelStatuses().length > 0 ||
       this.summaryService.selectedDistricts().length > 0 ||
       this.summaryService.selectedStage() !== 'ALL' ||
       this.summaryService.selectedPaymentFilters().length > 0 ||
@@ -38,11 +41,17 @@ export class SummaryToolbarComponent {
   }
 
   togglePartnerDropdown(): void {
+    this.isExcelStatusMenuOpen = false;
     this.isPartnerMenuOpen = !this.isPartnerMenuOpen;
   }
 
   closePartnerDropdown(): void {
     this.isPartnerMenuOpen = false;
+  }
+
+  toggleExcelStatusDropdown(): void {
+    this.isPartnerMenuOpen = false;
+    this.isExcelStatusMenuOpen = !this.isExcelStatusMenuOpen;
   }
 
   @HostListener('document:click', ['$event'])
@@ -51,11 +60,15 @@ export class SummaryToolbarComponent {
     if (!target.closest('.sum-partner-dropdown-container')) {
       this.isPartnerMenuOpen = false;
     }
+    if (!target.closest('.sum-excelstatus-dropdown-container')) {
+      this.isExcelStatusMenuOpen = false;
+    }
   }
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.isPartnerMenuOpen = false;
+    this.isExcelStatusMenuOpen = false;
   }
 
   isPartnerSelected(partner: string): boolean {
@@ -76,6 +89,26 @@ export class SummaryToolbarComponent {
     if (sel.length === 0) return 'All Partners';
     if (sel.length === 1) return sel[0];
     return `${sel.length} Partners`;
+  }
+
+  isExcelStatusSelected(status: string): boolean {
+    return this.summaryService.selectedExcelStatuses().includes(status);
+  }
+
+  toggleExcelStatus(status: string): void {
+    const current = this.summaryService.selectedExcelStatuses();
+    if (current.includes(status)) {
+      this.summaryService.selectedExcelStatuses.set(current.filter(s => s !== status));
+    } else {
+      this.summaryService.selectedExcelStatuses.set([...current, status]);
+    }
+  }
+
+  get excelStatusDropdownLabel(): string {
+    const sel = this.summaryService.selectedExcelStatuses();
+    if (sel.length === 0) return 'All ExcelStatus';
+    if (sel.length === 1) return sel[0];
+    return `${sel.length} ExcelStatus`;
   }
 
   toggleDistrict(distVal: string): void {
@@ -120,6 +153,7 @@ export class SummaryToolbarComponent {
   clearFilters(): void {
     this.summaryService.searchText.set('');
     this.summaryService.selectedPartners.set([]);
+    this.summaryService.selectedExcelStatuses.set([]);
     this.summaryService.selectedDistricts.set([]);
     this.summaryService.selectedStage.set('ALL');
     this.summaryService.selectedPaymentFilters.set([]);

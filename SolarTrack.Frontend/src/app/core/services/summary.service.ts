@@ -57,6 +57,7 @@ export class SummaryService {
   // Filters State Signals
   readonly searchText = signal<string>('');
   readonly selectedPartners = signal<string[]>([]);
+  readonly selectedExcelStatuses = signal<string[]>([]);
   readonly selectedDistricts = signal<string[]>([]);
   readonly selectedStage = signal<string>('ALL');
   readonly selectedPaymentFilters = signal<string[]>([]);
@@ -143,6 +144,7 @@ export class SummaryService {
     const rows = this.allParsedRows();
     const search = this.searchText().toLowerCase().trim();
     const partners = this.selectedPartners();
+    const excelStatuses = this.selectedExcelStatuses();
     const districts = this.selectedDistricts();
     const stage = this.selectedStage();
     const paymentFilters = this.selectedPaymentFilters();
@@ -157,6 +159,9 @@ export class SummaryService {
 
       // Partner filter
       if (partners.length > 0 && !this.matchesPartner(r.row, partners)) return false;
+
+      // ExcelStatus filter
+      if (excelStatuses.length > 0 && !this.matchesExcelStatus(r.row, excelStatuses)) return false;
 
       // District filter
       if (districts.length > 0 && !this.matchesDistrict(r.row, districts)) return false;
@@ -193,11 +198,24 @@ export class SummaryService {
     return Array.from(set).sort();
   });
 
-  // District statistics computed dynamically based on current search, partner, stage, and payment filters
+  // Unique ExcelStatus list
+  readonly excelStatusList = computed<string[]>(() => {
+    const rows = this.baseRows();
+    const set = new Set<string>();
+    rows.forEach(r => {
+      if (r.ExcelStatus && r.ExcelStatus.trim()) {
+        set.add(r.ExcelStatus.trim());
+      }
+    });
+    return Array.from(set).sort();
+  });
+
+  // District statistics computed dynamically based on current search, partner, excelStatus, stage, and payment filters
   readonly districtStats = computed<DistrictStat[]>(() => {
     const base = this.allParsedRows();
     const search = this.searchText().toLowerCase().trim();
     const partners = this.selectedPartners();
+    const excelStatuses = this.selectedExcelStatuses();
     const stage = this.selectedStage();
     const paymentFilters = this.selectedPaymentFilters();
     const excluded = this.excludedSlNos();
@@ -208,6 +226,7 @@ export class SummaryService {
       if (excluded.has(r.slNo)) return false;
       if (search && !this.matchesSearch(r.row, search)) return false;
       if (partners.length > 0 && !this.matchesPartner(r.row, partners)) return false;
+      if (excelStatuses.length > 0 && !this.matchesExcelStatus(r.row, excelStatuses)) return false;
       if (stage !== 'ALL') {
         const targetIdx = WORKFLOW_STAGES.findIndex(st => st.key === stage);
         if (targetIdx >= 0 && r.stageIdx !== targetIdx) return false;
@@ -257,6 +276,7 @@ export class SummaryService {
     const base = this.allParsedRows();
     const search = this.searchText().toLowerCase().trim();
     const partners = this.selectedPartners();
+    const excelStatuses = this.selectedExcelStatuses();
     const districts = this.selectedDistricts();
     const paymentFilters = this.selectedPaymentFilters();
     const excluded = this.excludedSlNos();
@@ -266,6 +286,7 @@ export class SummaryService {
       if (excluded.has(r.slNo)) return false;
       if (search && !this.matchesSearch(r.row, search)) return false;
       if (partners.length > 0 && !this.matchesPartner(r.row, partners)) return false;
+      if (excelStatuses.length > 0 && !this.matchesExcelStatus(r.row, excelStatuses)) return false;
       if (districts.length > 0 && !this.matchesDistrict(r.row, districts)) return false;
       if (paymentFilters.length > 0 && !this.matchesPayment(r, paymentFilters)) return false;
       return true;
@@ -311,6 +332,7 @@ export class SummaryService {
     const base = this.allParsedRows();
     const search = this.searchText().toLowerCase().trim();
     const partners = this.selectedPartners();
+    const excelStatuses = this.selectedExcelStatuses();
     const districts = this.selectedDistricts();
     const stage = this.selectedStage();
     const excluded = this.excludedSlNos();
@@ -320,6 +342,7 @@ export class SummaryService {
       if (excluded.has(r.slNo)) return false;
       if (search && !this.matchesSearch(r.row, search)) return false;
       if (partners.length > 0 && !this.matchesPartner(r.row, partners)) return false;
+      if (excelStatuses.length > 0 && !this.matchesExcelStatus(r.row, excelStatuses)) return false;
       if (districts.length > 0 && !this.matchesDistrict(r.row, districts)) return false;
       if (stage !== 'ALL') {
         const targetIdx = WORKFLOW_STAGES.findIndex(st => st.key === stage);
@@ -1567,6 +1590,13 @@ export class SummaryService {
     const partnerVal = r.BrokerName ? r.BrokerName.trim() : '(No Partner)';
     const partnerName = partnerVal === '' ? '(No Partner)' : partnerVal;
     return partners.includes(partnerName);
+  }
+
+  private matchesExcelStatus(r: InstallmentRow, statuses: string[]): boolean {
+    if (!statuses || statuses.length === 0) return true;
+    const statusVal = r.ExcelStatus ? r.ExcelStatus.trim() : '(No ExcelStatus)';
+    const excelStatus = statusVal === '' ? '(No ExcelStatus)' : statusVal;
+    return statuses.includes(excelStatus);
   }
 
   private matchesDistrict(r: InstallmentRow, districts: string[]): boolean {

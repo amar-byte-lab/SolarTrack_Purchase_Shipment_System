@@ -1,4 +1,6 @@
 .mw-summary-filter-toolbar {
+  position: relative;
+  z-index: 1080;
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -194,7 +196,8 @@
   }
 }
 
-.sum-partner-dropdown-container {
+.sum-partner-dropdown-container,
+.sum-excelstatus-dropdown-container {
   min-width: 140px;
   max-width: 200px;
 }
@@ -224,7 +227,8 @@
   }
 }
 
-.sum-partner-dropdown-menu {
+.sum-partner-dropdown-menu,
+.sum-excelstatus-dropdown-menu {
   position: absolute;
   top: 100%;
   right: 0;
@@ -246,6 +250,13 @@
   }
 }
 
+.sum-excelstatus-dropdown-menu {
+  @media (max-width: 768px) {
+    left: auto !important;
+    right: 0 !important;
+  }
+}
+
 @media (max-width: 768px) {
   .mw-summary-filter-toolbar {
     margin-top: 4px !important;
@@ -261,34 +272,57 @@
 
   .mw-toolbar-actions {
     width: 100% !important;
-    flex-wrap: nowrap !important;
-    gap: 5px !important;
-    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    justify-content: flex-start !important;
+    margin-left: 0 !important;
   }
 
-  .sum-partner-dropdown-container {
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
+  .sum-partner-dropdown-container,
+  .sum-excelstatus-dropdown-container {
+    flex: 1 1 calc(50% - 4px) !important;
+    min-width: 120px !important;
     max-width: none !important;
+
+    .btn {
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
   }
 
   .netmeter-filter-check {
-    flex: 0 0 auto !important;
-    padding: 3px 7px !important;
-    min-height: 27px !important;
+    flex: 1 1 auto !important;
+    padding: 4px 10px !important;
+    min-height: 32px !important;
     white-space: nowrap !important;
-    gap: 4px !important;
+    gap: 6px !important;
 
     span {
-      font-size: 0.72rem !important;
+      font-size: 0.76rem !important;
     }
   }
 
   .mw-clear-btn {
     flex: 0 0 auto !important;
-    padding: 3px 5px !important;
-    font-size: 0.74rem !important;
+    padding: 4px 8px !important;
+    min-height: 32px !important;
+    font-size: 0.78rem !important;
     white-space: nowrap !important;
+  }
+
+  .filter-collapse-btn {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .erp-tag,
+  .erp-tag-purple-total {
+    height: 26px !important;
+    line-height: 20px !important;
+    font-size: 0.72rem !important;
+    padding: 2px 10px !important;
   }
 }
 

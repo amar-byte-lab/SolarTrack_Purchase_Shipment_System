@@ -98,16 +98,27 @@
 }
 
 @media (max-width: 768px) {
+  :host,
   .summary-page-container {
-    padding: 0 !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .summary-page-container {
+    padding: 0 4px 8px !important;
   }
 
   .erp-tabs {
     margin-bottom: 6px;
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
 
     .nav-link {
-      padding: 4px 12px;
-      font-size: 0.75rem;
+      padding: 6px 14px;
+      font-size: 0.78rem;
+      white-space: nowrap;
     }
   }
 }

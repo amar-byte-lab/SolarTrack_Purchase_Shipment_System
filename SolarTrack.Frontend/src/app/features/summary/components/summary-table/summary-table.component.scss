@@ -705,7 +705,13 @@ tr.row-workflow-active .mw-workflow-btn {
 
 @media (max-width: 768px) {
   .mw-table-top-actions {
-    justify-content: flex-start !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+
+    .btn {
+      min-height: 32px;
+    }
   }
 
   .summary-table-card {
@@ -714,8 +720,8 @@ tr.row-workflow-active .mw-workflow-btn {
 
   .mw-summary-table-wrap {
     height: auto !important;
-    max-height: calc(100vh - 160px) !important;
-    min-height: 280px !important;
+    max-height: 65vh !important;
+    min-height: 260px !important;
   }
 
   #workSummaryTable {
