@@ -129,6 +129,7 @@
                         <div><strong>Submitted On (Login Date):</strong> <span [class.diff-highlight]="item.Diffs.LoginDate">{{ fmtDateExcel(item.ExcelData.LoginDate) }}</span></div>
                         <div><strong>District:</strong> <span [class.diff-highlight]="item.Diffs.District">{{ item.ExcelData.District || '—' }}</span></div>
                         <div><strong>Partner Name:</strong> <span [class.diff-highlight]="item.Diffs.BrokerName">{{ item.ExcelData.BrokerName || '—' }}</span></div>
+                        <div><strong>Excel Status:</strong> <span [class.diff-highlight]="item.Diffs.ExcelStatus">{{ item.ExcelData.ExcelStatus || '—' }}</span></div>
                       </div>
                     </div>
                   </div>
@@ -165,6 +166,7 @@
                         <div><strong>Login Date:</strong> {{ fmtDateExcel(item.GridData.LoginDate) }}</div>
                         <div><strong>District:</strong> {{ item.GridData.District || '—' }}</div>
                         <div><strong>Partner Name:</strong> {{ item.GridData.BrokerName || '—' }}</div>
+                        <div><strong>Excel Status:</strong> {{ item.GridData.ExcelStatus || '—' }}</div>
                       </div>
                     </div>
                   </div>

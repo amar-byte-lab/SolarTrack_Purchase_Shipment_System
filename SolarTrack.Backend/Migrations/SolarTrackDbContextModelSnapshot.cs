@@ -189,6 +189,9 @@ namespace SolarTrack.Backend.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("ExcelStatus")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal?>("FirstInstallment")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");

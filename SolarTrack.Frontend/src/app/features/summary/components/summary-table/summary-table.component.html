@@ -128,6 +128,7 @@
           <th *ngIf="isColumnVisible('setDetails')" class="th-col-inverter text-nowrap">INVERTER NAME</th>
           <th *ngIf="isColumnVisible('brokerName')" class="th-col-broker text-nowrap">BROKER NAME</th>
           <th *ngIf="isColumnVisible('contactNumber')" class="th-col-contact text-nowrap">CONTACT NUMBER</th>
+          <th *ngIf="isColumnVisible('excelStatus')" class="th-col-excel-status text-nowrap">EXCEL STATUS</th>
         </tr>
       </thead>
       <tbody>
@@ -549,6 +550,9 @@
               <td *ngIf="isColumnVisible('contactNumber')" class="td-col-contact text-nowrap font-monospace fs-8">
                 {{ item.mobile || '—' }}
               </td>
+              <td *ngIf="isColumnVisible('excelStatus')" class="td-col-excel-status text-nowrap fs-8">
+                {{ item.excelStatus || '—' }}
+              </td>
             </tr>
           </ng-container>
         </ng-container>
@@ -582,6 +586,7 @@
           <td *ngIf="isColumnVisible('setDetails')" class="tfoot-col-inverter text-center fs-8">-</td>
           <td *ngIf="isColumnVisible('brokerName')" class="tfoot-col-broker text-center fs-8">-</td>
           <td *ngIf="isColumnVisible('contactNumber')" class="tfoot-col-contact text-center fs-8">-</td>
+          <td *ngIf="isColumnVisible('excelStatus')" class="tfoot-col-excel-status text-center fs-8">-</td>
         </tr>
       </tfoot>
     </table>

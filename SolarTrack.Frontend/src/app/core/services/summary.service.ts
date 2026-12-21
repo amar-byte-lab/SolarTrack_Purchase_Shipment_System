@@ -30,7 +30,8 @@ export const DEFAULT_SUMMARY_COLUMNS: SummaryColumn[] = [
   { key: 'status', label: 'Status', visible: false },
   { key: 'setDetails', label: 'Set Details', visible: false },
   { key: 'brokerName', label: 'Broker Name', visible: false },
-  { key: 'contactNumber', label: 'Contact Number', visible: false }
+  { key: 'contactNumber', label: 'Contact Number', visible: false },
+  { key: 'excelStatus', label: 'ExcelStatus', visible: false }
 ];
 
 @Injectable({
@@ -1627,6 +1628,7 @@ export class SummaryService {
       name: r.Name || 'Unnamed',
       consumerNo: r.ConsumerNo || '',
       status: r.Status || 'Active',
+      excelStatus: r.ExcelStatus || '',
       district: r.District || '',
       address: r.Address || '',
       mobile: r.MobileNumber || '',

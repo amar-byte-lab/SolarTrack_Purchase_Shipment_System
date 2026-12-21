@@ -374,6 +374,11 @@ export class CustomerImportModalComponent {
         return lk === 'pin' || lk === 'pincode' || lk === 'postalcode' || lk === 'zip' || lk === 'zipcode';
       });
 
+      const statusKey = keys.find(k => {
+        const lk = k.toLowerCase().trim();
+        return lk === 'status' || lk === 'application status' || lk === 'current status' || lk === 'portal status' || lk === 'excel status' || lk === 'excelstatus';
+      });
+
       if (!nameKey) {
         this.toastService.error('Invalid format! Could not find "Consumer Name" or "Name" column.');
         this.isLoading.set(false);
@@ -414,6 +419,7 @@ export class CustomerImportModalComponent {
         const rawApplicationNo = applicationNoKey ? String(row[applicationNoKey] || '').trim() : '';
         const rawProposedCapacity = proposedCapacityKey ? String(row[proposedCapacityKey] || '').trim() : '';
         const rawPin = pinKey ? String(row[pinKey] || '').trim() : '';
+        const rawExcelStatus = statusKey ? String(row[statusKey] || '').trim() : '';
 
         const normConsumerNo = norm(rawConsumerNo);
         if (normConsumerNo) {
@@ -437,6 +443,7 @@ export class CustomerImportModalComponent {
           const divDiff = norm(gridMatch.DivisionName) !== norm(rawDivision) && Boolean(rawDivision);
           const circleDiff = norm(gridMatch.CircleName) !== norm(rawCircle) && Boolean(rawCircle);
           const appNoDiff = norm(gridMatch.ApplicationNumber) !== norm(rawApplicationNo) && Boolean(rawApplicationNo);
+          const excelStatusDiff = norm(gridMatch.ExcelStatus) !== norm(rawExcelStatus) && Boolean(rawExcelStatus);
           
           const capA = parseFloat(gridMatch.ProposedCapacity || '');
           const capB = parseFloat(rawProposedCapacity);
@@ -444,7 +451,7 @@ export class CustomerImportModalComponent {
             ? capA !== capB && Boolean(rawProposedCapacity)
             : norm(gridMatch.ProposedCapacity) !== norm(rawProposedCapacity) && Boolean(rawProposedCapacity);
 
-          const hasDifferences = nameDiff || cNoDiff || mobDiff || distDiff || brokerDiff || addrDiff || Boolean(loginDiff) || subDivDiff || divDiff || circleDiff || appNoDiff || capDiff;
+          const hasDifferences = nameDiff || cNoDiff || mobDiff || distDiff || brokerDiff || addrDiff || Boolean(loginDiff) || subDivDiff || divDiff || circleDiff || appNoDiff || excelStatusDiff || capDiff;
 
           if (!hasDifferences) {
             this.identicalCount++;
@@ -464,7 +471,8 @@ export class CustomerImportModalComponent {
                 District: gridMatch.District || '',
                 BrokerName: gridMatch.BrokerName || '',
                 Address: gridMatch.Address || '',
-                LoginDate: gridMatch.LoginDate || ''
+                LoginDate: gridMatch.LoginDate || '',
+                ExcelStatus: gridMatch.ExcelStatus || ''
               },
               ExcelData: {
                 Name: rawName || gridMatch.Name || '',
@@ -478,7 +486,8 @@ export class CustomerImportModalComponent {
                 District: rawDistrict || gridMatch.District || '',
                 BrokerName: rawBroker || gridMatch.BrokerName || '',
                 Address: rawAddress || gridMatch.Address || '',
-                LoginDate: rawLoginDate || gridMatch.LoginDate || ''
+                LoginDate: rawLoginDate || gridMatch.LoginDate || '',
+                ExcelStatus: rawExcelStatus || gridMatch.ExcelStatus || ''
               },
               Diffs: {
                 Name: nameDiff,
@@ -492,7 +501,8 @@ export class CustomerImportModalComponent {
                 District: distDiff,
                 BrokerName: brokerDiff,
                 Address: addrDiff,
-                LoginDate: Boolean(loginDiff)
+                LoginDate: Boolean(loginDiff),
+                ExcelStatus: excelStatusDiff
               },
               SelectedChoice: 'EXCEL'
             });
@@ -515,6 +525,7 @@ export class CustomerImportModalComponent {
             Pin: rawPin,
             LoginDate: rawLoginDate || new Date().toISOString().slice(0, 10),
             Status: 'Duplicate (In Excel)',
+            ExcelStatus: rawExcelStatus,
             IsDuplicate: true,
             selected: false
           });
@@ -538,6 +549,7 @@ export class CustomerImportModalComponent {
             Pin: rawPin,
             LoginDate: rawLoginDate || new Date().toISOString().slice(0, 10),
             Status: 'New Consumer',
+            ExcelStatus: rawExcelStatus,
             IsDuplicate: false,
             selected: true
           });
@@ -607,8 +619,8 @@ export class CustomerImportModalComponent {
     } else {
       this.conflictingCustomers.forEach((c, idx) => {
         txt += `${idx + 1}. Customer: ${c.Name} (ConsNo: ${c.ExcelData.ConsumerNo || c.GridData.ConsumerNo}, Sl. #${c.SlNo}) [Chosen: ${c.SelectedChoice}]\n`;
-        txt += `   Excel Data: Name=${c.ExcelData.Name}, ConsNo=${c.ExcelData.ConsumerNo}, ApplNo=${c.ExcelData.ApplicationNumber}, Cap=${c.ExcelData.ProposedCapacity}, SubDiv=${c.ExcelData.SubDivision}, Div=${c.ExcelData.DivisionName}, Mob=${c.ExcelData.MobileNumber}, Dist=${c.ExcelData.District}, Partner=${c.ExcelData.BrokerName}, Date=${c.ExcelData.LoginDate}\n`;
-        txt += `   Grid Data:  Name=${c.GridData.Name}, ConsNo=${c.GridData.ConsumerNo}, ApplNo=${c.GridData.ApplicationNumber}, Cap=${c.GridData.ProposedCapacity}, SubDiv=${c.GridData.SubDivision}, Div=${c.GridData.DivisionName}, Mob=${c.GridData.MobileNumber}, Dist=${c.GridData.District}, Partner=${c.GridData.BrokerName}, Date=${c.GridData.LoginDate}\n\n`;
+        txt += `   Excel Data: Name=${c.ExcelData.Name}, ConsNo=${c.ExcelData.ConsumerNo}, ApplNo=${c.ExcelData.ApplicationNumber}, Cap=${c.ExcelData.ProposedCapacity}, SubDiv=${c.ExcelData.SubDivision}, Div=${c.ExcelData.DivisionName}, Mob=${c.ExcelData.MobileNumber}, Dist=${c.ExcelData.District}, Partner=${c.ExcelData.BrokerName}, Date=${c.ExcelData.LoginDate}, ExcelStatus=${c.ExcelData.ExcelStatus}\n`;
+        txt += `   Grid Data:  Name=${c.GridData.Name}, ConsNo=${c.GridData.ConsumerNo}, ApplNo=${c.GridData.ApplicationNumber}, Cap=${c.GridData.ProposedCapacity}, SubDiv=${c.GridData.SubDivision}, Div=${c.GridData.DivisionName}, Mob=${c.GridData.MobileNumber}, Dist=${c.GridData.District}, Partner=${c.GridData.BrokerName}, Date=${c.GridData.LoginDate}, ExcelStatus=${c.GridData.ExcelStatus}\n\n`;
       });
     }
 
@@ -683,6 +695,7 @@ export class CustomerImportModalComponent {
         SubDivision: c.SubDivision || '',
         MobileNumber: c.MobileNumber || '',
         Status: 'Active',
+        ExcelStatus: c.ExcelStatus || '',
         District: c.District || '',
         Address: (c.Address || '').toUpperCase(),
         PinCode: c.PinCode || c.Pin || '',
@@ -734,6 +747,7 @@ export class CustomerImportModalComponent {
         BrokerName: c.ExcelData.BrokerName,
         Address: (c.ExcelData.Address || '').toUpperCase(),
         LoginDate: c.ExcelData.LoginDate,
+        ExcelStatus: c.ExcelData.ExcelStatus,
         BrokerNumber: newBrokerNum
       };
       requests.push(this.http.post(`/api/update?table=installments&matchField=SlNo&matchValue=${c.SlNo}`, updatePayload));

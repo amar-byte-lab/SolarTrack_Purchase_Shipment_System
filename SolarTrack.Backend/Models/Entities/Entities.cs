@@ -32,6 +32,7 @@ public class Installment
     public string? Name { get; set; }
     public string? ConsumerNo { get; set; }
     public string? Status { get; set; }
+    public string? ExcelStatus { get; set; }
     public string? District { get; set; }
     public string? Address { get; set; }
     public string? MobileNumber { get; set; }

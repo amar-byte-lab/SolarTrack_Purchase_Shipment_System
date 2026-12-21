@@ -39,7 +39,11 @@ export class CustomerModalComponent implements OnChanges {
   slNo: number | null = null;
   name = '';
   consumerNo = '';
+  applicationNumber = '';
+  subDivDiv = '';
+  mobileNumber = '';
   district = '';
+  partnerName = '';
 
   // Financial & Expense Fields (Editable)
   customerPrice = 0;      // Customer Price / Turnover
@@ -107,6 +111,23 @@ export class CustomerModalComponent implements OnChanges {
       this.name = r.Name || '';
       this.consumerNo = r.ConsumerNo ? String(r.ConsumerNo) : '';
       this.district = r.District || '';
+      this.mobileNumber = r.MobileNumber ? String(r.MobileNumber) : '';
+      this.partnerName = r.BrokerName || '';
+
+      let workMeta: any = {};
+      if (r.BrokerNumber && r.BrokerNumber.includes('|work:')) {
+        try {
+          const workJson = r.BrokerNumber.split('|work:')[1].split('|')[0];
+          workMeta = JSON.parse(workJson) || {};
+        } catch (e) {}
+      }
+
+      this.applicationNumber = r.ApplicationNumber || workMeta.ApplicationNumber || '';
+      const subDiv = r.SubDivision || workMeta.SubDivision || '';
+      const div = r.DivisionName || workMeta.DivisionName || '';
+      const circle = r.CircleName || workMeta.CircleName || '';
+      const discomParts = [subDiv, div].filter(Boolean);
+      this.subDivDiv = discomParts.length > 0 ? discomParts.join(' / ') : circle;
 
       // Extract expenses from BrokerNumber if present
       let expenses: any = null;
@@ -150,7 +171,11 @@ export class CustomerModalComponent implements OnChanges {
       this.slNo = null;
       this.name = '';
       this.consumerNo = '';
+      this.applicationNumber = '';
+      this.subDivDiv = '';
+      this.mobileNumber = '';
       this.district = '';
+      this.partnerName = '';
       this.customerPrice = 0;
       this.partnerPrice = 0;
       this.billingPrice = 0;

@@ -19,6 +19,39 @@
           <fieldset [disabled]="isViewOnly" class="border-0 p-0 m-0">
           <div class="d-flex flex-column gap-3">
 
+            <!-- Card 0: Customer Details (Read-only) -->
+            <div class="card border rounded-3 bg-white p-3 shadow-xs">
+              <div class="d-flex align-items-center justify-content-between pb-2 mb-2.5 border-bottom">
+                <span class="fw-bold text-dark fs-8 text-uppercase letter-spacing-sm">Customer Details</span>
+              </div>
+              <div class="row g-2 fs-8">
+                <div class="col-md-4 col-sm-6 col-12">
+                  <div class="text-secondary fs-9 text-uppercase fw-semibold">Consumer Number</div>
+                  <div class="fw-semibold text-dark font-monospace">{{ consumerNo || '—' }}</div>
+                </div>
+                <div class="col-md-4 col-sm-6 col-12">
+                  <div class="text-secondary fs-9 text-uppercase fw-semibold">Application Number</div>
+                  <div class="fw-semibold text-dark font-monospace">{{ applicationNumber || '—' }}</div>
+                </div>
+                <div class="col-md-4 col-sm-6 col-12">
+                  <div class="text-secondary fs-9 text-uppercase fw-semibold">Mobile Number</div>
+                  <div class="fw-semibold text-dark font-monospace">{{ mobileNumber || '—' }}</div>
+                </div>
+                <div class="col-md-4 col-sm-6 col-12">
+                  <div class="text-secondary fs-9 text-uppercase fw-semibold">Sub Div / Div</div>
+                  <div class="fw-semibold text-dark">{{ subDivDiv || '—' }}</div>
+                </div>
+                <div class="col-md-4 col-sm-6 col-12">
+                  <div class="text-secondary fs-9 text-uppercase fw-semibold">District</div>
+                  <div class="fw-semibold text-dark">{{ district || '—' }}</div>
+                </div>
+                <div class="col-md-4 col-sm-6 col-12">
+                  <div class="text-secondary fs-9 text-uppercase fw-semibold">Partner</div>
+                  <div class="fw-semibold text-dark">{{ partnerName || '—' }}</div>
+                </div>
+              </div>
+            </div>
+
             <!-- Card 1: Revenue & Pricing -->
             <div class="card border rounded-3 bg-white p-3 shadow-xs">
               <div class="d-flex align-items-center gap-2 pb-2 mb-2.5 border-bottom">

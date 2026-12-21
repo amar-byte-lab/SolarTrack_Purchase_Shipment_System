@@ -14,6 +14,7 @@ export interface ParsedCustomerItem {
   PinCode?: string;
   Pin?: string;
   Status: string;
+  ExcelStatus?: string;
   IsDuplicate?: boolean;
   selected?: boolean;
 }
@@ -34,6 +35,7 @@ export interface ConflictingCustomerItem {
     BrokerName: string;
     Address: string;
     LoginDate: string;
+    ExcelStatus: string;
   };
   ExcelData: {
     Name: string;
@@ -48,6 +50,7 @@ export interface ConflictingCustomerItem {
     BrokerName: string;
     Address: string;
     LoginDate: string;
+    ExcelStatus: string;
   };
   Diffs: {
     Name: boolean;
@@ -62,6 +65,7 @@ export interface ConflictingCustomerItem {
     BrokerName: boolean;
     Address: boolean;
     LoginDate: boolean;
+    ExcelStatus: boolean;
   };
   SelectedChoice: 'EXCEL' | 'GRID';
 }

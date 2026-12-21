@@ -3,6 +3,7 @@ export interface InstallmentRow {
   Name?: string;
   ConsumerNo?: string;
   Status?: string;
+  ExcelStatus?: string;
   District?: string;
   Address?: string;
   MobileNumber?: string;
@@ -146,6 +147,7 @@ export interface SummaryTableRow {
   name: string;
   consumerNo: string;
   status: string;
+  excelStatus: string;
   district: string;
   address: string;
   mobile: string;
