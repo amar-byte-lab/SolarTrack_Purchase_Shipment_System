@@ -29,7 +29,8 @@ export const DEFAULT_SUMMARY_COLUMNS: SummaryColumn[] = [
   { key: 'payments', label: 'Payment', visible: false },
   { key: 'status', label: 'Status', visible: false },
   { key: 'setDetails', label: 'Set Details', visible: false },
-  { key: 'brokerName', label: 'Broker Name', visible: false }
+  { key: 'brokerName', label: 'Broker Name', visible: false },
+  { key: 'contactNumber', label: 'Contact Number', visible: false }
 ];
 
 @Injectable({

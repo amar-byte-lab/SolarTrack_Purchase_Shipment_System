@@ -241,6 +241,7 @@ export class SummaryTableComponent {
     count += 1; // Paid / Pending (always visible)
     if (this.isColumnVisible('setDetails')) count += 2; // Panel Name, Inverter Name
     if (this.isColumnVisible('brokerName')) count += 1; // Broker Name
+    if (this.isColumnVisible('contactNumber')) count += 1; // Contact Number
     return count;
   }
 
@@ -793,6 +794,10 @@ export class SummaryTableComponent {
       visibleCols.push({ key: 'brokerName', label: 'Broker Name' });
     }
 
+    if (this.isColumnVisible('contactNumber')) {
+      visibleCols.push({ key: 'contactNumber', label: 'Contact Number' });
+    }
+
     const lines: string[] = [];
 
     // Header line with visible column labels
@@ -860,6 +865,8 @@ export class SummaryTableComponent {
         return item.inverterMake || '—';
       case 'brokerName':
         return item.brokerName || '—';
+      case 'contactNumber':
+        return item.mobile || '—';
       default:
         return '';
     }
