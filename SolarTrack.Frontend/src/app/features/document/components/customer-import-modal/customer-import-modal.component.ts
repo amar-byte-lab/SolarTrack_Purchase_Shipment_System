@@ -380,10 +380,16 @@ export class CustomerImportModalComponent {
         return;
       }
 
-      // Analyze rows against existing database records
+      if (!consumerNoKey) {
+        this.toastService.error('Invalid format! Could not find "Consumer No" or "Consumer Number" column.');
+        this.isLoading.set(false);
+        return;
+      }
+
+      // Analyze rows against existing database records (matching by Consumer Number)
       const existingRecords = this.existingCustomers || [];
-      const seenNamesInExcel = new Set<string>();
-      const excelNamesSet = new Set<string>();
+      const seenConsumerNosInExcel = new Set<string>();
+      const excelConsumerNosSet = new Set<string>();
 
       this.newCustomers = [];
       this.conflictingCustomers = [];
@@ -394,9 +400,9 @@ export class CustomerImportModalComponent {
 
       jsonData.forEach((row: any) => {
         const rawName = String(row[nameKey] || '').trim();
-        if (!rawName) return;
-
         const rawConsumerNo = consumerNoKey ? String(row[consumerNoKey] || '').trim() : '';
+        if (!rawName && !rawConsumerNo) return;
+
         const rawMobile = mobileKey ? String(row[mobileKey] || '').trim() : '';
         const rawDistrict = districtKey ? String(row[districtKey] || '').trim() : '';
         const rawBroker = brokerKey ? String(row[brokerKey] || '').trim() : '';
@@ -409,14 +415,19 @@ export class CustomerImportModalComponent {
         const rawProposedCapacity = proposedCapacityKey ? String(row[proposedCapacityKey] || '').trim() : '';
         const rawPin = pinKey ? String(row[pinKey] || '').trim() : '';
 
-        const cleanNameVal = this.cleanName(rawName);
-        excelNamesSet.add(cleanNameVal);
+        const normConsumerNo = norm(rawConsumerNo);
+        if (normConsumerNo) {
+          excelConsumerNosSet.add(normConsumerNo);
+        }
 
-        // Check if already in database by Name
-        const gridMatch = existingRecords.find(r => this.cleanName(r.Name || '') === cleanNameVal);
+        // Check if already in database by Consumer Number
+        const gridMatch = normConsumerNo
+          ? existingRecords.find(r => norm(r.ConsumerNo) === normConsumerNo)
+          : undefined;
 
         if (gridMatch) {
-          const cNoDiff = norm(gridMatch.ConsumerNo) !== norm(rawConsumerNo) && Boolean(rawConsumerNo);
+          const nameDiff = this.cleanName(gridMatch.Name || '') !== this.cleanName(rawName) && Boolean(rawName);
+          const cNoDiff = norm(gridMatch.ConsumerNo) !== normConsumerNo && Boolean(rawConsumerNo);
           const mobDiff = norm(gridMatch.MobileNumber) !== norm(rawMobile) && Boolean(rawMobile);
           const distDiff = norm(gridMatch.District) !== norm(rawDistrict) && Boolean(rawDistrict);
           const brokerDiff = norm(gridMatch.BrokerName) !== norm(rawBroker) && Boolean(rawBroker);
@@ -433,7 +444,7 @@ export class CustomerImportModalComponent {
             ? capA !== capB && Boolean(rawProposedCapacity)
             : norm(gridMatch.ProposedCapacity) !== norm(rawProposedCapacity) && Boolean(rawProposedCapacity);
 
-          const hasDifferences = cNoDiff || mobDiff || distDiff || brokerDiff || addrDiff || Boolean(loginDiff) || subDivDiff || divDiff || circleDiff || appNoDiff || capDiff;
+          const hasDifferences = nameDiff || cNoDiff || mobDiff || distDiff || brokerDiff || addrDiff || Boolean(loginDiff) || subDivDiff || divDiff || circleDiff || appNoDiff || capDiff;
 
           if (!hasDifferences) {
             this.identicalCount++;
@@ -442,6 +453,7 @@ export class CustomerImportModalComponent {
               SlNo: gridMatch.SlNo,
               Name: gridMatch.Name || rawName,
               GridData: {
+                Name: gridMatch.Name || '',
                 ConsumerNo: gridMatch.ConsumerNo || '',
                 ApplicationNumber: gridMatch.ApplicationNumber || '',
                 ProposedCapacity: gridMatch.ProposedCapacity || '',
@@ -455,6 +467,7 @@ export class CustomerImportModalComponent {
                 LoginDate: gridMatch.LoginDate || ''
               },
               ExcelData: {
+                Name: rawName || gridMatch.Name || '',
                 ConsumerNo: rawConsumerNo || gridMatch.ConsumerNo || '',
                 ApplicationNumber: rawApplicationNo || gridMatch.ApplicationNumber || '',
                 ProposedCapacity: rawProposedCapacity || gridMatch.ProposedCapacity || '',
@@ -468,6 +481,7 @@ export class CustomerImportModalComponent {
                 LoginDate: rawLoginDate || gridMatch.LoginDate || ''
               },
               Diffs: {
+                Name: nameDiff,
                 ConsumerNo: cNoDiff,
                 ApplicationNumber: appNoDiff,
                 ProposedCapacity: capDiff,
@@ -484,7 +498,7 @@ export class CustomerImportModalComponent {
             });
           }
         } 
-        else if (seenNamesInExcel.has(cleanNameVal)) {
+        else if (normConsumerNo && seenConsumerNosInExcel.has(normConsumerNo)) {
           this.newCustomers.push({
             Name: rawName,
             ConsumerNo: rawConsumerNo,
@@ -505,7 +519,9 @@ export class CustomerImportModalComponent {
             selected: false
           });
         } else {
-          seenNamesInExcel.add(cleanNameVal);
+          if (normConsumerNo) {
+            seenConsumerNosInExcel.add(normConsumerNo);
+          }
           this.newCustomers.push({
             Name: rawName,
             ConsumerNo: rawConsumerNo,
@@ -521,7 +537,7 @@ export class CustomerImportModalComponent {
             PinCode: rawPin,
             Pin: rawPin,
             LoginDate: rawLoginDate || new Date().toISOString().slice(0, 10),
-            Status: 'New Name',
+            Status: 'New Consumer',
             IsDuplicate: false,
             selected: true
           });
@@ -530,8 +546,8 @@ export class CustomerImportModalComponent {
 
       // Find grid records missing in the Excel file
       existingRecords.forEach(r => {
-        const cleanGridName = this.cleanName(r.Name || '');
-        if (!excelNamesSet.has(cleanGridName)) {
+        const normGridConsNo = norm(r.ConsumerNo);
+        if (!normGridConsNo || !excelConsumerNosSet.has(normGridConsNo)) {
           this.missingCustomers.push({
             SlNo: Number(r.SlNo) || 0,
             Name: r.Name || '',
@@ -590,9 +606,9 @@ export class CustomerImportModalComponent {
       txt += 'None.\n';
     } else {
       this.conflictingCustomers.forEach((c, idx) => {
-        txt += `${idx + 1}. Customer: ${c.Name} (Sl. #${c.SlNo}) [Chosen: ${c.SelectedChoice}]\n`;
-        txt += `   Excel Data: ConsNo=${c.ExcelData.ConsumerNo}, ApplNo=${c.ExcelData.ApplicationNumber}, Cap=${c.ExcelData.ProposedCapacity}, SubDiv=${c.ExcelData.SubDivision}, Div=${c.ExcelData.DivisionName}, Mob=${c.ExcelData.MobileNumber}, Dist=${c.ExcelData.District}, Partner=${c.ExcelData.BrokerName}, Date=${c.ExcelData.LoginDate}\n`;
-        txt += `   Grid Data:  ConsNo=${c.GridData.ConsumerNo}, ApplNo=${c.GridData.ApplicationNumber}, Cap=${c.GridData.ProposedCapacity}, SubDiv=${c.GridData.SubDivision}, Div=${c.GridData.DivisionName}, Mob=${c.GridData.MobileNumber}, Dist=${c.GridData.District}, Partner=${c.GridData.BrokerName}, Date=${c.GridData.LoginDate}\n\n`;
+        txt += `${idx + 1}. Customer: ${c.Name} (ConsNo: ${c.ExcelData.ConsumerNo || c.GridData.ConsumerNo}, Sl. #${c.SlNo}) [Chosen: ${c.SelectedChoice}]\n`;
+        txt += `   Excel Data: Name=${c.ExcelData.Name}, ConsNo=${c.ExcelData.ConsumerNo}, ApplNo=${c.ExcelData.ApplicationNumber}, Cap=${c.ExcelData.ProposedCapacity}, SubDiv=${c.ExcelData.SubDivision}, Div=${c.ExcelData.DivisionName}, Mob=${c.ExcelData.MobileNumber}, Dist=${c.ExcelData.District}, Partner=${c.ExcelData.BrokerName}, Date=${c.ExcelData.LoginDate}\n`;
+        txt += `   Grid Data:  Name=${c.GridData.Name}, ConsNo=${c.GridData.ConsumerNo}, ApplNo=${c.GridData.ApplicationNumber}, Cap=${c.GridData.ProposedCapacity}, SubDiv=${c.GridData.SubDivision}, Div=${c.GridData.DivisionName}, Mob=${c.GridData.MobileNumber}, Dist=${c.GridData.District}, Partner=${c.GridData.BrokerName}, Date=${c.GridData.LoginDate}\n\n`;
       });
     }
 
@@ -706,6 +722,7 @@ export class CustomerImportModalComponent {
       const newBrokerNum = this.formatBrokerNumberWithWorkMeta(currentBrokerNumber, workMetaUpdates);
 
       const updatePayload = {
+        Name: c.ExcelData.Name,
         ConsumerNo: c.ExcelData.ConsumerNo,
         ApplicationNumber: c.ExcelData.ApplicationNumber,
         ProposedCapacity: c.ExcelData.ProposedCapacity,

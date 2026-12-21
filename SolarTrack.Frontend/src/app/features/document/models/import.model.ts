@@ -22,6 +22,7 @@ export interface ConflictingCustomerItem {
   SlNo: number;
   Name: string;
   GridData: {
+    Name: string;
     ConsumerNo: string;
     ApplicationNumber: string;
     ProposedCapacity: string;
@@ -35,6 +36,7 @@ export interface ConflictingCustomerItem {
     LoginDate: string;
   };
   ExcelData: {
+    Name: string;
     ConsumerNo: string;
     ApplicationNumber: string;
     ProposedCapacity: string;
@@ -48,6 +50,7 @@ export interface ConflictingCustomerItem {
     LoginDate: string;
   };
   Diffs: {
+    Name: boolean;
     ConsumerNo: boolean;
     ApplicationNumber: boolean;
     ProposedCapacity: boolean;

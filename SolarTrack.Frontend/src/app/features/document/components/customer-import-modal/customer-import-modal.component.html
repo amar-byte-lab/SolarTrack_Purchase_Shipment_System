@@ -118,6 +118,7 @@
                         </label>
                       </div>
                       <div class="ps-3 d-flex flex-column gap-1 text-secondary mt-2 fs-8">
+                        <div><strong>Consumer Name:</strong> <span [class.diff-highlight]="item.Diffs.Name">{{ item.ExcelData.Name || '—' }}</span></div>
                         <div><strong>Consumer No:</strong> <span [class.diff-highlight]="item.Diffs.ConsumerNo">{{ item.ExcelData.ConsumerNo || '—' }}</span></div>
                         <div><strong>Application No:</strong> <span [class.diff-highlight]="item.Diffs.ApplicationNumber">{{ item.ExcelData.ApplicationNumber || '—' }}</span></div>
                         <div><strong>Proposed Capacity:</strong> <span [class.diff-highlight]="item.Diffs.ProposedCapacity">{{ item.ExcelData.ProposedCapacity || '—' }}</span></div>
@@ -153,6 +154,7 @@
                         </label>
                       </div>
                       <div class="ps-3 d-flex flex-column gap-1 text-secondary mt-2 fs-8">
+                        <div><strong>Consumer Name:</strong> {{ item.GridData.Name || '—' }}</div>
                         <div><strong>Consumer No:</strong> {{ item.GridData.ConsumerNo || '—' }}</div>
                         <div><strong>Application No:</strong> {{ item.GridData.ApplicationNumber || '—' }}</div>
                         <div><strong>Proposed Capacity:</strong> {{ item.GridData.ProposedCapacity || '—' }}</div>
