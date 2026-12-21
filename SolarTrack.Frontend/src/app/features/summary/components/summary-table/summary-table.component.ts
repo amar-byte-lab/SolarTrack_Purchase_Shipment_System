@@ -767,7 +767,7 @@ export class SummaryTableComponent {
 
     type TableRowData =
       | { type: 'group'; title: string }
-      | { type: 'data'; cells: [string, string, string, string, string, string] };
+      | { type: 'data'; cells: [string, string, string, string, string, string]; highlight: 'installation' | 'uploadAgreement' | null };
 
     const bodyRows: TableRowData[] = [];
 
@@ -787,9 +787,18 @@ export class SummaryTableComponent {
         const pendingAmt = this.fmtCurr(item.fin.unpaid);
         const mobileNo = item.mobile || '—';
 
+        const normExcelStatus = excelStatus.toLowerCase();
+        let highlight: 'installation' | 'uploadAgreement' | null = null;
+        if (normExcelStatus.includes('installation') && normExcelStatus.includes('pending')) {
+          highlight = 'installation';
+        } else if (normExcelStatus.includes('upload agreement') && normExcelStatus.includes('pending')) {
+          highlight = 'uploadAgreement';
+        }
+
         bodyRows.push({
           type: 'data',
-          cells: [`${serialNo}`, custName, statusDelay, excelStatus, pendingAmt, mobileNo]
+          cells: [`${serialNo}`, custName, statusDelay, excelStatus, pendingAmt, mobileNo],
+          highlight
         });
         serialNo++;
       });
@@ -799,9 +808,9 @@ export class SummaryTableComponent {
     const totalPendingText = this.fmtCurr(tot.unpaid);
 
     const headers = ['#', 'Customer Name', 'Status - Delayed from Login Date', 'ExcelStatus', 'Pending', 'Mobile Number'];
-    const fontRegular = '13px "Segoe UI", Arial, sans-serif';
-    const fontBold = 'bold 13px "Segoe UI", Arial, sans-serif';
-    const fontHeader = 'bold 13px "Segoe UI", Arial, sans-serif';
+    const fontRegular = '600 18px "Segoe UI", Arial, sans-serif';
+    const fontBold = 'bold 18px "Segoe UI", Arial, sans-serif';
+    const fontHeader = 'bold 19px "Segoe UI", Arial, sans-serif';
 
     const measureCanvas = document.createElement('canvas');
     const mCtx = measureCanvas.getContext('2d');
@@ -810,7 +819,7 @@ export class SummaryTableComponent {
       return;
     }
 
-    const padX = 14;
+    const padX = 18;
     const colWidths = headers.map((h) => {
       mCtx.font = fontHeader;
       return mCtx.measureText(h).width + padX * 2;
@@ -820,7 +829,7 @@ export class SummaryTableComponent {
     bodyRows.forEach(r => {
       if (r.type === 'data') {
         r.cells.forEach((cell, idx) => {
-          mCtx.font = idx === 4 ? fontBold : fontRegular;
+          mCtx.font = (idx === 4 || (idx === 3 && r.highlight)) ? fontBold : fontRegular;
           const w = mCtx.measureText(cell).width + padX * 2;
           if (w > colWidths[idx]) colWidths[idx] = w;
         });
@@ -830,14 +839,14 @@ export class SummaryTableComponent {
     mCtx.font = fontBold;
     const totalValWidth = mCtx.measureText(totalPendingText).width + padX * 2;
     if (totalValWidth > colWidths[4]) colWidths[4] = totalValWidth;
-    colWidths[0] = Math.max(colWidths[0], 46);
+    colWidths[0] = Math.max(colWidths[0], 56);
 
     const tableWidth = Math.ceil(colWidths.reduce((a, b) => a + b, 0));
-    const rowHeight = 32;
-    const headerHeight = 36;
-    const groupHeight = 28;
-    const footerHeight = 36;
-    const outerPad = 12;
+    const rowHeight = 44;
+    const headerHeight = 50;
+    const groupHeight = 38;
+    const footerHeight = 48;
+    const outerPad = 16;
 
     const totalRowsHeight = bodyRows.reduce((sum, r) => sum + (r.type === 'group' ? groupHeight : rowHeight), 0);
     const canvasWidth = tableWidth + outerPad * 2;
@@ -915,14 +924,37 @@ export class SummaryTableComponent {
         return;
       }
 
-      ctx.fillStyle = dataIdx % 2 === 0 ? '#ffffff' : '#f8fafc';
+      if (r.highlight === 'installation') {
+        ctx.fillStyle = '#fef3c7';
+      } else if (r.highlight === 'uploadAgreement') {
+        ctx.fillStyle = '#dbeafe';
+      } else {
+        ctx.fillStyle = dataIdx % 2 === 0 ? '#ffffff' : '#f8fafc';
+      }
       ctx.fillRect(startX, curY, tableWidth, rowHeight);
+
+      if (r.highlight === 'installation') {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(startX, curY, 6, rowHeight);
+      } else if (r.highlight === 'uploadAgreement') {
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(startX, curY, 6, rowHeight);
+      }
 
       curX = startX;
       r.cells.forEach((cell, idx) => {
         const w = colWidths[idx];
-        ctx.font = idx === 4 ? fontBold : fontRegular;
-        ctx.fillStyle = idx === 4 ? '#b91c1c' : '#1e293b';
+        const isBoldCell = idx === 4 || (idx === 3 && r.highlight !== null);
+        ctx.font = isBoldCell ? fontBold : fontRegular;
+        if (idx === 4) {
+          ctx.fillStyle = '#991b1b';
+        } else if (idx === 3 && r.highlight === 'installation') {
+          ctx.fillStyle = '#92400e';
+        } else if (idx === 3 && r.highlight === 'uploadAgreement') {
+          ctx.fillStyle = '#1e40af';
+        } else {
+          ctx.fillStyle = '#0f172a';
+        }
 
         if (idx === 0) {
           ctx.textAlign = 'center';
@@ -938,8 +970,8 @@ export class SummaryTableComponent {
       });
 
       // Cell borders
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(startX, curY + rowHeight + 0.5);
       ctx.lineTo(startX + tableWidth, curY + rowHeight + 0.5);
