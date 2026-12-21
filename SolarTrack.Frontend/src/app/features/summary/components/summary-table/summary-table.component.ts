@@ -767,7 +767,7 @@ export class SummaryTableComponent {
 
     type TableRowData =
       | { type: 'group'; title: string }
-      | { type: 'data'; cells: [string, string, string, string, string] };
+      | { type: 'data'; cells: [string, string, string, string, string, string] };
 
     const bodyRows: TableRowData[] = [];
 
@@ -785,10 +785,11 @@ export class SummaryTableComponent {
         const statusDelay = `(${item.stageName || 'N/A'} - ${delayText})`;
         const excelStatus = item.excelStatus || '—';
         const pendingAmt = this.fmtCurr(item.fin.unpaid);
+        const mobileNo = item.mobile || '—';
 
         bodyRows.push({
           type: 'data',
-          cells: [`${serialNo}`, custName, statusDelay, excelStatus, pendingAmt]
+          cells: [`${serialNo}`, custName, statusDelay, excelStatus, pendingAmt, mobileNo]
         });
         serialNo++;
       });
@@ -797,7 +798,7 @@ export class SummaryTableComponent {
     const tot = this.summaryService.totals();
     const totalPendingText = this.fmtCurr(tot.unpaid);
 
-    const headers = ['#', 'Customer Name', 'Status - Delayed from Login Date', 'ExcelStatus', 'Pending'];
+    const headers = ['#', 'Customer Name', 'Status - Delayed from Login Date', 'ExcelStatus', 'Pending', 'Mobile Number'];
     const fontRegular = '13px "Segoe UI", Arial, sans-serif';
     const fontBold = 'bold 13px "Segoe UI", Arial, sans-serif';
     const fontHeader = 'bold 13px "Segoe UI", Arial, sans-serif';
@@ -963,12 +964,13 @@ export class SummaryTableComponent {
 
     ctx.font = fontBold;
     ctx.fillStyle = '#182113';
-    const lastColX = startX + tableWidth - colWidths[4];
+    const pendingColStartX = startX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
+    const pendingColEndX = pendingColStartX + colWidths[4];
     ctx.textAlign = 'right';
-    ctx.fillText('Total Pending:', lastColX - padX, curY + footerHeight / 2);
+    ctx.fillText('Total Pending:', pendingColStartX - padX, curY + footerHeight / 2);
 
     ctx.fillStyle = '#b91c1c';
-    ctx.fillText(totalPendingText, startX + tableWidth - padX, curY + footerHeight / 2);
+    ctx.fillText(totalPendingText, pendingColEndX - padX, curY + footerHeight / 2);
 
     // Outer Table Border
     ctx.strokeStyle = '#94a3b8';
