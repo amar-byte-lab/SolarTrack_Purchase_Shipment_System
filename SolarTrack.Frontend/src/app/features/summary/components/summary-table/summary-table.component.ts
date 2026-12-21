@@ -761,88 +761,253 @@ export class SummaryTableComponent {
       return;
     }
 
-    const visibleCols: { key: string; label: string }[] = [
-      { key: 'customer', label: 'Customer: Status' }
-    ];
-
-    if (this.isColumnVisible('status')) {
-      visibleCols.push(
-        { key: 'delayedLogin', label: 'Delayed from Login Date (Days)' },
-        { key: 'statusEdit', label: 'StatusEdit' }
-      );
-    }
-
-    if (this.summaryService.showNetMeterColumn()) {
-      visibleCols.push({ key: 'netmeter', label: 'NetMeter' });
-    }
-
-    if (this.isColumnVisible('payments')) {
-      visibleCols.push({ key: 'customerCost', label: 'Customer Cost' });
-    }
-    visibleCols.push(
-      { key: 'paidAmount', label: 'Paid' },
-      { key: 'pendingAmount', label: 'Pending' }
-    );
-
-    if (this.isColumnVisible('setDetails')) {
-      visibleCols.push(
-        { key: 'pvmodule', label: 'Panel Name' },
-        { key: 'inverter', label: 'Inverter Name' }
-      );
-    }
-
-    if (this.isColumnVisible('brokerName')) {
-      visibleCols.push({ key: 'brokerName', label: 'Broker Name' });
-    }
-
-    if (this.isColumnVisible('contactNumber')) {
-      visibleCols.push({ key: 'contactNumber', label: 'Contact Number' });
-    }
-
-    if (this.isColumnVisible('excelStatus')) {
-      visibleCols.push({ key: 'excelStatus', label: 'ExcelStatus' });
-    }
-
-    const lines: string[] = [];
-
-    // Header line with visible column labels
-    const headerRow = ['#', ...visibleCols.map(c => c.label)].join('\t');
-    lines.push(headerRow);
-
     const activeGroups = groups.filter(grp => grp.list.length > 0);
     const hasMultipleGroups = activeGroups.length > 1;
     let serialNo = 1;
 
+    type TableRowData =
+      | { type: 'group'; title: string }
+      | { type: 'data'; cells: [string, string, string, string, string] };
+
+    const bodyRows: TableRowData[] = [];
+
     activeGroups.forEach(grp => {
       if (hasMultipleGroups) {
-        lines.push(`--- ${grp.name} (${grp.list.length}) ---`);
+        bodyRows.push({ type: 'group', title: `${grp.name} (${grp.list.length})` });
       }
 
       grp.list.forEach(item => {
-        const rowVals = visibleCols.map(c => this.getColumnValue(item, c.key));
-        lines.push([`${serialNo}`, ...rowVals].join('\t'));
+        const custName = item.name || 'Unnamed';
+        const delay = this.getDelayInfo(item);
+        const delayText = delay
+          ? `${delay.totalDays} ${delay.totalDays === 1 ? 'Day' : 'Days'} (${delay.dateStr})`
+          : '—';
+        const statusDelay = `(${item.stageName || 'N/A'} - ${delayText})`;
+        const excelStatus = item.excelStatus || '—';
+        const pendingAmt = this.fmtCurr(item.fin.unpaid);
+
+        bodyRows.push({
+          type: 'data',
+          cells: [`${serialNo}`, custName, statusDelay, excelStatus, pendingAmt]
+        });
         serialNo++;
       });
     });
 
-    // Totals summary
     const tot = this.summaryService.totals();
-    lines.push('');
-    lines.push(`Total Paid: ${this.fmtCurr(tot.paid)}`);
-    lines.push(`Total Unpaid: ${this.fmtCurr(tot.unpaid)}`);
+    const totalPendingText = this.fmtCurr(tot.unpaid);
 
-    const textToCopy = lines.join('\n');
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      this.toastService.show('Customer summary copied to clipboard!', 'success');
-    }).catch(() => {
-      const ta = document.createElement('textarea');
-      ta.value = textToCopy;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      this.toastService.show('Customer summary copied to clipboard!', 'success');
+    const headers = ['#', 'Customer Name', 'Status - Delayed from Login Date', 'ExcelStatus', 'Pending'];
+    const fontRegular = '13px "Segoe UI", Arial, sans-serif';
+    const fontBold = 'bold 13px "Segoe UI", Arial, sans-serif';
+    const fontHeader = 'bold 13px "Segoe UI", Arial, sans-serif';
+
+    const measureCanvas = document.createElement('canvas');
+    const mCtx = measureCanvas.getContext('2d');
+    if (!mCtx) {
+      this.toastService.error('Could not generate table image.');
+      return;
+    }
+
+    const padX = 14;
+    const colWidths = headers.map((h) => {
+      mCtx.font = fontHeader;
+      return mCtx.measureText(h).width + padX * 2;
     });
+
+    mCtx.font = fontRegular;
+    bodyRows.forEach(r => {
+      if (r.type === 'data') {
+        r.cells.forEach((cell, idx) => {
+          mCtx.font = idx === 4 ? fontBold : fontRegular;
+          const w = mCtx.measureText(cell).width + padX * 2;
+          if (w > colWidths[idx]) colWidths[idx] = w;
+        });
+      }
+    });
+
+    mCtx.font = fontBold;
+    const totalValWidth = mCtx.measureText(totalPendingText).width + padX * 2;
+    if (totalValWidth > colWidths[4]) colWidths[4] = totalValWidth;
+    colWidths[0] = Math.max(colWidths[0], 46);
+
+    const tableWidth = Math.ceil(colWidths.reduce((a, b) => a + b, 0));
+    const rowHeight = 32;
+    const headerHeight = 36;
+    const groupHeight = 28;
+    const footerHeight = 36;
+    const outerPad = 12;
+
+    const totalRowsHeight = bodyRows.reduce((sum, r) => sum + (r.type === 'group' ? groupHeight : rowHeight), 0);
+    const canvasWidth = tableWidth + outerPad * 2;
+    const canvasHeight = headerHeight + totalRowsHeight + footerHeight + outerPad * 2;
+
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasWidth * scale;
+    canvas.height = canvasHeight * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      this.toastService.error('Could not generate table image.');
+      return;
+    }
+
+    ctx.scale(scale, scale);
+    ctx.textBaseline = 'middle';
+
+    // Outer white background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+    const startX = outerPad;
+    let curY = outerPad;
+
+    // Draw Header Row
+    ctx.fillStyle = '#182113';
+    ctx.fillRect(startX, curY, tableWidth, headerHeight);
+    ctx.font = fontHeader;
+    ctx.fillStyle = '#ffffff';
+
+    let curX = startX;
+    headers.forEach((h, idx) => {
+      const w = colWidths[idx];
+      if (idx === 0) {
+        ctx.textAlign = 'center';
+        ctx.fillText(h, curX + w / 2, curY + headerHeight / 2);
+      } else if (idx === 4) {
+        ctx.textAlign = 'right';
+        ctx.fillText(h, curX + w - padX, curY + headerHeight / 2);
+      } else {
+        ctx.textAlign = 'left';
+        ctx.fillText(h, curX + padX, curY + headerHeight / 2);
+      }
+      curX += w;
+    });
+
+    // Header vertical dividers
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1;
+    curX = startX;
+    for (let i = 0; i < colWidths.length - 1; i++) {
+      curX += colWidths[i];
+      ctx.beginPath();
+      ctx.moveTo(curX + 0.5, curY);
+      ctx.lineTo(curX + 0.5, curY + headerHeight);
+      ctx.stroke();
+    }
+    curY += headerHeight;
+
+    // Draw Body Rows
+    let dataIdx = 0;
+    bodyRows.forEach(r => {
+      if (r.type === 'group') {
+        ctx.fillStyle = '#e8efe2';
+        ctx.fillRect(startX, curY, tableWidth, groupHeight);
+        ctx.font = fontBold;
+        ctx.fillStyle = '#182113';
+        ctx.textAlign = 'left';
+        ctx.fillText(r.title, startX + padX, curY + groupHeight / 2);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeRect(startX + 0.5, curY + 0.5, tableWidth - 1, groupHeight);
+        curY += groupHeight;
+        return;
+      }
+
+      ctx.fillStyle = dataIdx % 2 === 0 ? '#ffffff' : '#f8fafc';
+      ctx.fillRect(startX, curY, tableWidth, rowHeight);
+
+      curX = startX;
+      r.cells.forEach((cell, idx) => {
+        const w = colWidths[idx];
+        ctx.font = idx === 4 ? fontBold : fontRegular;
+        ctx.fillStyle = idx === 4 ? '#b91c1c' : '#1e293b';
+
+        if (idx === 0) {
+          ctx.textAlign = 'center';
+          ctx.fillText(cell, curX + w / 2, curY + rowHeight / 2);
+        } else if (idx === 4) {
+          ctx.textAlign = 'right';
+          ctx.fillText(cell, curX + w - padX, curY + rowHeight / 2);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText(cell, curX + padX, curY + rowHeight / 2);
+        }
+        curX += w;
+      });
+
+      // Cell borders
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(startX, curY + rowHeight + 0.5);
+      ctx.lineTo(startX + tableWidth, curY + rowHeight + 0.5);
+      ctx.stroke();
+
+      curX = startX;
+      for (let i = 0; i < colWidths.length - 1; i++) {
+        curX += colWidths[i];
+        ctx.beginPath();
+        ctx.moveTo(curX + 0.5, curY);
+        ctx.lineTo(curX + 0.5, curY + rowHeight);
+        ctx.stroke();
+      }
+
+      curY += rowHeight;
+      dataIdx++;
+    });
+
+    // Draw Footer Row: Only Total Pending
+    ctx.fillStyle = '#e8efe2';
+    ctx.fillRect(startX, curY, tableWidth, footerHeight);
+
+    ctx.font = fontBold;
+    ctx.fillStyle = '#182113';
+    const lastColX = startX + tableWidth - colWidths[4];
+    ctx.textAlign = 'right';
+    ctx.fillText('Total Pending:', lastColX - padX, curY + footerHeight / 2);
+
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillText(totalPendingText, startX + tableWidth - padX, curY + footerHeight / 2);
+
+    // Outer Table Border
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(startX + 0.5, outerPad + 0.5, tableWidth - 1, headerHeight + totalRowsHeight + footerHeight - 1);
+
+    const blobPromise = new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error('Canvas toBlob failed'));
+      }, 'image/png');
+    });
+
+    if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]).then(() => {
+        this.toastService.show('Table image copied to clipboard!', 'success');
+      }).catch(() => {
+        blobPromise.then(blob => {
+          this.downloadTableImage(blob);
+          this.toastService.show('Clipboard image blocked; downloaded table image instead.', 'info');
+        });
+      });
+    } else {
+      blobPromise.then(blob => {
+        this.downloadTableImage(blob);
+        this.toastService.show('Table image downloaded!', 'success');
+      });
+    }
+  }
+
+  private downloadTableImage(blob: Blob): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Summary_Pending_${new Date().toISOString().slice(0, 10)}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 
   private getColumnValue(item: SummaryTableRow, key: string): string {
