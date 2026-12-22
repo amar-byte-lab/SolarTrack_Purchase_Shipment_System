@@ -15,6 +15,13 @@
       (click)="activeTab.set('specs')">
       Standard Specs (1–1000 kW)
     </button>
+    <button
+      type="button"
+      class="ps-tab-btn"
+      [class.active]="activeTab() === 'daily-units'"
+      (click)="activeTab.set('daily-units')">
+      Daily Unit Calculation
+    </button>
   </div>
 
   @if (activeTab() === 'note') {
@@ -434,6 +441,149 @@
           </button>
         </div>
       }
+    </div>
+  }
+
+  @if (activeTab() === 'daily-units') {
+    <div class="ps-note-sheet ps-specs-sheet">
+      <div class="ps-specs-top">
+        <div>
+          <h2 class="ps-note-title">Daily Unit Calculation</h2>
+          <div class="ps-note-subtitle">Check appliances &amp; select rating/efficiency to calculate actual Daily Units (kWh/day)</div>
+        </div>
+        <div class="ps-daily-actions">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="clearDailyAppliances()"
+            [disabled]="dailyCalcSelectedCount() === 0">
+            Clear All
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            (click)="applyDailyUnitsToNote()"
+            [disabled]="dailyCalcTotalUnits() <= 0">
+            Apply {{ dailyCalcTotalUnits() | number:'1.1-1' }} kWh to Note →
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="ps-daily-summary">
+        <div class="ps-daily-stat">
+          <span class="ps-daily-stat-label">Selected Items</span>
+          <strong class="ps-daily-stat-val">{{ dailyCalcSelectedCount() }}</strong>
+        </div>
+        <div class="ps-daily-stat">
+          <span class="ps-daily-stat-label">Connected Load</span>
+          <strong class="ps-daily-stat-val">{{ dailyCalcTotalConnectedW() | number:'1.0-0' }} W <small>({{ (dailyCalcTotalConnectedW() / 1000) | number:'1.2-2' }} kW)</small></strong>
+        </div>
+        <div class="ps-daily-stat ps-daily-stat-highlight">
+          <span class="ps-daily-stat-label">Actual Daily Units</span>
+          <strong class="ps-daily-stat-val">{{ dailyCalcTotalUnits() | number:'1.2-2' }} kWh/day</strong>
+        </div>
+        <div class="ps-daily-stat">
+          <span class="ps-daily-stat-label">Est. Monthly Units</span>
+          <strong class="ps-daily-stat-val">~{{ dailyCalcMonthlyUnits() | number:'1.0-0' }} units/mo</strong>
+        </div>
+      </div>
+
+      <!-- Appliance Checklist Table -->
+      <div class="table-responsive ps-specs-table-wrap">
+        <table class="table table-hover align-middle mb-0 ps-daily-table">
+          <thead>
+            <tr>
+              <th>Appliance</th>
+              <th>Rating / Star / Spec</th>
+              <th class="text-end">Watts (W)</th>
+              <th class="text-end">Qty</th>
+              <th class="text-end">Hrs/Day</th>
+              <th class="text-end">Duty / Eff</th>
+              <th class="text-end">Daily Units</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of dailyAppliances(); track item.id) {
+              <tr [class.ps-daily-row-active]="item.selected">
+                <td>
+                  <label class="ps-load-check">
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      [checked]="item.selected"
+                      (change)="toggleDailyAppliance(item.id)" />
+                    <span>
+                      <span class="ps-load-name">{{ item.name }}</span>
+                      <span class="ps-daily-cat">{{ item.category }}</span>
+                    </span>
+                  </label>
+                </td>
+                <td>
+                  <select
+                    [attr.aria-label]="item.name + ' rating'"
+                    class="form-select form-select-sm ps-daily-spec-select"
+                    [ngModel]="item.selectedSpecIndex"
+                    (ngModelChange)="updateDailyApplianceSpec(item.id, $event)">
+                    @for (spec of item.specs; track spec.label; let idx = $index) {
+                      <option [value]="idx">{{ spec.label }}</option>
+                    }
+                  </select>
+                </td>
+                <td class="text-end">
+                  <input
+                    [attr.aria-label]="item.name + ' watts'"
+                    type="number"
+                    min="1"
+                    inputmode="numeric"
+                    class="form-control form-control-sm ps-daily-num"
+                    [ngModel]="item.watts"
+                    (ngModelChange)="updateDailyApplianceField(item.id, 'watts', $event)" />
+                </td>
+                <td class="text-end">
+                  <input
+                    [attr.aria-label]="item.name + ' quantity'"
+                    type="number"
+                    min="0"
+                    inputmode="numeric"
+                    class="form-control form-control-sm ps-daily-num ps-daily-num-sm"
+                    [ngModel]="item.quantity"
+                    (ngModelChange)="updateDailyApplianceField(item.id, 'quantity', $event)" />
+                </td>
+                <td class="text-end">
+                  <input
+                    [attr.aria-label]="item.name + ' hours'"
+                    type="number"
+                    min="0"
+                    max="24"
+                    step="0.5"
+                    inputmode="decimal"
+                    class="form-control form-control-sm ps-daily-num ps-daily-num-sm"
+                    [ngModel]="item.hoursPerDay"
+                    (ngModelChange)="updateDailyApplianceField(item.id, 'hoursPerDay', $event)" />
+                </td>
+                <td class="text-end">
+                  <input
+                    [attr.aria-label]="item.name + ' duty factor'"
+                    type="number"
+                    min="0.1"
+                    max="1"
+                    step="0.05"
+                    inputmode="decimal"
+                    class="form-control form-control-sm ps-daily-num ps-daily-num-sm"
+                    [ngModel]="item.dutyFactor"
+                    (ngModelChange)="updateDailyApplianceField(item.id, 'dutyFactor', $event)" />
+                </td>
+                <td class="text-end">
+                  <strong [class.text-muted]="!item.selected">
+                    {{ getApplianceDailyKwh(item) | number:'1.2-2' }} kWh
+                  </strong>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </div>
   }
 

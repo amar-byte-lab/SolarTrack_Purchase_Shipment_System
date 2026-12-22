@@ -3,8 +3,27 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 export type PlantType = 'Ongrid' | 'Offgrid' | 'Hybrid';
-export type PlantSizeTab = 'note' | 'specs';
+export type PlantSizeTab = 'note' | 'specs' | 'daily-units';
 export type BatteryType = 'lithium' | 'tubular';
+
+export interface DailyApplianceSpec {
+  label: string;
+  watts: number;
+  dutyFactor: number;
+}
+
+export interface DailyApplianceItem {
+  id: string;
+  name: string;
+  category: string;
+  selected: boolean;
+  quantity: number;
+  watts: number;
+  hoursPerDay: number;
+  dutyFactor: number;
+  selectedSpecIndex: number;
+  specs: DailyApplianceSpec[];
+}
 
 export interface StandardSpecRow {
   kw: number;
@@ -643,6 +662,346 @@ export class PlantSizeComponent {
       ...map,
       [kw]: { ...map[kw], ...patch }
     }));
+  }
+
+  // Daily Unit Calculation tab state
+  dailyAppliances = signal<DailyApplianceItem[]>([
+    {
+      id: 'ac-1.5t',
+      name: 'AC (1.5 Ton)',
+      category: 'Cooling',
+      selected: false,
+      quantity: 1,
+      watts: 1450,
+      hoursPerDay: 8,
+      dutyFactor: 0.65,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '5-Star Inverter (1450W, 65% duty)', watts: 1450, dutyFactor: 0.65 },
+        { label: '3-Star Inverter (1600W, 75% duty)', watts: 1600, dutyFactor: 0.75 },
+        { label: 'Non-Inverter / Fixed (1800W, 85% duty)', watts: 1800, dutyFactor: 0.85 }
+      ]
+    },
+    {
+      id: 'ac-1t',
+      name: 'AC (1.0 Ton)',
+      category: 'Cooling',
+      selected: false,
+      quantity: 1,
+      watts: 1000,
+      hoursPerDay: 8,
+      dutyFactor: 0.65,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '5-Star Inverter (1000W, 65% duty)', watts: 1000, dutyFactor: 0.65 },
+        { label: '3-Star Inverter (1150W, 75% duty)', watts: 1150, dutyFactor: 0.75 }
+      ]
+    },
+    {
+      id: 'ac-2t',
+      name: 'AC (2.0 Ton)',
+      category: 'Cooling',
+      selected: false,
+      quantity: 1,
+      watts: 1950,
+      hoursPerDay: 8,
+      dutyFactor: 0.65,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '5-Star Inverter (1950W, 65% duty)', watts: 1950, dutyFactor: 0.65 },
+        { label: '3-Star Inverter (2200W, 75% duty)', watts: 2200, dutyFactor: 0.75 }
+      ]
+    },
+    {
+      id: 'fridge',
+      name: 'Refrigerator',
+      category: 'Kitchen',
+      selected: false,
+      quantity: 1,
+      watts: 120,
+      hoursPerDay: 24,
+      dutyFactor: 0.4,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '5-Star Inverter ~200L (120W, 40% duty)', watts: 120, dutyFactor: 0.4 },
+        { label: '3-Star Double Door ~260L (180W, 50% duty)', watts: 180, dutyFactor: 0.5 },
+        { label: 'Large / Side-by-Side 400L+ (280W, 55% duty)', watts: 280, dutyFactor: 0.55 }
+      ]
+    },
+    {
+      id: 'led-bulb',
+      name: 'LED Bulb',
+      category: 'Lighting',
+      selected: false,
+      quantity: 6,
+      watts: 9,
+      hoursPerDay: 6,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '9W LED Bulb (100% eff)', watts: 9, dutyFactor: 1.0 },
+        { label: '12W LED Bulb (100% eff)', watts: 12, dutyFactor: 1.0 },
+        { label: '15W LED Bulb (100% eff)', watts: 15, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'tube-light',
+      name: 'LED Tube Light',
+      category: 'Lighting',
+      selected: false,
+      quantity: 4,
+      watts: 20,
+      hoursPerDay: 6,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '20W LED Batten (100% eff)', watts: 20, dutyFactor: 1.0 },
+        { label: '24W LED Batten (100% eff)', watts: 24, dutyFactor: 1.0 },
+        { label: '40W Conventional Tube (100% eff)', watts: 40, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'ceiling-fan',
+      name: 'Ceiling Fan',
+      category: 'Cooling',
+      selected: false,
+      quantity: 4,
+      watts: 28,
+      hoursPerDay: 12,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: 'BLDC 5-Star Fan (28W)', watts: 28, dutyFactor: 1.0 },
+        { label: 'Standard Induction Fan (75W)', watts: 75, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'cooler',
+      name: 'Air Cooler',
+      category: 'Cooling',
+      selected: false,
+      quantity: 1,
+      watts: 200,
+      hoursPerDay: 8,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: 'Desert Cooler (200W)', watts: 200, dutyFactor: 1.0 },
+        { label: 'Room / Personal Cooler (140W)', watts: 140, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'tv',
+      name: 'Television (LED TV)',
+      category: 'Entertainment',
+      selected: false,
+      quantity: 1,
+      watts: 95,
+      hoursPerDay: 5,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 1,
+      specs: [
+        { label: '32" LED TV (60W)', watts: 60, dutyFactor: 1.0 },
+        { label: '43" Smart LED TV (95W)', watts: 95, dutyFactor: 1.0 },
+        { label: '55" 4K LED TV (140W)', watts: 140, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'water-pump',
+      name: 'Water Pump / Motor',
+      category: 'Utility',
+      selected: false,
+      quantity: 1,
+      watts: 750,
+      hoursPerDay: 1,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 1,
+      specs: [
+        { label: '0.5 HP Motor (375W)', watts: 375, dutyFactor: 1.0 },
+        { label: '1.0 HP Submersible / Monoblock (750W)', watts: 750, dutyFactor: 1.0 },
+        { label: '1.5 HP Borewell Pump (1120W)', watts: 1120, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'washing-machine',
+      name: 'Washing Machine',
+      category: 'Utility',
+      selected: false,
+      quantity: 1,
+      watts: 550,
+      hoursPerDay: 1,
+      dutyFactor: 0.8,
+      selectedSpecIndex: 1,
+      specs: [
+        { label: 'Semi-Automatic (400W, 80% duty)', watts: 400, dutyFactor: 0.8 },
+        { label: 'Automatic Top/Front Load (550W, 80% duty)', watts: 550, dutyFactor: 0.8 },
+        { label: 'With In-built Heater (1800W, 60% duty)', watts: 1800, dutyFactor: 0.6 }
+      ]
+    },
+    {
+      id: 'mixer-grinder',
+      name: 'Mixer / Grinder',
+      category: 'Kitchen',
+      selected: false,
+      quantity: 1,
+      watts: 500,
+      hoursPerDay: 0.5,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '500W Mixer Grinder', watts: 500, dutyFactor: 1.0 },
+        { label: '750W Heavy Duty Mixer', watts: 750, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'induction-microwave',
+      name: 'Induction / Microwave',
+      category: 'Kitchen',
+      selected: false,
+      quantity: 1,
+      watts: 1600,
+      hoursPerDay: 1,
+      dutyFactor: 0.75,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: 'Induction Cooktop (1600W, 75% duty)', watts: 1600, dutyFactor: 0.75 },
+        { label: 'Microwave Oven (1200W, 80% duty)', watts: 1200, dutyFactor: 0.8 }
+      ]
+    },
+    {
+      id: 'iron',
+      name: 'Electric Iron',
+      category: 'Utility',
+      selected: false,
+      quantity: 1,
+      watts: 1000,
+      hoursPerDay: 0.5,
+      dutyFactor: 0.7,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '1000W Dry Iron (70% thermostat)', watts: 1000, dutyFactor: 0.7 },
+        { label: '1200W Steam Iron (70% thermostat)', watts: 1200, dutyFactor: 0.7 }
+      ]
+    },
+    {
+      id: 'geyser',
+      name: 'Water Geyser',
+      category: 'Utility',
+      selected: false,
+      quantity: 1,
+      watts: 2000,
+      hoursPerDay: 1,
+      dutyFactor: 0.8,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: '15L Storage Geyser (2000W, 80% thermostat)', watts: 2000, dutyFactor: 0.8 },
+        { label: '3L Instant Geyser (3000W)', watts: 3000, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'pc-wifi',
+      name: 'Wi-Fi / Laptop / PC',
+      category: 'Electronics',
+      selected: false,
+      quantity: 1,
+      watts: 65,
+      hoursPerDay: 8,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 1,
+      specs: [
+        { label: 'Wi-Fi Router (12W)', watts: 12, dutyFactor: 1.0 },
+        { label: 'Laptop Charger (65W)', watts: 65, dutyFactor: 1.0 },
+        { label: 'Desktop PC + Monitor (250W)', watts: 250, dutyFactor: 1.0 }
+      ]
+    },
+    {
+      id: 'ro-purifier',
+      name: 'RO Water Purifier',
+      category: 'Kitchen',
+      selected: false,
+      quantity: 1,
+      watts: 50,
+      hoursPerDay: 2,
+      dutyFactor: 1.0,
+      selectedSpecIndex: 0,
+      specs: [
+        { label: 'RO + UV Purifier (50W)', watts: 50, dutyFactor: 1.0 }
+      ]
+    }
+  ]);
+
+  dailyCalcSelectedCount = computed(() =>
+    this.dailyAppliances().filter(a => a.selected).length
+  );
+
+  dailyCalcTotalConnectedW = computed(() =>
+    this.dailyAppliances().reduce((sum, a) => {
+      if (!a.selected) return sum;
+      return sum + Math.max(0, a.watts) * Math.max(0, a.quantity);
+    }, 0)
+  );
+
+  dailyCalcTotalUnits = computed(() =>
+    this.dailyAppliances().reduce((sum, a) => sum + this.getApplianceDailyKwh(a), 0)
+  );
+
+  dailyCalcMonthlyUnits = computed(() => this.dailyCalcTotalUnits() * 30);
+
+  getApplianceDailyKwh(item: DailyApplianceItem): number {
+    if (!item.selected) return 0;
+    const w = Math.max(0, Number(item.watts) || 0);
+    const qty = Math.max(0, Number(item.quantity) || 0);
+    const hrs = Math.max(0, Number(item.hoursPerDay) || 0);
+    const duty = Math.min(1, Math.max(0.1, Number(item.dutyFactor) || 1));
+    return (w * qty * hrs * duty) / 1000;
+  }
+
+  toggleDailyAppliance(id: string): void {
+    this.dailyAppliances.update(items =>
+      items.map(item => (item.id === id ? { ...item, selected: !item.selected } : item))
+    );
+  }
+
+  updateDailyApplianceSpec(id: string, specIndex: number): void {
+    const idx = Math.max(0, Number(specIndex) || 0);
+    this.dailyAppliances.update(items =>
+      items.map(item => {
+        if (item.id !== id) return item;
+        const spec = item.specs[idx] ?? item.specs[0];
+        return {
+          ...item,
+          selectedSpecIndex: idx,
+          watts: spec.watts,
+          dutyFactor: spec.dutyFactor
+        };
+      })
+    );
+  }
+
+  updateDailyApplianceField(
+    id: string,
+    field: 'quantity' | 'watts' | 'hoursPerDay' | 'dutyFactor',
+    value: number
+  ): void {
+    let num = Math.max(0, Number(value) || 0);
+    if (field === 'dutyFactor') {
+      num = Math.min(1, Math.max(0.1, num));
+    }
+    this.dailyAppliances.update(items =>
+      items.map(item => (item.id === id ? { ...item, [field]: num } : item))
+    );
+  }
+
+  clearDailyAppliances(): void {
+    this.dailyAppliances.update(items => items.map(item => ({ ...item, selected: false })));
+  }
+
+  applyDailyUnitsToNote(): void {
+    const units = Math.round(this.dailyCalcTotalUnits() * 10) / 10;
+    if (units > 0) {
+      this.dailyUnits.set(units);
+    }
+    this.activeTab.set('note');
   }
 
   copyNote(): void {
