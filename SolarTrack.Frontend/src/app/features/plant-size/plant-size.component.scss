@@ -241,6 +241,7 @@
 .ps-bat-inline-inputs {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
@@ -252,8 +253,16 @@
   height: 28px;
 }
 
+.ps-mini-v {
+  width: 64px;
+  text-align: right;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.76rem;
+  height: 28px;
+}
+
 .ps-mini-ah {
-  width: 58px;
+  width: 112px;
   text-align: right;
   padding: 0.15rem 0.35rem;
   font-size: 0.76rem;

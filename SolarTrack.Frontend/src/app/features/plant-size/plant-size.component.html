@@ -162,7 +162,7 @@
               <span class="ps-point-title">Battery</span>
             </div>
             <div class="ps-battery-controls">
-              <div class="ps-voltage-inline">
+              <div class="ps-voltage-inline" hidden>
                 <label for="backupDays">Days:</label>
                 <input
                   id="backupDays"
@@ -199,30 +199,28 @@
                 <div class="ps-sub-title">
                   Lithium (LiFePO4):
                   <strong>{{ lithiumKwh() | number:'1.2-2' }} kWh</strong>
-                  <span class="ps-ah">/ {{ lithiumAh() | number:'1.0-0' }} Ah ({{ lithiumVoltage() }}V)</span>
-                  @if (lithiumBatteryCount() > 0) {
-                    <span class="ps-bat-count">→ {{ lithiumBatteryCount() }} Nos. ({{ lithiumVoltage() }}V {{ lithiumBatteryAh() || 0 }}Ah)</span>
-                  }
+                  <span class="ps-ah">/ {{ lithiumAh() || 0 }} Ah ({{ lithiumVoltage() || 0 }}V)</span>
                 </div>
                 <div class="ps-bat-inline-inputs">
-                  <select
+                  <input
                     aria-label="Lithium Voltage"
-                    class="form-select form-select-sm ps-mini-select"
+                    type="number"
+                    min="1"
+                    step="any"
+                    inputmode="decimal"
+                    class="form-control form-control-sm ps-mini-v"
                     [ngModel]="lithiumVoltage()"
-                    (ngModelChange)="lithiumVoltage.set(+$event)">
-                    @for (v of voltageOptions; track v) {
-                      <option [value]="v">{{ v }}V</option>
-                    }
-                  </select>
+                    (ngModelChange)="onLithiumVoltageChange($event)" />
+                  <span class="ps-mini-unit">V</span>
                   <input
                     aria-label="Lithium Ah"
                     type="number"
                     min="1"
-                    step="10"
-                    inputmode="numeric"
+                    step="any"
+                    inputmode="decimal"
                     class="form-control form-control-sm ps-mini-ah"
-                    [ngModel]="lithiumBatteryAh()"
-                    (ngModelChange)="lithiumBatteryAh.set($event)" />
+                    [ngModel]="lithiumAh()"
+                    (ngModelChange)="onLithiumAhChange($event)" />
                   <span class="ps-mini-unit">Ah</span>
                 </div>
               </div>
@@ -230,10 +228,7 @@
                 • 80% DoD, 92% eff: {{ backupUnits() || 0 }} × {{ backupDays() || 1 }} × 1.36 = {{ lithiumKwh() | number:'1.2-2' }} kWh
               </div>
               <div class="ps-sub-note">
-                • Ah = ({{ lithiumKwh() | number:'1.2-2' }} × 1000) / {{ lithiumVoltage() }}V = {{ lithiumAh() | number:'1.0-0' }} Ah
-                @if (lithiumBatteryCount() > 0) {
-                  <span>→ {{ lithiumBatteryCount() }} Nos. (Bank: {{ lithiumInstalledKwh() | number:'1.2-2' }} kWh, Usable: {{ lithiumUsableKwh() | number:'1.2-2' }} kWh)</span>
-                }
+                • ({{ lithiumVoltage() || 0 }}V × {{ lithiumAh() || 0 }}Ah) / 1000 = {{ lithiumCalculatedKwh() | number:'1.2-2' }} kWh
               </div>
             </li>
 
@@ -242,30 +237,31 @@
                 <div class="ps-sub-title">
                   Tubular (Lead-Acid):
                   <strong>{{ tubularKwh() | number:'1.2-2' }} kWh</strong>
-                  <span class="ps-ah">/ {{ tubularAh() | number:'1.0-0' }} Ah ({{ tubularVoltage() }}V)</span>
-                  @if (tubularTotalBatteryCount() > 0) {
-                    <span class="ps-bat-count">→ {{ tubularTotalBatteryCount() }} Nos. (12V {{ tubularBatteryAh() || 0 }}Ah)</span>
+                  <span class="ps-ah">/ {{ tubularAh() || 0 }} Ah ({{ tubularVoltage() || 0 }}V)</span>
+                  @if (tubularBatteryCount12V() > 0 && (tubularAh() || 0) > 0) {
+                    <span class="ps-bat-count">→ {{ tubularBatteryCount12V() }} Nos. (12V {{ tubularAh() }}Ah)</span>
                   }
                 </div>
                 <div class="ps-bat-inline-inputs">
-                  <select
+                  <input
                     aria-label="Tubular Voltage"
-                    class="form-select form-select-sm ps-mini-select"
+                    type="number"
+                    min="1"
+                    step="any"
+                    inputmode="decimal"
+                    class="form-control form-control-sm ps-mini-v"
                     [ngModel]="tubularVoltage()"
-                    (ngModelChange)="tubularVoltage.set(+$event)">
-                    @for (v of voltageOptions; track v) {
-                      <option [value]="v">{{ v }}V</option>
-                    }
-                  </select>
+                    (ngModelChange)="onTubularVoltageChange($event)" />
+                  <span class="ps-mini-unit">V</span>
                   <input
                     aria-label="Tubular Ah"
                     type="number"
                     min="1"
-                    step="10"
-                    inputmode="numeric"
+                    step="any"
+                    inputmode="decimal"
                     class="form-control form-control-sm ps-mini-ah"
-                    [ngModel]="tubularBatteryAh()"
-                    (ngModelChange)="tubularBatteryAh.set($event)" />
+                    [ngModel]="tubularAh()"
+                    (ngModelChange)="onTubularAhChange($event)" />
                   <span class="ps-mini-unit">Ah</span>
                 </div>
               </div>
@@ -273,9 +269,9 @@
                 • 50% DoD, 92% eff: {{ backupUnits() || 0 }} × {{ backupDays() || 1 }} × 2.17 = {{ tubularKwh() | number:'1.2-2' }} kWh
               </div>
               <div class="ps-sub-note">
-                • Ah = ({{ tubularKwh() | number:'1.2-2' }} × 1000) / {{ tubularVoltage() }}V = {{ tubularAh() | number:'1.0-0' }} Ah
-                @if (tubularTotalBatteryCount() > 0) {
-                  <span>({{ tubularBatteryCount12V() }} series × {{ tubularParallelStrings() }} parallel = {{ tubularTotalBatteryCount() }} Nos. • Bank: {{ tubularInstalledKwh() | number:'1.2-2' }} kWh, Usable: {{ tubularUsableKwh() | number:'1.2-2' }} kWh)</span>
+                • ({{ tubularVoltage() || 0 }}V × {{ tubularAh() || 0 }}Ah) / 1000 = {{ tubularCalculatedKwh() | number:'1.2-2' }} kWh
+                @if (tubularBatteryCount12V() > 0 && (tubularAh() || 0) > 0) {
+                  <span>({{ tubularBatteryCount12V() }} × 12V {{ tubularAh() }}Ah in series)</span>
                 }
               </div>
             </li>
@@ -358,60 +354,65 @@
                   } @else {
                     <div class="ps-spec-bat-line">
                       <span class="ps-cell-sub">
-                        Lithium: <strong>{{ row.lithiumKwh }} kWh</strong> ({{ getSpecLiTotalAh(row) }} Ah) → <strong>{{ getSpecLiNos(row) }} Nos.</strong>
+                        Lithium: <strong>{{ row.lithiumKwh }} kWh</strong> ({{ getSpecLiV(row) || 0 }}V × {{ getSpecLiAh(row) || 0 }}Ah)
                       </span>
                       <div class="ps-bat-inline-inputs">
-                        <select
+                        <input
                           aria-label="Row Lithium Voltage"
-                          class="form-select form-select-sm ps-mini-select"
+                          type="number"
+                          min="1"
+                          step="any"
+                          inputmode="decimal"
+                          class="form-control form-control-sm ps-mini-v"
                           [ngModel]="getSpecLiV(row)"
-                          (ngModelChange)="updateSpecBattery(row.kw, { liV: +$event })">
-                          @for (v of specVoltageOptions; track v) {
-                            <option [value]="v">{{ v }}V</option>
-                          }
-                        </select>
+                          (ngModelChange)="updateSpecLiV(row, $event)" />
+                        <span class="ps-mini-unit">V</span>
                         <input
                           aria-label="Row Lithium Ah"
                           type="number"
                           min="1"
-                          step="10"
-                          inputmode="numeric"
+                          step="any"
+                          inputmode="decimal"
                           class="form-control form-control-sm ps-mini-ah"
                           [ngModel]="getSpecLiAh(row)"
-                          (ngModelChange)="updateSpecBattery(row.kw, { liAh: +$event })" />
+                          (ngModelChange)="updateSpecLiAh(row, $event)" />
                         <span class="ps-mini-unit">Ah</span>
+                        <button type="button" class="ps-cell-btn ps-cell-btn-bat" (click)="openBackupModal(row, 'lithium')">
+                          📈 Backup Graph
+                        </button>
                       </div>
                     </div>
 
                     <div class="ps-spec-bat-line">
                       <span class="ps-cell-sub">
-                        Tubular: <strong>{{ row.tubularKwh }} kWh</strong> ({{ getSpecTubTotalAh(row) }} Ah) → <strong>{{ getSpecTubNos(row) }} Nos.</strong> <small>(12V)</small>
+                        Tubular: <strong>{{ row.tubularKwh }} kWh</strong> ({{ getSpecTubV(row) || 0 }}V × {{ getSpecTubAh(row) || 0 }}Ah → <strong>{{ getSpecTubNos(row) }} Nos.</strong> <small>12V</small>)
                       </span>
                       <div class="ps-bat-inline-inputs">
-                        <select
+                        <input
                           aria-label="Row Tubular Voltage"
-                          class="form-select form-select-sm ps-mini-select"
+                          type="number"
+                          min="1"
+                          step="any"
+                          inputmode="decimal"
+                          class="form-control form-control-sm ps-mini-v"
                           [ngModel]="getSpecTubV(row)"
-                          (ngModelChange)="updateSpecBattery(row.kw, { tubV: +$event })">
-                          @for (v of specVoltageOptions; track v) {
-                            <option [value]="v">{{ v }}V</option>
-                          }
-                        </select>
+                          (ngModelChange)="updateSpecTubV(row, $event)" />
+                        <span class="ps-mini-unit">V</span>
                         <input
                           aria-label="Row Tubular Ah"
                           type="number"
                           min="1"
-                          step="10"
-                          inputmode="numeric"
+                          step="any"
+                          inputmode="decimal"
                           class="form-control form-control-sm ps-mini-ah"
                           [ngModel]="getSpecTubAh(row)"
-                          (ngModelChange)="updateSpecBattery(row.kw, { tubAh: +$event })" />
+                          (ngModelChange)="updateSpecTubAh(row, $event)" />
                         <span class="ps-mini-unit">Ah</span>
+                        <button type="button" class="ps-cell-btn ps-cell-btn-bat" (click)="openBackupModal(row, 'tubular')">
+                          📈 Backup Graph
+                        </button>
                       </div>
                     </div>
-                    <button type="button" class="ps-cell-btn ps-cell-btn-bat mt-1" (click)="openBackupModal(row)">
-                      📈 Backup Graph
-                    </button>
                   }
                 </td>
               </tr>
@@ -474,8 +475,15 @@
       <div class="ps-modal-dialog" (click)="$event.stopPropagation()">
         <div class="ps-modal-header">
           <div>
-            <span>Backup Time Graph — {{ bSpec.kw }} kW ({{ bSpec.batteryVoltage }})</span>
-            <div class="ps-modal-sub">Lithium: {{ bSpec.lithiumKwh }} kWh ({{ bSpec.lithiumAh }} Ah, {{ bSpec.lithiumNos }} Nos.) • Tubular: {{ bSpec.tubularKwh }} kWh ({{ bSpec.tubularAh }} Ah, {{ bSpec.tubularNos }} Nos.)</div>
+            <span>
+              {{ selectedBackupBatteryType() === 'lithium' ? 'Lithium (LiFePO4)' : 'Tubular (Lead-Acid)' }} Backup Graph — {{ bSpec.kw }} kW ({{ selectedBackupVoltage() }}V)
+            </span>
+            <div class="ps-modal-sub">
+              {{ selectedBackupKwh() | number:'1.2-2' }} kWh ({{ selectedBackupVoltage() }}V × {{ selectedBackupAh() }}Ah)
+              @if (selectedBackupBatteryType() === 'tubular') {
+                <span>• {{ getSpecTubNos(bSpec) }} Nos. (12V)</span>
+              }
+            </div>
           </div>
           <button type="button" class="btn-close" aria-label="Close" (click)="closeBackupModal()"></button>
         </div>
@@ -502,14 +510,18 @@
               <!-- Grid lines -->
               <line x1="20" y1="10" x2="245" y2="10" stroke="#e2e8f0" stroke-width="1" />
               <line x1="20" y1="55" x2="245" y2="55" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
-              <line x1="20" y1="82" x2="245" y2="82" stroke="#fecaca" stroke-width="1" stroke-dasharray="3,3" />
+              @if (selectedBackupBatteryType() === 'lithium') {
+                <line x1="20" y1="82" x2="245" y2="82" stroke="#fecaca" stroke-width="1" stroke-dasharray="3,3" />
+              }
               <line x1="20" y1="100" x2="245" y2="100" stroke="#94a3b8" stroke-width="1" />
               <line x1="20" y1="10" x2="20" y2="100" stroke="#94a3b8" stroke-width="1" />
 
               <!-- Y-axis labels -->
               <text x="2" y="13" font-size="7" fill="#64748b">100%</text>
               <text x="5" y="57" font-size="7" fill="#64748b">50%</text>
-              <text x="5" y="84" font-size="7" fill="#dc2626">20%</text>
+              @if (selectedBackupBatteryType() === 'lithium') {
+                <text x="5" y="84" font-size="7" fill="#dc2626">20%</text>
+              }
               <text x="8" y="102" font-size="7" fill="#64748b">0%</text>
 
               <!-- X-axis labels -->
@@ -517,32 +529,27 @@
               <text x="125" y="111" font-size="7" fill="#64748b">{{ (backupGraphMaxHours() / 2) | number:'1.1-1' }}h</text>
               <text x="230" y="111" font-size="7" fill="#64748b">{{ backupGraphMaxHours() }}h</text>
 
-              <!-- Tubular curve (100% -> 50% cutoff) -->
+              <!-- Selected Battery Discharge Curve -->
               <polyline
                 fill="none"
-                stroke="#0284c7"
+                [attr.stroke]="selectedBackupBatteryType() === 'lithium' ? '#ea580c' : '#0284c7'"
                 stroke-width="2.5"
                 stroke-linecap="round"
-                [attr.points]="tubularCurvePoints()" />
-
-              <!-- Lithium curve (100% -> 20% cutoff) -->
-              <polyline
-                fill="none"
-                stroke="#ea580c"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                [attr.points]="lithiumCurvePoints()" />
+                [attr.points]="selectedBackupCurvePoints()" />
             </svg>
 
             <div class="ps-graph-legend">
-              <div class="ps-legend-item">
-                <span class="ps-dot ps-dot-li"></span>
-                <span>Lithium (80% DoD): <strong>{{ lithiumBackupHours() | number:'1.1-1' }} hrs</strong></span>
-              </div>
-              <div class="ps-legend-item">
-                <span class="ps-dot ps-dot-tub"></span>
-                <span>Tubular (50% DoD): <strong>{{ tubularBackupHours() | number:'1.1-1' }} hrs</strong></span>
-              </div>
+              @if (selectedBackupBatteryType() === 'lithium') {
+                <div class="ps-legend-item">
+                  <span class="ps-dot ps-dot-li"></span>
+                  <span>Lithium (80% DoD): <strong>{{ selectedBackupHours() | number:'1.1-1' }} hrs</strong></span>
+                </div>
+              } @else {
+                <div class="ps-legend-item">
+                  <span class="ps-dot ps-dot-tub"></span>
+                  <span>Tubular (50% DoD): <strong>{{ selectedBackupHours() | number:'1.1-1' }} hrs</strong></span>
+                </div>
+              }
             </div>
           </div>
         </div>

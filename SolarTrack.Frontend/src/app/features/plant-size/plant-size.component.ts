@@ -1,9 +1,10 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 export type PlantType = 'Ongrid' | 'Offgrid' | 'Hybrid';
 export type PlantSizeTab = 'note' | 'specs';
+export type BatteryType = 'lithium' | 'tubular';
 
 export interface StandardSpecRow {
   kw: number;
@@ -53,6 +54,7 @@ export class PlantSizeComponent {
   // Popups for Standard Specs tab
   selectedMonthlySpec = signal<StandardSpecRow | null>(null);
   selectedBackupSpec = signal<StandardSpecRow | null>(null);
+  selectedBackupBatteryType = signal<BatteryType>('lithium');
   backupGraphLoadPct = signal<number>(50);
 
   // Odisha real-world rooftop AC metered yield (kWh / kWp / day) — accounts for heat derating, dust & monsoon (~3.42 avg)
@@ -178,71 +180,105 @@ export class PlantSizeComponent {
     this.monthlyGenerationData().reduce((sum, m) => sum + m.kwh, 0)
   );
 
-  // Backup time graph calculations for selected row
+  // Backup time graph calculations for selected row & battery type (uses current V & Ah inputs)
   backupLoadKw = computed(() => {
     const spec = this.selectedBackupSpec();
     if (!spec) return 0;
     return (spec.kw * this.backupGraphLoadPct()) / 100;
   });
 
-  lithiumBackupHours = computed(() => {
+  selectedBackupVoltage = computed(() => {
     const spec = this.selectedBackupSpec();
-    const load = this.backupLoadKw();
-    if (!spec || load <= 0) return 0;
-    const usableKwh = spec.lithiumKwh * 0.8 * 0.92;
-    return usableKwh / load;
+    if (!spec) return 0;
+    const v = this.selectedBackupBatteryType() === 'lithium' ? this.getSpecLiV(spec) : this.getSpecTubV(spec);
+    return Number(v) || 0;
   });
 
-  tubularBackupHours = computed(() => {
+  selectedBackupAh = computed(() => {
+    const spec = this.selectedBackupSpec();
+    if (!spec) return 0;
+    const ah = this.selectedBackupBatteryType() === 'lithium' ? this.getSpecLiAh(spec) : this.getSpecTubAh(spec);
+    return Number(ah) || 0;
+  });
+
+  selectedBackupKwh = computed(() => {
+    const spec = this.selectedBackupSpec();
+    if (!spec) return 0;
+    const v = this.selectedBackupVoltage();
+    const ah = this.selectedBackupAh();
+    if (v > 0 && ah > 0) {
+      return this.round2((v * ah) / 1000);
+    }
+    return this.selectedBackupBatteryType() === 'lithium' ? spec.lithiumKwh : spec.tubularKwh;
+  });
+
+  selectedBackupHours = computed(() => {
     const spec = this.selectedBackupSpec();
     const load = this.backupLoadKw();
     if (!spec || load <= 0) return 0;
-    const usableKwh = spec.tubularKwh * 0.5 * 0.92;
+    const dod = this.selectedBackupBatteryType() === 'lithium' ? 0.8 : 0.5;
+    const usableKwh = this.selectedBackupKwh() * dod * 0.92;
     return usableKwh / load;
   });
 
   // SVG polyline points for remaining battery % over time (X: 0..240, Y: 0..100)
   backupGraphMaxHours = computed(() => {
-    const maxH = Math.max(this.lithiumBackupHours(), this.tubularBackupHours(), 1);
-    return Math.ceil(maxH);
+    return Math.ceil(Math.max(this.selectedBackupHours(), 1));
   });
 
-  lithiumCurvePoints = computed(() => {
-    const h = this.lithiumBackupHours();
+  selectedBackupCurvePoints = computed(() => {
+    const h = this.selectedBackupHours();
     const maxH = this.backupGraphMaxHours();
-    if (h <= 0 || maxH <= 0) return '0,10 240,10';
+    if (h <= 0 || maxH <= 0) return '20,10 236,10';
     const xEnd = Math.min(240, (h / maxH) * 240);
-    // Remaining SoC drops linearly from 100% (y=10) to 20% (y=90)
-    return `20,10 ${(20 + xEnd * 0.9).toFixed(1)},82`;
-  });
-
-  tubularCurvePoints = computed(() => {
-    const h = this.tubularBackupHours();
-    const maxH = this.backupGraphMaxHours();
-    if (h <= 0 || maxH <= 0) return '0,10 240,10';
-    const xEnd = Math.min(240, (h / maxH) * 240);
-    // Remaining SoC drops linearly from 100% (y=10) to 50% (y=55)
-    return `20,10 ${(20 + xEnd * 0.9).toFixed(1)},55`;
+    // Lithium drops 100% (y=10) -> 20% (y=82); Tubular drops 100% (y=10) -> 50% (y=55)
+    const yEnd = this.selectedBackupBatteryType() === 'lithium' ? 82 : 55;
+    return `20,10 ${(20 + xEnd * 0.9).toFixed(1)},${yEnd}`;
   });
 
   plantType = signal<PlantType>('Ongrid');
   dailyUnits = signal<number>(10);
   backupUnits = signal<number>(5);
-  // Note tab: separate Voltage & Ah for Lithium and Tubular
-  lithiumVoltage = signal<number>(48);
-  lithiumBatteryAh = signal<number>(100);
-  tubularVoltage = signal<number>(48);
-  tubularBatteryAh = signal<number>(100);
+  // Note tab: separate Voltage & Ah for Lithium and Tubular (coupled via kWh)
+  lithiumVoltage = signal<number | null>(48);
+  lithiumAh = signal<number | null>(141.67);
+  tubularVoltage = signal<number | null>(48);
+  tubularAh = signal<number | null>(226.04);
   backupDays = signal<number>(1);
   isLoadModalOpen = signal<boolean>(false);
   copied = signal<boolean>(false);
 
-  readonly voltageOptions = [12, 24, 48, 72, 96, 120, 240];
-  readonly specVoltageOptions = [12, 24, 48, 72, 96, 120, 240, 384];
   readonly standardPanelWp = 550; // Standard Odisha DCR panel wattage (540-580 Wp)
 
   // Standard Specs tab: per-row Voltage & Ah overrides for Lithium and Tubular
-  specBatteryOverrides = signal<Record<number, { liV?: number; liAh?: number; tubV?: number; tubAh?: number }>>({});
+  specBatteryOverrides = signal<Record<number, { liV?: number | null; liAh?: number | null; tubV?: number | null; tubAh?: number | null }>>({});
+
+  constructor() {
+    // Keep Note tab Ah in sync when kWh (backupUnits / backupDays) changes
+    effect(() => {
+      const kwh = this.lithiumKwh();
+      const v = untracked(() => Number(this.lithiumVoltage()) || 0);
+      if (kwh <= 0) {
+        this.lithiumAh.set(0);
+      } else if (v > 0) {
+        this.lithiumAh.set(this.round2((kwh * 1000) / v));
+      }
+    });
+
+    effect(() => {
+      const kwh = this.tubularKwh();
+      const v = untracked(() => Number(this.tubularVoltage()) || 0);
+      if (kwh <= 0) {
+        this.tubularAh.set(0);
+      } else if (v > 0) {
+        this.tubularAh.set(this.round2((kwh * 1000) / v));
+      }
+    });
+  }
+
+  private round2(val: number): number {
+    return Math.round(val * 100) / 100;
+  }
 
   loadItems = signal<LoadItem[]>([
     { id: 'refrigerator', name: 'Refrigerator', capacityW: 250, quantity: 1, selected: false },
@@ -357,49 +393,64 @@ export class PlantSizeComponent {
     return bUnits > 0 ? bUnits * days * 2.17 : 0;
   });
 
-  lithiumAh = computed(() => {
-    const v = Number(this.lithiumVoltage()) || 0;
-    return v > 0 ? (this.lithiumKwh() * 1000) / v : 0;
-  });
+  onLithiumVoltageChange(val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    this.lithiumVoltage.set(parsed);
+    const v = parsed ?? 0;
+    const kwh = this.lithiumKwh();
+    if (v > 0 && kwh > 0) {
+      this.lithiumAh.set(this.round2((kwh * 1000) / v));
+    }
+  }
 
-  tubularAh = computed(() => {
+  onLithiumAhChange(val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    this.lithiumAh.set(parsed);
+    const ah = parsed ?? 0;
+    const kwh = this.lithiumKwh();
+    if (ah > 0 && kwh > 0) {
+      this.lithiumVoltage.set(this.round2((kwh * 1000) / ah));
+    }
+  }
+
+  onTubularVoltageChange(val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    this.tubularVoltage.set(parsed);
+    const v = parsed ?? 0;
+    const kwh = this.tubularKwh();
+    if (v > 0 && kwh > 0) {
+      this.tubularAh.set(this.round2((kwh * 1000) / v));
+    }
+  }
+
+  onTubularAhChange(val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    this.tubularAh.set(parsed);
+    const ah = parsed ?? 0;
+    const kwh = this.tubularKwh();
+    if (ah > 0 && kwh > 0) {
+      this.tubularVoltage.set(this.round2((kwh * 1000) / ah));
+    }
+  }
+
+  // Number of 12V Tubular batteries in series for entered DC bus voltage
+  tubularBatteryCount12V = computed(() => {
     const v = Number(this.tubularVoltage()) || 0;
-    return v > 0 ? (this.tubularKwh() * 1000) / v : 0;
+    return v > 0 ? Math.max(1, Math.round(v / 12)) : 0;
   });
 
-  // Number of 12V Tubular batteries in series for selected DC bus voltage
-  tubularBatteryCount12V = computed(() => Math.max(1, Math.round((Number(this.tubularVoltage()) || 12) / 12)));
-
-  // Battery counts based on user-entered Ah (default 100Ah)
-  lithiumBatteryCount = computed(() => {
-    const ah = Math.max(0, Number(this.lithiumBatteryAh()) || 0);
-    return ah > 0 && this.lithiumAh() > 0 ? Math.ceil(this.lithiumAh() / ah) : 0;
-  });
-
-  tubularParallelStrings = computed(() => {
-    const ah = Math.max(0, Number(this.tubularBatteryAh()) || 0);
-    return ah > 0 && this.tubularAh() > 0 ? Math.ceil(this.tubularAh() / ah) : 0;
-  });
-
-  tubularTotalBatteryCount = computed(() =>
-    this.tubularBatteryCount12V() * this.tubularParallelStrings()
-  );
-
-  // Actual installed battery bank capacity (kWh) & usable backup (kWh)
-  lithiumInstalledKwh = computed(() => {
-    const ah = Math.max(0, Number(this.lithiumBatteryAh()) || 0);
+  // Calculated bank kWh from current Volt & Ah inputs
+  lithiumCalculatedKwh = computed(() => {
     const v = Number(this.lithiumVoltage()) || 0;
-    return (this.lithiumBatteryCount() * v * ah) / 1000;
+    const ah = Number(this.lithiumAh()) || 0;
+    return (v * ah) / 1000;
   });
 
-  lithiumUsableKwh = computed(() => this.lithiumInstalledKwh() * 0.8 * 0.92);
-
-  tubularInstalledKwh = computed(() => {
-    const ah = Math.max(0, Number(this.tubularBatteryAh()) || 0);
-    return (this.tubularTotalBatteryCount() * 12 * ah) / 1000;
+  tubularCalculatedKwh = computed(() => {
+    const v = Number(this.tubularVoltage()) || 0;
+    const ah = Number(this.tubularAh()) || 0;
+    return (v * ah) / 1000;
   });
-
-  tubularUsableKwh = computed(() => this.tubularInstalledKwh() * 0.5 * 0.92);
 
   // Solar-to-Battery energy balance check (accounting for round-trip charging/inverter losses)
   // Lithium ~85% round-trip efficiency, Tubular ~78% round-trip efficiency
@@ -512,8 +563,9 @@ export class PlantSizeComponent {
     this.selectedMonthlySpec.set(null);
   }
 
-  openBackupModal(row: StandardSpecRow): void {
+  openBackupModal(row: StandardSpecRow, batteryType: BatteryType): void {
     this.backupGraphLoadPct.set(50);
+    this.selectedBackupBatteryType.set(batteryType);
     this.selectedBackupSpec.set(row);
   }
 
@@ -521,49 +573,72 @@ export class PlantSizeComponent {
     this.selectedBackupSpec.set(null);
   }
 
-  getSpecLiV(row: StandardSpecRow): number {
-    return this.specBatteryOverrides()[row.kw]?.liV ?? row.batteryVoltageNum;
+  getSpecLiV(row: StandardSpecRow): number | null {
+    const override = this.specBatteryOverrides()[row.kw];
+    return override && override.liV !== undefined ? override.liV : row.batteryVoltageNum;
   }
 
-  getSpecLiAh(row: StandardSpecRow): number {
-    return this.specBatteryOverrides()[row.kw]?.liAh ?? 100;
+  getSpecLiAh(row: StandardSpecRow): number | null {
+    const override = this.specBatteryOverrides()[row.kw];
+    return override && override.liAh !== undefined ? override.liAh : row.lithiumAh;
   }
 
-  getSpecLiTotalAh(row: StandardSpecRow): number {
-    const v = this.getSpecLiV(row);
-    return v > 0 ? Math.round((row.lithiumKwh * 1000) / v) : 0;
+  getSpecTubV(row: StandardSpecRow): number | null {
+    const override = this.specBatteryOverrides()[row.kw];
+    return override && override.tubV !== undefined ? override.tubV : row.batteryVoltageNum;
   }
 
-  getSpecLiNos(row: StandardSpecRow): number {
-    const ah = this.getSpecLiAh(row);
-    const totalAh = this.getSpecLiTotalAh(row);
-    return ah > 0 && totalAh > 0 ? Math.ceil(totalAh / ah) : 0;
-  }
-
-  getSpecTubV(row: StandardSpecRow): number {
-    return this.specBatteryOverrides()[row.kw]?.tubV ?? row.batteryVoltageNum;
-  }
-
-  getSpecTubAh(row: StandardSpecRow): number {
-    return this.specBatteryOverrides()[row.kw]?.tubAh ?? 100;
-  }
-
-  getSpecTubTotalAh(row: StandardSpecRow): number {
-    const v = this.getSpecTubV(row);
-    return v > 0 ? Math.round((row.tubularKwh * 1000) / v) : 0;
+  getSpecTubAh(row: StandardSpecRow): number | null {
+    const override = this.specBatteryOverrides()[row.kw];
+    return override && override.tubAh !== undefined ? override.tubAh : row.tubularAh;
   }
 
   getSpecTubNos(row: StandardSpecRow): number {
-    const v = this.getSpecTubV(row);
-    const ah = this.getSpecTubAh(row);
-    const totalAh = this.getSpecTubTotalAh(row);
-    if (ah <= 0 || totalAh <= 0) return 0;
-    const series = Math.max(1, Math.round(v / 12));
-    const parallel = Math.ceil(totalAh / ah);
-    return series * parallel;
+    const v = Number(this.getSpecTubV(row)) || 0;
+    return v > 0 ? Math.max(1, Math.round(v / 12)) : 0;
   }
 
-  updateSpecBattery(kw: number, patch: { liV?: number; liAh?: number; tubV?: number; tubAh?: number }): void {
+  updateSpecLiV(row: StandardSpecRow, val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    const v = parsed ?? 0;
+    const patch: { liV?: number | null; liAh?: number | null } = { liV: parsed };
+    if (v > 0 && row.lithiumKwh > 0) {
+      patch.liAh = this.round2((row.lithiumKwh * 1000) / v);
+    }
+    this.updateSpecBattery(row.kw, patch);
+  }
+
+  updateSpecLiAh(row: StandardSpecRow, val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    const ah = parsed ?? 0;
+    const patch: { liV?: number | null; liAh?: number | null } = { liAh: parsed };
+    if (ah > 0 && row.lithiumKwh > 0) {
+      patch.liV = this.round2((row.lithiumKwh * 1000) / ah);
+    }
+    this.updateSpecBattery(row.kw, patch);
+  }
+
+  updateSpecTubV(row: StandardSpecRow, val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    const v = parsed ?? 0;
+    const patch: { tubV?: number | null; tubAh?: number | null } = { tubV: parsed };
+    if (v > 0 && row.tubularKwh > 0) {
+      patch.tubAh = this.round2((row.tubularKwh * 1000) / v);
+    }
+    this.updateSpecBattery(row.kw, patch);
+  }
+
+  updateSpecTubAh(row: StandardSpecRow, val: number | string | null): void {
+    const parsed = val === '' || val === null ? null : Number(val);
+    const ah = parsed ?? 0;
+    const patch: { tubV?: number | null; tubAh?: number | null } = { tubAh: parsed };
+    if (ah > 0 && row.tubularKwh > 0) {
+      patch.tubV = this.round2((row.tubularKwh * 1000) / ah);
+    }
+    this.updateSpecBattery(row.kw, patch);
+  }
+
+  updateSpecBattery(kw: number, patch: { liV?: number | null; liAh?: number | null; tubV?: number | null; tubAh?: number | null }): void {
     this.specBatteryOverrides.update(map => ({
       ...map,
       [kw]: { ...map[kw], ...patch }
@@ -595,12 +670,14 @@ export class PlantSizeComponent {
     }
 
     if (this.showBattery()) {
-      const liAh = Number(this.lithiumBatteryAh()) || 100;
-      const tubAh = Number(this.tubularBatteryAh()) || 100;
+      const liV = Number(this.lithiumVoltage()) || 0;
+      const liAh = Number(this.lithiumAh()) || 0;
+      const tubV = Number(this.tubularVoltage()) || 0;
+      const tubAh = Number(this.tubularAh()) || 0;
       const days = Math.max(1, Number(this.backupDays()) || 1);
       lines.push(`3. Battery (${days} Day):`);
-      lines.push(`   - Lithium (${this.lithiumVoltage()}V, ${liAh}Ah): ${this.lithiumKwh().toFixed(2)} kWh / ${Math.round(this.lithiumAh())} Ah -> ${this.lithiumBatteryCount()} Nos. (Bank: ${this.lithiumInstalledKwh().toFixed(2)} kWh)`);
-      lines.push(`   - Tubular (${this.tubularVoltage()}V, ${tubAh}Ah): ${this.tubularKwh().toFixed(2)} kWh / ${Math.round(this.tubularAh())} Ah -> ${this.tubularTotalBatteryCount()} Nos. (12V ${tubAh}Ah, Bank: ${this.tubularInstalledKwh().toFixed(2)} kWh)`);
+      lines.push(`   - Lithium (${liV}V, ${liAh}Ah): ${this.lithiumKwh().toFixed(2)} kWh`);
+      lines.push(`   - Tubular (${tubV}V, ${tubAh}Ah): ${this.tubularKwh().toFixed(2)} kWh (${this.tubularBatteryCount12V()} Nos. 12V ${tubAh}Ah)`);
     }
 
     navigator.clipboard?.writeText(lines.join('\n')).then(() => {
