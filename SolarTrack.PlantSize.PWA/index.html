@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ea580c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Plant Size" />
+  <meta name="description" content="Offline Odisha Solar Plant Size Calculator" />
+  <title>Plant Size • SolarTrack</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-brand">
+        <img src="./icons/icon.svg" alt="" class="app-logo" width="28" height="28" />
+        <div>
+          <h1 class="app-title">Plant Size</h1>
+          <div class="app-subtitle">Odisha Solar • Offline App</div>
+        </div>
+      </div>
+      <div class="app-header-actions">
+        <span id="offlineBadge" class="offline-badge" hidden>Offline Ready</span>
+        <button id="installBtn" type="button" class="install-btn" hidden>Install App</button>
+      </div>
+    </header>
+
+    <main class="ps-note-page">
+      <!-- Top Tabs -->
+      <nav class="ps-tabs" aria-label="Plant Size Sections">
+        <button type="button" class="ps-tab-btn active" data-tab="note">Plant Size Note</button>
+        <button type="button" class="ps-tab-btn" data-tab="specs">Standard Specs (1–1000 kW)</button>
+        <button type="button" class="ps-tab-btn" data-tab="daily-units">Daily Unit Calculation</button>
+      </nav>
+
+      <!-- Tab 1: Plant Size Note -->
+      <section id="tab-note" class="ps-note-sheet"></section>
+
+      <!-- Tab 2: Standard Specs (1-1000 kW) -->
+      <section id="tab-specs" class="ps-note-sheet ps-specs-sheet" hidden></section>
+
+      <!-- Tab 3: Daily Unit Calculation -->
+      <section id="tab-daily-units" class="ps-note-sheet ps-specs-sheet" hidden></section>
+    </main>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modalRoot"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
