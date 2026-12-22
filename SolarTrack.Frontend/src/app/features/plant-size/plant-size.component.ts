@@ -269,8 +269,8 @@ export class PlantSizeComponent {
 
   readonly standardPanelWp = 550; // Standard Odisha DCR panel wattage (540-580 Wp)
 
-  // Standard Specs tab: per-row Voltage & Ah overrides for Lithium and Tubular
-  specBatteryOverrides = signal<Record<number, { liV?: number | null; liAh?: number | null; tubV?: number | null; tubAh?: number | null }>>({});
+  // Standard Specs tab: per-row Battery Type, Voltage & Ah overrides for Lithium and Tubular
+  specBatteryOverrides = signal<Record<number, { type?: BatteryType; liV?: number | null; liAh?: number | null; tubV?: number | null; tubAh?: number | null }>>({});
 
   constructor() {
     // Keep Note tab Ah in sync when kWh (backupUnits / backupDays) changes
@@ -657,7 +657,15 @@ export class PlantSizeComponent {
     this.updateSpecBattery(row.kw, patch);
   }
 
-  updateSpecBattery(kw: number, patch: { liV?: number | null; liAh?: number | null; tubV?: number | null; tubAh?: number | null }): void {
+  getSpecBatteryType(row: StandardSpecRow): BatteryType {
+    return this.specBatteryOverrides()[row.kw]?.type ?? 'lithium';
+  }
+
+  updateSpecBatteryType(row: StandardSpecRow, type: BatteryType): void {
+    this.updateSpecBattery(row.kw, { type });
+  }
+
+  updateSpecBattery(kw: number, patch: { type?: BatteryType; liV?: number | null; liAh?: number | null; tubV?: number | null; tubAh?: number | null }): void {
     this.specBatteryOverrides.update(map => ({
       ...map,
       [kw]: { ...map[kw], ...patch }
@@ -933,6 +941,17 @@ export class PlantSizeComponent {
   dailyCalcSelectedCount = computed(() =>
     this.dailyAppliances().filter(a => a.selected).length
   );
+
+  isDailyTableScrolled = signal<boolean>(false);
+
+  onDailyTableScroll(event: Event): void {
+    const el = event.target as HTMLElement | null;
+    if (!el) return;
+    const scrolled = el.scrollLeft > 4;
+    if (this.isDailyTableScrolled() !== scrolled) {
+      this.isDailyTableScrolled.set(scrolled);
+    }
+  }
 
   dailyCalcTotalConnectedW = computed(() =>
     this.dailyAppliances().reduce((sum, a) => {

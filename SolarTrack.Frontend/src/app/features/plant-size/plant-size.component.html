@@ -360,65 +360,79 @@
                     <div class="ps-cell-sub">Grid-Tied System</div>
                   } @else {
                     <div class="ps-spec-bat-line">
-                      <span class="ps-cell-sub">
-                        Lithium: <strong>{{ row.lithiumKwh }} kWh</strong> ({{ getSpecLiV(row) || 0 }}V × {{ getSpecLiAh(row) || 0 }}Ah)
-                      </span>
-                      <div class="ps-bat-inline-inputs">
-                        <input
-                          aria-label="Row Lithium Voltage"
-                          type="number"
-                          min="1"
-                          step="any"
-                          inputmode="decimal"
-                          class="form-control form-control-sm ps-mini-v"
-                          [ngModel]="getSpecLiV(row)"
-                          (ngModelChange)="updateSpecLiV(row, $event)" />
-                        <span class="ps-mini-unit">V</span>
-                        <input
-                          aria-label="Row Lithium Ah"
-                          type="number"
-                          min="1"
-                          step="any"
-                          inputmode="decimal"
-                          class="form-control form-control-sm ps-mini-ah"
-                          [ngModel]="getSpecLiAh(row)"
-                          (ngModelChange)="updateSpecLiAh(row, $event)" />
-                        <span class="ps-mini-unit">Ah</span>
-                        <button type="button" class="ps-cell-btn ps-cell-btn-bat" (click)="openBackupModal(row, 'lithium')">
-                          📈 Backup Graph
-                        </button>
+                      <div class="ps-bat-inline-inputs mb-1">
+                        <select
+                          aria-label="Row Battery Type"
+                          class="form-select form-select-sm ps-mini-select"
+                          [ngModel]="getSpecBatteryType(row)"
+                          (ngModelChange)="updateSpecBatteryType(row, $event)">
+                          <option value="lithium">Lithium (LiFePO4)</option>
+                          <option value="tubular">Tubular (Lead-Acid)</option>
+                        </select>
+                        @if (getSpecBatteryType(row) === 'lithium') {
+                          <span class="ps-cell-sub">
+                            <strong>{{ row.lithiumKwh }} kWh</strong> ({{ getSpecLiV(row) || 0 }}V × {{ getSpecLiAh(row) || 0 }}Ah)
+                          </span>
+                        } @else {
+                          <span class="ps-cell-sub">
+                            <strong>{{ row.tubularKwh }} kWh</strong> ({{ getSpecTubV(row) || 0 }}V × {{ getSpecTubAh(row) || 0 }}Ah → <strong>{{ getSpecTubNos(row) }} Nos.</strong> <small>12V</small>)
+                          </span>
+                        }
                       </div>
-                    </div>
 
-                    <div class="ps-spec-bat-line">
-                      <span class="ps-cell-sub">
-                        Tubular: <strong>{{ row.tubularKwh }} kWh</strong> ({{ getSpecTubV(row) || 0 }}V × {{ getSpecTubAh(row) || 0 }}Ah → <strong>{{ getSpecTubNos(row) }} Nos.</strong> <small>12V</small>)
-                      </span>
-                      <div class="ps-bat-inline-inputs">
-                        <input
-                          aria-label="Row Tubular Voltage"
-                          type="number"
-                          min="1"
-                          step="any"
-                          inputmode="decimal"
-                          class="form-control form-control-sm ps-mini-v"
-                          [ngModel]="getSpecTubV(row)"
-                          (ngModelChange)="updateSpecTubV(row, $event)" />
-                        <span class="ps-mini-unit">V</span>
-                        <input
-                          aria-label="Row Tubular Ah"
-                          type="number"
-                          min="1"
-                          step="any"
-                          inputmode="decimal"
-                          class="form-control form-control-sm ps-mini-ah"
-                          [ngModel]="getSpecTubAh(row)"
-                          (ngModelChange)="updateSpecTubAh(row, $event)" />
-                        <span class="ps-mini-unit">Ah</span>
-                        <button type="button" class="ps-cell-btn ps-cell-btn-bat" (click)="openBackupModal(row, 'tubular')">
-                          📈 Backup Graph
-                        </button>
-                      </div>
+                      @if (getSpecBatteryType(row) === 'lithium') {
+                        <div class="ps-bat-inline-inputs">
+                          <input
+                            aria-label="Row Lithium Voltage"
+                            type="number"
+                            min="1"
+                            step="any"
+                            inputmode="decimal"
+                            class="form-control form-control-sm ps-mini-v"
+                            [ngModel]="getSpecLiV(row)"
+                            (ngModelChange)="updateSpecLiV(row, $event)" />
+                          <span class="ps-mini-unit">V</span>
+                          <input
+                            aria-label="Row Lithium Ah"
+                            type="number"
+                            min="1"
+                            step="any"
+                            inputmode="decimal"
+                            class="form-control form-control-sm ps-mini-ah"
+                            [ngModel]="getSpecLiAh(row)"
+                            (ngModelChange)="updateSpecLiAh(row, $event)" />
+                          <span class="ps-mini-unit">Ah</span>
+                          <button type="button" class="ps-cell-btn ps-cell-btn-bat" (click)="openBackupModal(row, 'lithium')">
+                            📈 Backup Graph
+                          </button>
+                        </div>
+                      } @else {
+                        <div class="ps-bat-inline-inputs">
+                          <input
+                            aria-label="Row Tubular Voltage"
+                            type="number"
+                            min="1"
+                            step="any"
+                            inputmode="decimal"
+                            class="form-control form-control-sm ps-mini-v"
+                            [ngModel]="getSpecTubV(row)"
+                            (ngModelChange)="updateSpecTubV(row, $event)" />
+                          <span class="ps-mini-unit">V</span>
+                          <input
+                            aria-label="Row Tubular Ah"
+                            type="number"
+                            min="1"
+                            step="any"
+                            inputmode="decimal"
+                            class="form-control form-control-sm ps-mini-ah"
+                            [ngModel]="getSpecTubAh(row)"
+                            (ngModelChange)="updateSpecTubAh(row, $event)" />
+                          <span class="ps-mini-unit">Ah</span>
+                          <button type="button" class="ps-cell-btn ps-cell-btn-bat" (click)="openBackupModal(row, 'tubular')">
+                            📈 Backup Graph
+                          </button>
+                        </div>
+                      }
                     </div>
                   }
                 </td>
@@ -490,7 +504,10 @@
       </div>
 
       <!-- Appliance Checklist Table -->
-      <div class="table-responsive ps-specs-table-wrap">
+      <div
+        class="table-responsive ps-specs-table-wrap"
+        [class.is-scrolled-x]="isDailyTableScrolled()"
+        (scroll)="onDailyTableScroll($event)">
         <table class="table table-hover align-middle mb-0 ps-daily-table">
           <thead>
             <tr>
@@ -499,7 +516,6 @@
               <th class="text-end">Watts (W)</th>
               <th class="text-end">Qty</th>
               <th class="text-end">Hrs/Day</th>
-              <th class="text-end">Duty / Eff</th>
               <th class="text-end">Daily Units</th>
             </tr>
           </thead>
@@ -561,18 +577,6 @@
                     class="form-control form-control-sm ps-daily-num ps-daily-num-sm"
                     [ngModel]="item.hoursPerDay"
                     (ngModelChange)="updateDailyApplianceField(item.id, 'hoursPerDay', $event)" />
-                </td>
-                <td class="text-end">
-                  <input
-                    [attr.aria-label]="item.name + ' duty factor'"
-                    type="number"
-                    min="0.1"
-                    max="1"
-                    step="0.05"
-                    inputmode="decimal"
-                    class="form-control form-control-sm ps-daily-num ps-daily-num-sm"
-                    [ngModel]="item.dutyFactor"
-                    (ngModelChange)="updateDailyApplianceField(item.id, 'dutyFactor', $event)" />
                 </td>
                 <td class="text-end">
                   <strong [class.text-muted]="!item.selected">
