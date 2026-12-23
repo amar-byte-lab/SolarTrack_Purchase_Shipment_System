@@ -1379,6 +1379,9 @@ export class DocumentComponent implements OnInit {
         acdbSpdRating: '',
         acdbMcbDetails: '',
         earthResistance: '',
+        dcEarthing: '',
+        acEarthing: '',
+        laEarthing: '',
         earthWireSize: '',
         twoEarthingPoints: 'YES',
         lighteningArrester: 'YES',
@@ -1498,6 +1501,9 @@ export class DocumentComponent implements OnInit {
 
     // Earthing
     const earthRes = specs.earthResistance ? `${specs.earthResistance} OHM` : '';
+    const dcEarth = specs.dcEarthing ? String(specs.dcEarthing) : '';
+    const acEarth = specs.acEarthing ? String(specs.acEarthing) : '';
+    const laEarth = specs.laEarthing ? String(specs.laEarthing) : '';
     const earthWire = specs.earthWireSize ? `${specs.earthWireSize} SQ MM Aluminum` : '';
     const laType = (specs.laSizeType || '').trim();
 
@@ -1551,6 +1557,9 @@ export class DocumentComponent implements OnInit {
       acdbSpdRating: specs.acdbSpdRating || '',
       acdbMcbDetails: acdbMcb,
       earthResistance: earthRes,
+      dcEarthing: dcEarth,
+      acEarthing: acEarth,
+      laEarthing: laEarth,
       earthWireSize: earthWire,
       twoEarthingPoints: 'YES',
       lighteningArrester: 'YES',
@@ -2482,7 +2491,9 @@ export class DocumentComponent implements OnInit {
         d.acdbMcbDetails = getText('f4PrevAcdbMcb', d.acdbMcbDetails);
 
         // Section H
-        d.earthResistance = getText('f4PrevEarthRes', d.earthResistance);
+        d.dcEarthing = getText('f4PrevDcEarth', d.dcEarthing);
+        d.acEarthing = getText('f4PrevAcEarth', d.acEarthing);
+        d.laEarthing = getText('f4PrevLaEarth', d.laEarthing);
         d.earthWireSize = getText('f4PrevEarthWire', d.earthWireSize);
         d.twoEarthingPoints = getText('f4PrevTwoPoints', d.twoEarthingPoints);
         d.lighteningArrester = getText('f4PrevLa', d.lighteningArrester);
@@ -2677,7 +2688,10 @@ export class DocumentComponent implements OnInit {
 
       // Section H
       curY += drawSectionHeader(curY, 'H. Details of Earthing:');
-      curY += drawTableRow(curY, '1', 'Earth resistance (in ohms)', d.earthResistance);
+      const f4EarthText = (d.dcEarthing || d.acEarthing || d.laEarthing)
+        ? `(i) ${d.dcEarthing || '____'}   (ii) ${d.acEarthing || '____'}   (iii) ${d.laEarthing || '____'}`
+        : d.earthResistance;
+      curY += drawTableRow(curY, '1', 'Earth resistance (in ohms) (i) D.C Earthing (ii) A.C Earthing (iii) L.A Earthing', f4EarthText);
       curY += drawTableRow(curY, '2', 'Size of the Earth wire / flat*(Copper/Al)', d.earthWireSize);
       curY += drawTableRow(curY, '3', 'Two separate earthing points', d.twoEarthingPoints);
       curY += drawTableRow(curY, '4', 'Lightening Arrester', d.lighteningArrester);

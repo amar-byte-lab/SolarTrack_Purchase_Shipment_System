@@ -1290,8 +1290,10 @@
                   </tr>
                   <tr>
                     <td style="text-align: center; border: 1px solid #000; padding: 4px 6px;">1</td>
-                    <td style="border: 1px solid #000; padding: 4px 6px;">Earth resistance (in ohms)</td>
-                    <td class="f1-editable" contenteditable="true" id="f4PrevEarthRes" spellcheck="false" style="border: 1px solid #000; padding: 4px 6px;">{{ form4Data().earthResistance }}</td>
+                    <td style="border: 1px solid #000; padding: 4px 6px;">Earth resistance (in ohms) (i) D.C Earthing (ii) A.C Earthing (iii) L.A Earthing</td>
+                    <td style="border: 1px solid #000; padding: 4px 6px;">
+                      <div>(i) <span class="f1-editable px-1 rounded" contenteditable="true" id="f4PrevDcEarth" spellcheck="false">{{ form4Data().dcEarthing }}</span> &nbsp; (ii) <span class="f1-editable px-1 rounded" contenteditable="true" id="f4PrevAcEarth" spellcheck="false">{{ form4Data().acEarthing }}</span> &nbsp; (iii) <span class="f1-editable px-1 rounded" contenteditable="true" id="f4PrevLaEarth" spellcheck="false">{{ form4Data().laEarthing }}</span></div>
+                    </td>
                   </tr>
                   <tr>
                     <td style="text-align: center; border: 1px solid #000; padding: 4px 6px;">2</td>

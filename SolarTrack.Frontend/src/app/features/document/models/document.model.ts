@@ -226,6 +226,9 @@ export interface Form4Data {
 
   // H. Details of Earthing:
   earthResistance: string;
+  dcEarthing: string;
+  acEarthing: string;
+  laEarthing: string;
   earthWireSize: string;
   twoEarthingPoints: string;
   lighteningArrester: string;
