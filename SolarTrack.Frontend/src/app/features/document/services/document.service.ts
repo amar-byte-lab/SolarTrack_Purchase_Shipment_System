@@ -135,7 +135,7 @@ export class DocumentService {
       acdbMcbDetails: specs.acdbMcbDetails ?? 32,
       acdbSerialNo: specs.acdbSerialNo || '',
 
-      // 5. Cables & Earthing (Defaults: Earth res 3, Wire size 16, DC earth 1.7, AC earth 2.3, LA COPPER BOUNDED, DC cable size 4)
+      // 5. Cables & Earthing (Defaults: Earth res 3, Wire size 16, DC earth 1.7, AC earth 2.3, LA earth 2.9, LA COPPER BOUNDED, DC cable size 4)
       dcCableMake: specs.dcCableMake || '',
       dcCableSizeType: specs.dcCableSizeType ?? 4,
       acCableMake: specs.acCableMake || '',
@@ -143,6 +143,7 @@ export class DocumentService {
       earthResistance: specs.earthResistance ?? 3,
       dcEarthing: specs.dcEarthing ?? 1.7,
       acEarthing: specs.acEarthing ?? 2.3,
+      laEarthing: specs.laEarthing ?? 2.9,
       earthWireSize: specs.earthWireSize ?? 16,
       laSizeType: specs.laSizeType || 'COPPER BOUNDED'
     };

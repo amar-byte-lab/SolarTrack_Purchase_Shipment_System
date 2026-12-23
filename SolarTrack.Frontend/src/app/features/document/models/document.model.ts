@@ -50,6 +50,7 @@ export interface TechnicalProductSpecs {
   earthResistance?: number;
   dcEarthing?: number;
   acEarthing?: number;
+  laEarthing?: number;
   earthWireSize?: number;
   laSizeType?: string;
 }
@@ -127,6 +128,7 @@ export interface Form3Data {
   // F. Earthing Verification
   dcEarthing: string;
   acEarthing: string;
+  laEarthing: string;
   earthingPermissibleText: string;
 
   // G. Details of protective system available
@@ -319,6 +321,7 @@ export interface Form6Data {
   // F. Earthing Verification
   dcEarthing: string;
   acEarthing: string;
+  laEarthing: string;
   earthingPermissibleText: string;
 
   // G. Details of protective system available

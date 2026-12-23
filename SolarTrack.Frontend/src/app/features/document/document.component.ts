@@ -1142,6 +1142,7 @@ export class DocumentComponent implements OnInit {
         moduleTotalCapacity: '',
         dcEarthing: '',
         acEarthing: '',
+        laEarthing: '',
         earthingPermissibleText: 'Within permissible limit or Not (Values should be certified by TPNODL official)',
         protectiveSystemDetails: 'AC & DC DB: Yes/No\nManual Switch at Solar Side: Yes/No\nlightening arrestor: Yes/No\nSPDs: Yes/No\nRelay operated automatic switch at net- meter side: Yes/ No',
         protectionBackFeeding: '',
@@ -1255,6 +1256,7 @@ export class DocumentComponent implements OnInit {
     // Earthing
     const dcEarth = specs.dcEarthing ? `${specs.dcEarthing} in Ohm` : '';
     const acEarth = specs.acEarthing ? `${specs.acEarthing} in Ohm` : '';
+    const laEarth = specs.laEarthing ? `${specs.laEarthing} in Ohm` : '';
 
     return {
       discomFullName,
@@ -1298,6 +1300,7 @@ export class DocumentComponent implements OnInit {
 
       dcEarthing: dcEarth,
       acEarthing: acEarth,
+      laEarthing: laEarth,
       earthingPermissibleText: `Within permissible limit or Not (Values should be certified by ${discomName} official)`,
 
       protectiveSystemDetails: 'AC & DC DB: Yes/No\nManual Switch at Solar Side: Yes/No\nlightening arrestor: Yes/No\nSPDs: Yes/No\nRelay operated automatic switch at net- meter side: Yes/ No',
@@ -1622,6 +1625,7 @@ export class DocumentComponent implements OnInit {
         moduleInstallDate: '',
         dcEarthing: '',
         acEarthing: '',
+        laEarthing: '',
         earthingPermissibleText: 'Within permissible limit or Not (Values should be certified by contractor with HV Supervisory license)',
         protectiveSystemDetails: '(i) AC & DC DB: Yes/No\n(ii) Manual Switch at Solar Side: Yes/No\n(iii) Relay operated automatic switch at net-meter side: Yes/ No',
         protectiveSystemObs: '(i) Yes / No\n(ii) Yes / No\n(iii) Yes / No',
@@ -1746,6 +1750,7 @@ export class DocumentComponent implements OnInit {
     // Earthing
     const dcEarth = specs.dcEarthing ? String(specs.dcEarthing) : '';
     const acEarth = specs.acEarthing ? String(specs.acEarthing) : '';
+    const laEarth = specs.laEarthing ? String(specs.laEarthing) : '';
 
     return {
       discomName: discomFullName,
@@ -1781,6 +1786,7 @@ export class DocumentComponent implements OnInit {
       moduleInstallDate: installDate,
       dcEarthing: dcEarth,
       acEarthing: acEarth,
+      laEarthing: laEarth,
       earthingPermissibleText: 'Within permissible limit or Not (Values should be certified by contractor with HV Supervisory license)',
       protectiveSystemDetails: '(i) AC & DC DB: Yes/No\n(ii) Manual Switch at Solar Side: Yes/No\n(iii) Relay operated automatic switch at net-meter side: Yes/ No',
       protectiveSystemObs: '(i) Yes / No\n(ii) Yes / No\n(iii) Yes / No',
@@ -2074,6 +2080,7 @@ export class DocumentComponent implements OnInit {
         // Section F
         d.dcEarthing = getText('f3PrevDcEarth', d.dcEarthing);
         d.acEarthing = getText('f3PrevAcEarth', d.acEarthing);
+        d.laEarthing = getText('f3PrevLaEarth', d.laEarthing);
         d.earthingPermissibleText = getText('f3PrevEarthPermissible', d.earthingPermissibleText);
 
         // Section G
@@ -2265,8 +2272,8 @@ export class DocumentComponent implements OnInit {
       curY += drawTableRow(curY, '6', 'Total capacity of PV array', d.moduleTotalCapacity);
 
       // Section F
-      const fObsText = `${d.dcEarthing}\n${d.acEarthing}\n${d.earthingPermissibleText}`;
-      curY += drawTableRow(curY, 'F', 'Earthing Verification (i)D.C Earthing (ii)A.C Earthing', fObsText, { isBold: false });
+      const fObsText = [d.dcEarthing, d.acEarthing, d.laEarthing, d.earthingPermissibleText].filter(Boolean).join('\n');
+      curY += drawTableRow(curY, 'F', 'Earthing Verification (i)D.C Earthing (ii)A.C Earthing (iii)L.A Earthing', fObsText, { isBold: false });
 
       // Section G
       curY += drawTableRow(curY, 'G', 'Details of protective system available', d.protectiveSystemDetails);
@@ -2887,6 +2894,7 @@ export class DocumentComponent implements OnInit {
         // Section F
         d.dcEarthing = getText('f6PrevDcEarth', d.dcEarthing);
         d.acEarthing = getText('f6PrevAcEarth', d.acEarthing);
+        d.laEarthing = getText('f6PrevLaEarth', d.laEarthing);
         d.earthingPermissibleText = getText('f6PrevEarthPermissible', d.earthingPermissibleText);
 
         // Section G
@@ -3081,10 +3089,10 @@ export class DocumentComponent implements OnInit {
 
       // Section F
       const fObsText = [
-        (d.dcEarthing || d.acEarthing) ? `(i) ${d.dcEarthing || '____'}   (ii) ${d.acEarthing || '____'}` : '',
+        (d.dcEarthing || d.acEarthing || d.laEarthing) ? `(i) ${d.dcEarthing || '____'}   (ii) ${d.acEarthing || '____'}   (iii) ${d.laEarthing || '____'}` : '',
         d.earthingPermissibleText
       ].filter(Boolean).join('\n');
-      curY += drawTableRow(curY, 'F', 'Earthing Verification (i) D.C Earthing (ii) A.C Earthing', fObsText);
+      curY += drawTableRow(curY, 'F', 'Earthing Verification (i) D.C Earthing (ii) A.C Earthing (iii) L.A Earthing', fObsText);
 
       // Section G
       curY += drawTableRow(curY, 'G', d.protectiveSystemDetails || '(i) AC & DC DB: Yes/No\n(ii) Manual Switch at Solar Side: Yes/No\n(iii) Relay operated automatic switch at net-meter side: Yes/ No', d.protectiveSystemObs || '(i) Yes / No\n(ii) Yes / No\n(iii) Yes / No');
