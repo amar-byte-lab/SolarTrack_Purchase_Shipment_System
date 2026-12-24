@@ -125,6 +125,7 @@
                         <div><strong>Sub Division:</strong> <span [class.diff-highlight]="item.Diffs.SubDivision">{{ item.ExcelData.SubDivision || '—' }}</span></div>
                         <div><strong>Division:</strong> <span [class.diff-highlight]="item.Diffs.DivisionName">{{ item.ExcelData.DivisionName || '—' }}</span></div>
                         <div><strong>Circle:</strong> <span [class.diff-highlight]="item.Diffs.CircleName">{{ item.ExcelData.CircleName || '—' }}</span></div>
+                        <div><strong>Discom:</strong> <span [class.diff-highlight]="item.Diffs.DiscomShortName">{{ item.ExcelData.DiscomShortName ? (item.ExcelData.DiscomShortName + (item.ExcelData.DiscomFullName ? ' — ' + item.ExcelData.DiscomFullName : '')) : '—' }}</span></div>
                         <div><strong>Mobile Number:</strong> <span [class.diff-highlight]="item.Diffs.MobileNumber">{{ item.ExcelData.MobileNumber || '—' }}</span></div>
                         <div><strong>Submitted On (Login Date):</strong> <span [class.diff-highlight]="item.Diffs.LoginDate">{{ fmtDateExcel(item.ExcelData.LoginDate) }}</span></div>
                         <div><strong>District:</strong> <span [class.diff-highlight]="item.Diffs.District">{{ item.ExcelData.District || '—' }}</span></div>
@@ -162,6 +163,7 @@
                         <div><strong>Sub Division:</strong> {{ item.GridData.SubDivision || '—' }}</div>
                         <div><strong>Division:</strong> {{ item.GridData.DivisionName || '—' }}</div>
                         <div><strong>Circle:</strong> {{ item.GridData.CircleName || '—' }}</div>
+                        <div><strong>Discom:</strong> {{ item.GridData.DiscomShortName ? (item.GridData.DiscomShortName + (item.GridData.DiscomFullName ? ' — ' + item.GridData.DiscomFullName : '')) : '—' }}</div>
                         <div><strong>Mobile Number:</strong> {{ item.GridData.MobileNumber || '—' }}</div>
                         <div><strong>Login Date:</strong> {{ fmtDateExcel(item.GridData.LoginDate) }}</div>
                         <div><strong>District:</strong> {{ item.GridData.District || '—' }}</div>

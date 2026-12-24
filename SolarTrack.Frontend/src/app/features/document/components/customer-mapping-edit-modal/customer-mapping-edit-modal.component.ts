@@ -13,6 +13,8 @@ export interface CustomerMappingEditModel {
   SubDivision?: string;
   DivisionName?: string;
   CircleName?: string;
+  DiscomShortName?: string;
+  DiscomFullName?: string;
   MobileNumber?: string;
   Address?: string;
   PinCode?: string;
@@ -49,6 +51,8 @@ export class CustomerMappingEditModalComponent implements OnChanges {
     SubDivision: '',
     DivisionName: '',
     CircleName: '',
+    DiscomShortName: '',
+    DiscomFullName: '',
     MobileNumber: '',
     Address: '',
     PinCode: '',
@@ -74,6 +78,8 @@ export class CustomerMappingEditModalComponent implements OnChanges {
       SubDivision: this.customer.SubDivision || '',
       DivisionName: this.customer.DivisionName || '',
       CircleName: this.customer.CircleName || '',
+      DiscomShortName: this.customer.DiscomShortName || '',
+      DiscomFullName: this.customer.DiscomFullName || '',
       MobileNumber: this.customer.MobileNumber || '',
       Address: (this.customer.Address || '').toUpperCase(),
       PinCode: this.customer.PinCode || this.customer.Pin || '',

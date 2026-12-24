@@ -14,6 +14,7 @@
         <th *ngIf="!hideConsumerAndApplNo">Consumer No</th>
         <th *ngIf="!hideConsumerAndApplNo">Appl. Number</th>
         <th>Sub Div / Div</th>
+        <th>Discom</th>
         <th style="min-width: 260px;">Address</th>
         <th style="width: 80px;" class="text-nowrap">Pin</th>
         <th style="width: 115px;" class="text-nowrap">District</th>
@@ -53,6 +54,12 @@
         <!-- Sub Div / Div -->
         <td class="text-truncate" style="max-width: 150px;" [title]="formatDiscom(c.SubDivision, c.DivisionName, c.CircleName)">
           {{ formatDiscom(c.SubDivision, c.DivisionName, c.CircleName) }}
+        </td>
+
+        <!-- Discom -->
+        <td class="text-nowrap" [title]="c.DiscomFullName || c.DiscomShortName || ''">
+          <span class="badge bg-light text-dark border font-monospace" *ngIf="c.DiscomShortName">{{ c.DiscomShortName }}</span>
+          <span *ngIf="!c.DiscomShortName" class="text-muted">—</span>
         </td>
 
         <!-- Address -->

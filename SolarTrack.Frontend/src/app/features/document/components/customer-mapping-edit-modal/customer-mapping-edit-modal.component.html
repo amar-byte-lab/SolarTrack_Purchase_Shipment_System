@@ -195,6 +195,28 @@
                   name="custDiv" 
                   placeholder="DIVISION">
               </div>
+
+              <!-- Discom Short Name -->
+              <div class="col-md-4 col-6">
+                <label class="form-label fs-8 text-secondary mb-1">Discom Short Name</label>
+                <input 
+                  type="text" 
+                  class="form-control form-control-sm fs-8 text-uppercase font-monospace" 
+                  [(ngModel)]="form.DiscomShortName" 
+                  name="custDiscomShort" 
+                  placeholder="e.g. TPCODL">
+              </div>
+
+              <!-- Discom Full Name -->
+              <div class="col-md-8 col-12">
+                <label class="form-label fs-8 text-secondary mb-1">Discom Full Name</label>
+                <input 
+                  type="text" 
+                  class="form-control form-control-sm fs-8 text-uppercase" 
+                  [(ngModel)]="form.DiscomFullName" 
+                  name="custDiscomFull" 
+                  placeholder="e.g. TP CENTRAL ODISHA DISTRIBUTION LIMITED">
+              </div>
             </div>
           </div>
 

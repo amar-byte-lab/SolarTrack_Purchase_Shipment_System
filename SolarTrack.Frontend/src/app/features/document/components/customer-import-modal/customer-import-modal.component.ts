@@ -468,7 +468,8 @@ export class CustomerImportModalComponent {
           const subDivDiff = norm(gridMatch.SubDivision) !== norm(rawSubDivision) && Boolean(rawSubDivision);
           const divDiff = norm(gridMatch.DivisionName) !== norm(rawDivision) && Boolean(rawDivision);
           const circleDiff = norm(gridMatch.CircleName) !== norm(rawCircle) && Boolean(rawCircle);
-          const discomDiff = norm(gridMatch.DiscomShortName) !== norm(rawDiscomShort) && Boolean(rawDiscomShort);
+          const discomDiff = (norm(gridMatch.DiscomShortName) !== norm(rawDiscomShort) && Boolean(rawDiscomShort)) ||
+                             (norm(gridMatch.DiscomFullName) !== norm(resolvedDiscomFull) && Boolean(resolvedDiscomFull));
           const appNoDiff = norm(gridMatch.ApplicationNumber) !== norm(rawApplicationNo) && Boolean(rawApplicationNo);
           const excelStatusDiff = norm(gridMatch.ExcelStatus) !== norm(rawExcelStatus) && Boolean(rawExcelStatus);
           
