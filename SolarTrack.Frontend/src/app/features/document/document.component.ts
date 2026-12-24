@@ -1006,17 +1006,8 @@ export class DocumentComponent implements OnInit {
       };
     }
 
-    // DISCOM determination based on District
-    const dist = (specs.district || cust.District || '').toUpperCase().trim();
-    let discomName = 'TPNODL';
-    const tpwodlDists = ['SAMBALPUR', 'BARGARH', 'JHARSUGUDA', 'DEOGARH', 'SUNDARGARH', 'BOLANGIR', 'SONEPUR', 'KALAHANDI', 'NUAPADA', 'KORAPUT', 'NABARANGPUR', 'MALKANGIRI', 'RAYAGADA'];
-    const tpsodlDists = ['GANJAM', 'GAJAPATI', 'KANDHAMAL', 'BOUDH'];
-    const tpcodlDists = ['CUTTACK', 'PURI', 'KHURDA', 'KHORDHA', 'NAYAGARH', 'KENDRAPARA', 'JAGATSINGHPUR', 'JAJPUR', 'DHENKANAL', 'ANGUL'];
-
-    if (tpwodlDists.some(d => dist.includes(d))) discomName = 'TPWODL';
-    else if (tpsodlDists.some(d => dist.includes(d))) discomName = 'TPSODL';
-    else if (tpcodlDists.some(d => dist.includes(d))) discomName = 'TPCODL';
-    else discomName = 'TPNODL';
+    // DISCOM determination based on Circle, Division, Sub-Division, District or Specs
+    const discomName = this.getDiscomInfo(cust, specs).short;
 
     const discomOffice = `The Designated Officer ${discomName}`;
 
@@ -1420,17 +1411,8 @@ export class DocumentComponent implements OnInit {
       };
     }
 
-    // DISCOM determination
-    const dist = (specs.district || cust.District || '').toUpperCase().trim();
-    let discomName = 'TPNODL';
-    const tpwodlDists = ['SAMBALPUR', 'BARGARH', 'JHARSUGUDA', 'DEOGARH', 'SUNDARGARH', 'BOLANGIR', 'SONEPUR', 'KALAHANDI', 'NUAPADA', 'KORAPUT', 'NABARANGPUR', 'MALKANGIRI', 'RAYAGADA'];
-    const tpsodlDists = ['GANJAM', 'GAJAPATI', 'KANDHAMAL', 'BOUDH'];
-    const tpcodlDists = ['CUTTACK', 'PURI', 'KHURDA', 'KHORDHA', 'NAYAGARH', 'KENDRAPARA', 'JAGATSINGHPUR', 'JAJPUR', 'DHENKANAL', 'ANGUL'];
-
-    if (tpwodlDists.some(d => dist.includes(d))) discomName = 'TPWODL';
-    else if (tpsodlDists.some(d => dist.includes(d))) discomName = 'TPSODL';
-    else if (tpcodlDists.some(d => dist.includes(d))) discomName = 'TPCODL';
-    else discomName = 'TPNODL';
+    // DISCOM determination based on Circle, Division, Sub-Division, District or Specs
+    const discomName = this.getDiscomInfo(cust, specs).short;
 
     const distPart = (specs.district || cust.District || '').trim();
     const div = cust.DivisionName || (distPart ? `CED ${distPart.toUpperCase()}` : '');
@@ -1684,24 +1666,10 @@ export class DocumentComponent implements OnInit {
       };
     }
 
-    // DISCOM determination
-    const dist = (specs.district || cust.District || '').toUpperCase().trim();
-    let discomShort = 'TPNODL';
-    let discomFullName = 'TP NORTHERN ODISHA DISTRIBUTION LIMITED';
-    const tpwodlDists = ['SAMBALPUR', 'BARGARH', 'JHARSUGUDA', 'DEOGARH', 'SUNDARGARH', 'BOLANGIR', 'SONEPUR', 'KALAHANDI', 'NUAPADA', 'KORAPUT', 'NABARANGPUR', 'MALKANGIRI', 'RAYAGADA'];
-    const tpsodlDists = ['GANJAM', 'GAJAPATI', 'KANDHAMAL', 'BOUDH'];
-    const tpcodlDists = ['CUTTACK', 'PURI', 'KHURDA', 'KHORDHA', 'NAYAGARH', 'KENDRAPARA', 'JAGATSINGHPUR', 'JAJPUR', 'DHENKANAL', 'ANGUL'];
-
-    if (tpwodlDists.some(d => dist.includes(d))) {
-      discomShort = 'TPWODL';
-      discomFullName = 'TP WESTERN ODISHA DISTRIBUTION LIMITED';
-    } else if (tpsodlDists.some(d => dist.includes(d))) {
-      discomShort = 'TPSODL';
-      discomFullName = 'TP SOUTHERN ODISHA DISTRIBUTION LIMITED';
-    } else if (tpcodlDists.some(d => dist.includes(d))) {
-      discomShort = 'TPCODL';
-      discomFullName = 'TP CENTRAL ODISHA DISTRIBUTION LIMITED';
-    }
+    // DISCOM determination based on Circle, Division, Sub-Division, District or Specs
+    const discom = this.getDiscomInfo(cust, specs);
+    const discomShort = discom.short;
+    const discomFullName = discom.full;
 
     const distPart = (specs.district || cust.District || '').trim();
     const div = cust.DivisionName || (distPart ? `CED ${distPart.toUpperCase()} Division` : '');
