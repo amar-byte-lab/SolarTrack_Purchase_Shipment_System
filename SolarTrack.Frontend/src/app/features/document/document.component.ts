@@ -1462,9 +1462,7 @@ export class DocumentComponent implements OnInit {
     const installDate = specs.dateOfInstallation 
       ? this.formatDateToDisplay(specs.dateOfInstallation) 
       : (cust.InstallationDate ? this.formatDateToDisplay(cust.InstallationDate) : '');
-    const commissionDate = specs.dateOfCommission 
-      ? this.formatDateToDisplay(specs.dateOfCommission) 
-      : (cust.CommissioningDate ? this.formatDateToDisplay(cust.CommissioningDate) : '');
+    const commissionDate = installDate;
 
     // Modules
     const cap = cust.ProposedCapacity || specs.inverterCapacity || '';
@@ -1472,7 +1470,7 @@ export class DocumentComponent implements OnInit {
     const modMake = (specs.moduleMake || '').trim();
     const modModel = (specs.moduleTypeModel || '').trim();
     const modCount = specs.moduleCount ? `${specs.moduleCount} Nos` : '';
-    const modCapEach = specs.moduleCapacityEach ? `${specs.moduleCapacityEach} Wp` : '';
+    const modCapEach = this.formatModuleCapacityEach(specs);
 
     let serialsText = '';
     if (specs.moduleSerials && specs.moduleSerials.length > 0) {
@@ -1596,6 +1594,29 @@ export class DocumentComponent implements OnInit {
       officerTitle: `Circle solar executive/SDO/Executive Engineer, ${discomName}`,
       officerDate: ''
     };
+  }
+
+  private formatModuleCapacityEach(specs: TechnicalProductSpecs): string {
+    if (specs.moduleSerials && specs.moduleSerials.length > 0) {
+      const countsByWatt = new Map<number, number>();
+      for (const s of specs.moduleSerials) {
+        const cap = Number(s.capacity);
+        if (cap > 0) {
+          countsByWatt.set(cap, (countsByWatt.get(cap) || 0) + 1);
+        }
+      }
+      if (countsByWatt.size > 0) {
+        return Array.from(countsByWatt.entries())
+          .map(([watt, count]) => `${count} x ${watt} Wp`)
+          .join(', ');
+      }
+    }
+    if (specs.moduleCapacityEach) {
+      return specs.moduleCount
+        ? `${specs.moduleCount} x ${specs.moduleCapacityEach} Wp`
+        : `${specs.moduleCapacityEach} Wp`;
+    }
+    return '';
   }
 
   buildDefaultForm6Data(cust: InstallmentRow | null, specs: TechnicalProductSpecs): Form6Data {
@@ -1747,7 +1768,7 @@ export class DocumentComponent implements OnInit {
     // Modules
     const modMake = (specs.moduleMake || '').trim();
     const modType = (specs.moduleTypeModel || '').trim();
-    const modCapEach = specs.moduleCapacityEach ? `${specs.moduleCapacityEach} WP` : '';
+    const modCapEach = this.formatModuleCapacityEach(specs);
     const modCount = specs.moduleCount ? `${specs.moduleCount} NOS` : '';
     const modTotal = specs.moduleTotalCapacity || (cap ? `${cap} KWp` : '');
 

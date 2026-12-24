@@ -496,7 +496,7 @@
       <div class="accordion-body" *ngIf="isSectionOpen('cables')">
         <div class="row g-3">
           
-          <!-- Col-1: DC CABLE MAKE & AC CABLE MAKE, EARTH RESISTANCE & EARTH WIRE SIZE -->
+          <!-- Col-1: DC CABLE MAKE & AC CABLE MAKE, LA SIZE & TYPE & EARTH WIRE SIZE -->
           <div class="col-md-6 d-flex flex-column gap-2">
             <div class="row g-2">
               <div class="col-6">
@@ -520,14 +520,13 @@
             </div>
             <div class="row g-2">
               <div class="col-6">
-                <label class="specs-label">EARTH RESISTANCE (Ω)</label>
+                <label class="specs-label">LA SIZE &amp; TYPE</label>
                 <input 
-                  type="number" 
-                  step="0.1" 
-                  class="form-control form-control-sm" 
-                  [(ngModel)]="specs.earthResistance" 
+                  type="text" 
+                  class="form-control form-control-sm text-uppercase" 
+                  [(ngModel)]="specs.laSizeType" 
                   (ngModelChange)="emitChange()"
-                  placeholder="e.g. 3">
+                  placeholder="e.g. COPPER BOUNDED">
               </div>
               <div class="col-6">
                 <label class="specs-label">EARTH WIRE SIZE (SQ MM)</label>
@@ -541,7 +540,7 @@
             </div>
           </div>
 
-          <!-- Col-2: LA SIZE & TYPE, DC & AC CABLE SIZE, DC EARTHING, AC EARTHING, LA EARTHING -->
+          <!-- Col-2: DC & AC CABLE SIZE, DC EARTHING, AC EARTHING, LA EARTHING -->
           <div class="col-md-6 d-flex flex-column gap-2">
             <div class="row g-2">
               <div class="col-6">
@@ -561,17 +560,6 @@
                   [(ngModel)]="specs.acCableSizeType" 
                   (ngModelChange)="emitChange()"
                   placeholder="e.g. 4">
-              </div>
-            </div>
-            <div class="row g-2">
-              <div class="col-12">
-                <label class="specs-label">LA SIZE &amp; TYPE</label>
-                <input 
-                  type="text" 
-                  class="form-control form-control-sm text-uppercase" 
-                  [(ngModel)]="specs.laSizeType" 
-                  (ngModelChange)="emitChange()"
-                  placeholder="e.g. COPPER BOUNDED">
               </div>
             </div>
             <div class="row g-2">

@@ -85,6 +85,10 @@ export class TechnicalSpecsAccordionComponent implements OnInit {
       if (totalWp > 0) {
         this.specs.moduleTotalCapacity = `${(totalWp / 1000).toFixed(2)} kWp`;
       }
+      const firstCap = this.specs.moduleSerials.find(s => Number(s.capacity) > 0)?.capacity;
+      if (firstCap) {
+        this.specs.moduleCapacityEach = Number(firstCap);
+      }
     }
   }
 
