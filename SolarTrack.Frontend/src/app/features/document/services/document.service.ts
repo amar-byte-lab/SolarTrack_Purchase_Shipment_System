@@ -107,7 +107,7 @@ export class DocumentService {
       pinCode: specs.pinCode || customer.PinCode || '',
       address: specs.address || customer.Address || '',
 
-      // 2. Inverter (Defaults: GRID-TIED, count 1, capacity 3, i/p voltage 300, o/p voltage 220-240)
+      // 2. Inverter (Defaults: GRID-TIED, count 1, capacity 3, i/p voltage 550, o/p voltage 220-240)
       inverterMake: specs.inverterMake || customer.CommittedBrand || '',
       inverterName: specs.inverterName || 'GRID-TIED',
       inverterModelNo: specs.inverterModelNo || '',
@@ -115,7 +115,7 @@ export class DocumentService {
       inverterCapacity: specs.inverterCapacity !== undefined && specs.inverterCapacity !== null 
         ? specs.inverterCapacity 
         : (customer.ProposedCapacity ? parseFloat(customer.ProposedCapacity) || 3 : 3),
-      inverterInputVoltage: specs.inverterInputVoltage ?? 300,
+      inverterInputVoltage: specs.inverterInputVoltage ?? 550,
       inverterOutputVoltage: specs.inverterOutputVoltage || '220-240',
       inverterCount: specs.inverterCount ?? 1,
 
