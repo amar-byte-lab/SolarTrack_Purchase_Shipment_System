@@ -461,6 +461,8 @@ export class DocumentComponent implements OnInit {
       SubDivision: r.SubDivision || workObj.SubDivision || '',
       DivisionName: r.DivisionName || workObj.DivisionName || '',
       CircleName: r.CircleName || workObj.CircleName || '',
+      DiscomShortName: r.DiscomShortName || workObj.DiscomShortName || '',
+      DiscomFullName: r.DiscomFullName || workObj.DiscomFullName || '',
       MobileNumber: r.MobileNumber || '',
       Address: r.Address || '',
       PinCode: r.PinCode || '',
@@ -577,16 +579,29 @@ export class DocumentComponent implements OnInit {
     const requests = dirtyItems.map(c => {
       const existingRow = this.summaryService.rawInstallments().find(r => Number(r.SlNo) === Number(c.SlNo));
       const currentBrokerNumber = existingRow?.BrokerNumber || '';
+      const resolvedDiscom = this.docService.resolveDiscomNames({
+        district: c.District,
+        circle: c.CircleName,
+        division: c.DivisionName,
+        subDivision: c.SubDivision
+      });
       const workMetaUpdates = {
         SubDivision: c.SubDivision || '',
         DivisionName: c.DivisionName || '',
         CircleName: c.CircleName || '',
+        DiscomShortName: resolvedDiscom.short,
+        DiscomFullName: resolvedDiscom.full,
         ApplicationNumber: c.ApplicationNumber || '',
         ProposedCapacity: c.ProposedCapacity || ''
       };
       const newBrokerNum = this.formatBrokerNumberWithWorkMeta(currentBrokerNumber, workMetaUpdates);
 
       const updatePayload = {
+        SubDivision: c.SubDivision || '',
+        DivisionName: c.DivisionName || '',
+        CircleName: c.CircleName || '',
+        DiscomShortName: resolvedDiscom.short,
+        DiscomFullName: resolvedDiscom.full,
         District: c.District,
         BrokerName: c.BrokerName,
         Status: c.Status,
@@ -600,6 +615,7 @@ export class DocumentComponent implements OnInit {
         this.summaryService.loadAllData().subscribe(() => {
           this.isSavingMapping.set(false);
           this.initMappingCustomers(this.summaryService.rawInstallments());
+          this.syncSelectedCustomerFromList();
           this.toastService.success(`Successfully saved ${dirtyItems.length} customer mapping record(s).`);
         });
       },
@@ -615,10 +631,18 @@ export class DocumentComponent implements OnInit {
   onSaveCustomerRow(c: any): void {
     const existingRow = this.summaryService.rawInstallments().find(r => Number(r.SlNo) === Number(c.SlNo));
     const currentBrokerNumber = existingRow?.BrokerNumber || '';
+    const resolvedDiscom = this.docService.resolveDiscomNames({
+      district: c.District,
+      circle: c.CircleName,
+      division: c.DivisionName,
+      subDivision: c.SubDivision
+    });
     const workMetaUpdates = {
       SubDivision: c.SubDivision || '',
       DivisionName: c.DivisionName || '',
       CircleName: c.CircleName || '',
+      DiscomShortName: resolvedDiscom.short,
+      DiscomFullName: resolvedDiscom.full,
       ApplicationNumber: c.ApplicationNumber || '',
       ProposedCapacity: c.ProposedCapacity || ''
     };
@@ -628,6 +652,11 @@ export class DocumentComponent implements OnInit {
       Address: (c.Address || '').toUpperCase(),
       PinCode: c.PinCode || c.Pin || '',
       District: c.District || '',
+      SubDivision: c.SubDivision || '',
+      DivisionName: c.DivisionName || '',
+      CircleName: c.CircleName || '',
+      DiscomShortName: resolvedDiscom.short,
+      DiscomFullName: resolvedDiscom.full,
       BrokerName: c.BrokerName || '',
       BrokerNumber: newBrokerNum
     };
@@ -638,6 +667,7 @@ export class DocumentComponent implements OnInit {
         this.toastService.success(`Customer "${c.Name || 'Record'}" saved successfully.`);
         this.summaryService.loadAllData().subscribe(() => {
           this.initMappingCustomers(this.summaryService.rawInstallments());
+          this.syncSelectedCustomerFromList();
         });
       },
       error: (err) => {
@@ -668,10 +698,18 @@ export class DocumentComponent implements OnInit {
     this.isSavingCustomerMapping.set(true);
     const existingRow = this.summaryService.rawInstallments().find(r => Number(r.SlNo) === Number(c.SlNo));
     const currentBrokerNumber = existingRow?.BrokerNumber || '';
+    const resolvedDiscom = this.docService.resolveDiscomNames({
+      district: c.District,
+      circle: c.CircleName,
+      division: c.DivisionName,
+      subDivision: c.SubDivision
+    });
     const workMetaUpdates = {
       SubDivision: c.SubDivision || '',
       DivisionName: c.DivisionName || '',
       CircleName: c.CircleName || '',
+      DiscomShortName: resolvedDiscom.short,
+      DiscomFullName: resolvedDiscom.full,
       ApplicationNumber: c.ApplicationNumber || '',
       ProposedCapacity: c.ProposedCapacity || ''
     };
@@ -683,6 +721,11 @@ export class DocumentComponent implements OnInit {
       Address: (c.Address || '').toUpperCase(),
       PinCode: c.PinCode || c.Pin || '',
       District: c.District || '',
+      SubDivision: c.SubDivision || '',
+      DivisionName: c.DivisionName || '',
+      CircleName: c.CircleName || '',
+      DiscomShortName: resolvedDiscom.short,
+      DiscomFullName: resolvedDiscom.full,
       BrokerName: c.BrokerName || '',
       Status: c.Status || 'Active',
       MobileNumber: c.MobileNumber || '',
@@ -696,6 +739,7 @@ export class DocumentComponent implements OnInit {
         this.toastService.success(`Customer "${c.Name || 'Record'}" updated successfully.`);
         this.summaryService.loadAllData().subscribe(() => {
           this.initMappingCustomers(this.summaryService.rawInstallments());
+          this.syncSelectedCustomerFromList();
         });
       },
       error: (err) => {
@@ -1070,29 +1114,24 @@ export class DocumentComponent implements OnInit {
     };
   }
 
-  getDiscomInfo(cust: InstallmentRow | null, specs: TechnicalProductSpecs): { short: string; full: string } {
-    const dist = (specs?.district || cust?.District || '').toUpperCase().trim();
-    const circle = (cust?.CircleName || '').toUpperCase().trim();
-    const divName = (cust?.DivisionName || '').toUpperCase().trim();
-    const subDiv = (cust?.SubDivision || '').toUpperCase().trim();
-    const specDiscom = ((specs as any)?.discom || '').toUpperCase().trim();
-    const combined = `${dist} ${circle} ${divName} ${subDiv} ${specDiscom}`;
-
-    const tpwodlKeywords = ['SAMBALPUR', 'BARGARH', 'JHARSUGUDA', 'DEOGARH', 'SUNDARGARH', 'BOLANGIR', 'SONEPUR', 'KALAHANDI', 'NUAPADA', 'KORAPUT', 'NABARANGPUR', 'MALKANGIRI', 'RAYAGADA', 'WESTERN', 'TPWODL', 'WODL'];
-    const tpsodlKeywords = ['GANJAM', 'GAJAPATI', 'KANDHAMAL', 'BOUDH', 'SOUTHERN', 'TPSODL', 'SODL', 'BERHAMPUR'];
-    const tpcodlKeywords = ['CUTTACK', 'PURI', 'KHURDA', 'KHORDHA', 'NAYAGARH', 'KENDRAPARA', 'JAGATSINGHPUR', 'JAJPUR', 'DHENKANAL', 'ANGUL', 'BHUBANESWAR', 'CENTRAL', 'TPCODL', 'CODL'];
-    const tpnodlKeywords = ['BALASORE', 'BALESHWAR', 'BHADRAK', 'MAYURBHANJ', 'KEONJHAR', 'NORTHERN', 'TPNODL', 'NODL'];
-
-    if (tpcodlKeywords.some(k => combined.includes(k))) {
-      return { short: 'TPCODL', full: 'TP CENTRAL ODISHA DISTRIBUTION LIMITED' };
-    } else if (tpwodlKeywords.some(k => combined.includes(k))) {
-      return { short: 'TPWODL', full: 'TP WESTERN ODISHA DISTRIBUTION LIMITED' };
-    } else if (tpsodlKeywords.some(k => combined.includes(k))) {
-      return { short: 'TPSODL', full: 'TP SOUTHERN ODISHA DISTRIBUTION LIMITED' };
-    } else if (tpnodlKeywords.some(k => combined.includes(k))) {
-      return { short: 'TPNODL', full: 'TP NORTHERN ODISHA DISTRIBUTION LIMITED' };
+  private syncSelectedCustomerFromList(): void {
+    const current = this.selectedCustomer();
+    if (!current) return;
+    const updated = this.summaryService.rawInstallments().find(r => Number(r.SlNo) === Number(current.SlNo));
+    if (updated) {
+      this.docService.selectCustomer(updated);
     }
-    return { short: 'TPNODL', full: 'TP NORTHERN ODISHA DISTRIBUTION LIMITED' };
+  }
+
+  getDiscomInfo(cust: InstallmentRow | null, specs: TechnicalProductSpecs): { short: string; full: string } {
+    return this.docService.resolveDiscomNames({
+      discom: cust?.DiscomShortName || (specs as any)?.discom,
+      discomFull: cust?.DiscomFullName,
+      district: specs?.district || cust?.District,
+      circle: cust?.CircleName,
+      division: cust?.DivisionName,
+      subDivision: cust?.SubDivision
+    });
   }
 
   buildDefaultForm3Data(cust: InstallmentRow | null, specs: TechnicalProductSpecs): Form3Data {

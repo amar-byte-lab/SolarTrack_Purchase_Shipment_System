@@ -63,6 +63,8 @@ public class Installment
     public string? SubDivision { get; set; }
     public string? DivisionName { get; set; }
     public string? CircleName { get; set; }
+    public string? DiscomShortName { get; set; }
+    public string? DiscomFullName { get; set; }
     public string? ApplicationNumber { get; set; }
     public string? ProposedCapacity { get; set; }
     public string? ProductSpecs { get; set; } // JSON or text

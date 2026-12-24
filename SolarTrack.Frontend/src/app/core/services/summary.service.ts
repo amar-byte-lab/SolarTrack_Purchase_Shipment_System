@@ -897,6 +897,8 @@ export class SummaryService {
                 SubDivision: r.SubDivision || workObj.SubDivision || '',
                 DivisionName: r.DivisionName || workObj.DivisionName || '',
                 CircleName: r.CircleName || workObj.CircleName || '',
+                DiscomShortName: r.DiscomShortName || workObj.DiscomShortName || '',
+                DiscomFullName: r.DiscomFullName || workObj.DiscomFullName || '',
                 ApplicationNumber: r.ApplicationNumber || workObj.ApplicationNumber || '',
                 ProposedCapacity: r.ProposedCapacity || workObj.ProposedCapacity || ''
               };

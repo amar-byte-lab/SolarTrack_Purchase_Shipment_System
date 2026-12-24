@@ -34,6 +34,8 @@ export interface InstallmentRow {
   SubDivision?: string;
   DivisionName?: string;
   CircleName?: string;
+  DiscomShortName?: string;
+  DiscomFullName?: string;
   ApplicationNumber?: string;
   ProposedCapacity?: string;
   ProductSpecs?: any;

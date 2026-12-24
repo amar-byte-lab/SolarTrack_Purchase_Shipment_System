@@ -6,6 +6,8 @@ export interface ParsedCustomerItem {
   SubDivision: string;
   DivisionName: string;
   CircleName: string;
+  DiscomShortName?: string;
+  DiscomFullName?: string;
   MobileNumber: string;
   District: string;
   BrokerName: string;
@@ -30,6 +32,8 @@ export interface ConflictingCustomerItem {
     SubDivision: string;
     DivisionName: string;
     CircleName: string;
+    DiscomShortName?: string;
+    DiscomFullName?: string;
     MobileNumber: string;
     District: string;
     BrokerName: string;
@@ -45,6 +49,8 @@ export interface ConflictingCustomerItem {
     SubDivision: string;
     DivisionName: string;
     CircleName: string;
+    DiscomShortName?: string;
+    DiscomFullName?: string;
     MobileNumber: string;
     District: string;
     BrokerName: string;
@@ -60,6 +66,7 @@ export interface ConflictingCustomerItem {
     SubDivision: boolean;
     DivisionName: boolean;
     CircleName: boolean;
+    DiscomShortName?: boolean;
     MobileNumber: boolean;
     District: boolean;
     BrokerName: boolean;

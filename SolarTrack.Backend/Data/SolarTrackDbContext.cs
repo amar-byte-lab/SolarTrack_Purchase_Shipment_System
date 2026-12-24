@@ -206,6 +206,8 @@ public class SolarTrackDbContext : DbContext
             b.Property(e => e.SubDivision).HasMaxLength(150);
             b.Property(e => e.DivisionName).HasMaxLength(150);
             b.Property(e => e.CircleName).HasMaxLength(150);
+            b.Property(e => e.DiscomShortName).HasMaxLength(50);
+            b.Property(e => e.DiscomFullName).HasMaxLength(200);
             b.Property(e => e.ApplicationNumber).HasMaxLength(100);
             b.Property(e => e.ProposedCapacity).HasMaxLength(50);
             b.Property(e => e.SpecsUpdatedBy).HasMaxLength(150);

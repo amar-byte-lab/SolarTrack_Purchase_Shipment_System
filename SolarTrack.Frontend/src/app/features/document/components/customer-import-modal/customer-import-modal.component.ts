@@ -6,6 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { SummaryService } from '../../../../core/services/summary.service';
+import { DocumentService } from '../../services/document.service';
 import { InstallmentRow } from '../../../../core/models/summary.model';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { CustomerMappingTableComponent } from '../customer-mapping-table/customer-mapping-table.component';
@@ -33,6 +34,7 @@ export class CustomerImportModalComponent {
   private http = inject(HttpClient);
   private toastService = inject(ToastService);
   private summaryService = inject(SummaryService);
+  private docService = inject(DocumentService);
 
   isLoading = signal<boolean>(false);
   isSaving = signal<boolean>(false);
@@ -194,6 +196,8 @@ export class CustomerImportModalComponent {
       SubDivision: r.SubDivision || workObj.SubDivision || '',
       DivisionName: r.DivisionName || workObj.DivisionName || '',
       CircleName: r.CircleName || workObj.CircleName || '',
+      DiscomShortName: r.DiscomShortName || workObj.DiscomShortName || '',
+      DiscomFullName: r.DiscomFullName || workObj.DiscomFullName || '',
       ApplicationNumber: r.ApplicationNumber || workObj.ApplicationNumber || '',
       ProposedCapacity: r.ProposedCapacity || workObj.ProposedCapacity || ''
     };
@@ -358,6 +362,16 @@ export class CustomerImportModalComponent {
         return lk === 'circlename' || lk === 'circle' || lk === 'discomcircle';
       });
 
+      const discomKey = keys.find(k => {
+        const lk = k.toLowerCase().replace(/[\s\-_.]/g, '').trim();
+        return lk === 'discom' || lk === 'discomname' || lk === 'discomshort' || lk === 'discomshortname' || lk === 'utility' || lk === 'licensee';
+      });
+
+      const discomFullKey = keys.find(k => {
+        const lk = k.toLowerCase().replace(/[\s\-_.]/g, '').trim();
+        return lk === 'discomfullname' || lk === 'discomfull';
+      });
+
       const applicationNoKey = keys.find(k => {
         const lk = k.toLowerCase().replace(/[\s\-_.]/g, '').trim();
         return lk === 'applicationnumber' || lk === 'applicationno' || lk === 'applicationid' || lk === 'applno' || lk === 'appno' || lk === 'application' || lk === 'referenceno' || lk === 'referencenumber' || lk === 'refno';
@@ -416,6 +430,18 @@ export class CustomerImportModalComponent {
         const rawSubDivision = subDivisionKey ? String(row[subDivisionKey] || '').trim() : '';
         const rawDivision = divisionKey ? String(row[divisionKey] || '').trim() : '';
         const rawCircle = circleKey ? String(row[circleKey] || '').trim() : '';
+        const rawDiscom = discomKey ? String(row[discomKey] || '').trim() : '';
+        const rawDiscomFull = discomFullKey ? String(row[discomFullKey] || '').trim() : '';
+        const resolvedDiscom = this.docService.resolveDiscomNames({
+          discom: rawDiscom,
+          discomFull: rawDiscomFull,
+          district: rawDistrict,
+          circle: rawCircle,
+          division: rawDivision,
+          subDivision: rawSubDivision
+        });
+        const rawDiscomShort = resolvedDiscom.short;
+        const resolvedDiscomFull = resolvedDiscom.full;
         const rawApplicationNo = applicationNoKey ? String(row[applicationNoKey] || '').trim() : '';
         const rawProposedCapacity = proposedCapacityKey ? String(row[proposedCapacityKey] || '').trim() : '';
         const rawPin = pinKey ? String(row[pinKey] || '').trim() : '';
@@ -442,6 +468,7 @@ export class CustomerImportModalComponent {
           const subDivDiff = norm(gridMatch.SubDivision) !== norm(rawSubDivision) && Boolean(rawSubDivision);
           const divDiff = norm(gridMatch.DivisionName) !== norm(rawDivision) && Boolean(rawDivision);
           const circleDiff = norm(gridMatch.CircleName) !== norm(rawCircle) && Boolean(rawCircle);
+          const discomDiff = norm(gridMatch.DiscomShortName) !== norm(rawDiscomShort) && Boolean(rawDiscomShort);
           const appNoDiff = norm(gridMatch.ApplicationNumber) !== norm(rawApplicationNo) && Boolean(rawApplicationNo);
           const excelStatusDiff = norm(gridMatch.ExcelStatus) !== norm(rawExcelStatus) && Boolean(rawExcelStatus);
           
@@ -451,7 +478,7 @@ export class CustomerImportModalComponent {
             ? capA !== capB && Boolean(rawProposedCapacity)
             : norm(gridMatch.ProposedCapacity) !== norm(rawProposedCapacity) && Boolean(rawProposedCapacity);
 
-          const hasDifferences = nameDiff || cNoDiff || mobDiff || distDiff || brokerDiff || addrDiff || Boolean(loginDiff) || subDivDiff || divDiff || circleDiff || appNoDiff || excelStatusDiff || capDiff;
+          const hasDifferences = nameDiff || cNoDiff || mobDiff || distDiff || brokerDiff || addrDiff || Boolean(loginDiff) || subDivDiff || divDiff || circleDiff || discomDiff || appNoDiff || excelStatusDiff || capDiff;
 
           if (!hasDifferences) {
             this.identicalCount++;
@@ -467,6 +494,8 @@ export class CustomerImportModalComponent {
                 SubDivision: gridMatch.SubDivision || '',
                 DivisionName: gridMatch.DivisionName || '',
                 CircleName: gridMatch.CircleName || '',
+                DiscomShortName: gridMatch.DiscomShortName || '',
+                DiscomFullName: gridMatch.DiscomFullName || '',
                 MobileNumber: gridMatch.MobileNumber || '',
                 District: gridMatch.District || '',
                 BrokerName: gridMatch.BrokerName || '',
@@ -482,6 +511,8 @@ export class CustomerImportModalComponent {
                 SubDivision: rawSubDivision || gridMatch.SubDivision || '',
                 DivisionName: rawDivision || gridMatch.DivisionName || '',
                 CircleName: rawCircle || gridMatch.CircleName || '',
+                DiscomShortName: rawDiscomShort || gridMatch.DiscomShortName || '',
+                DiscomFullName: resolvedDiscomFull || gridMatch.DiscomFullName || '',
                 MobileNumber: rawMobile || gridMatch.MobileNumber || '',
                 District: rawDistrict || gridMatch.District || '',
                 BrokerName: rawBroker || gridMatch.BrokerName || '',
@@ -497,6 +528,7 @@ export class CustomerImportModalComponent {
                 SubDivision: subDivDiff,
                 DivisionName: divDiff,
                 CircleName: circleDiff,
+                DiscomShortName: discomDiff,
                 MobileNumber: mobDiff,
                 District: distDiff,
                 BrokerName: brokerDiff,
@@ -517,6 +549,8 @@ export class CustomerImportModalComponent {
             SubDivision: rawSubDivision,
             DivisionName: rawDivision,
             CircleName: rawCircle,
+            DiscomShortName: rawDiscomShort,
+            DiscomFullName: resolvedDiscomFull,
             MobileNumber: rawMobile,
             District: rawDistrict,
             BrokerName: rawBroker,
@@ -541,6 +575,8 @@ export class CustomerImportModalComponent {
             SubDivision: rawSubDivision,
             DivisionName: rawDivision,
             CircleName: rawCircle,
+            DiscomShortName: rawDiscomShort,
+            DiscomFullName: resolvedDiscomFull,
             MobileNumber: rawMobile,
             District: rawDistrict,
             BrokerName: rawBroker,
@@ -680,6 +716,8 @@ export class CustomerImportModalComponent {
         SubDivision: c.SubDivision || '',
         DivisionName: c.DivisionName || '',
         CircleName: c.CircleName || '',
+        DiscomShortName: c.DiscomShortName || '',
+        DiscomFullName: c.DiscomFullName || '',
         ApplicationNumber: c.ApplicationNumber || '',
         ProposedCapacity: c.ProposedCapacity || ''
       };
@@ -693,6 +731,8 @@ export class CustomerImportModalComponent {
         CircleName: c.CircleName || '',
         DivisionName: c.DivisionName || '',
         SubDivision: c.SubDivision || '',
+        DiscomShortName: c.DiscomShortName || '',
+        DiscomFullName: c.DiscomFullName || '',
         MobileNumber: c.MobileNumber || '',
         Status: 'Active',
         ExcelStatus: c.ExcelStatus || '',
@@ -729,6 +769,8 @@ export class CustomerImportModalComponent {
         SubDivision: c.ExcelData.SubDivision || '',
         DivisionName: c.ExcelData.DivisionName || '',
         CircleName: c.ExcelData.CircleName || '',
+        DiscomShortName: c.ExcelData.DiscomShortName || '',
+        DiscomFullName: c.ExcelData.DiscomFullName || '',
         ApplicationNumber: c.ExcelData.ApplicationNumber || '',
         ProposedCapacity: c.ExcelData.ProposedCapacity || ''
       };
@@ -742,6 +784,8 @@ export class CustomerImportModalComponent {
         CircleName: c.ExcelData.CircleName,
         DivisionName: c.ExcelData.DivisionName,
         SubDivision: c.ExcelData.SubDivision,
+        DiscomShortName: c.ExcelData.DiscomShortName || '',
+        DiscomFullName: c.ExcelData.DiscomFullName || '',
         MobileNumber: c.ExcelData.MobileNumber,
         District: c.ExcelData.District,
         BrokerName: c.ExcelData.BrokerName,

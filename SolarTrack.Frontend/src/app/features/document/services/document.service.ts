@@ -75,6 +75,61 @@ export class DocumentService {
 
   constructor() {}
 
+  resolveDiscomNames(input: {
+    discom?: string | null;
+    discomFull?: string | null;
+    district?: string | null;
+    circle?: string | null;
+    division?: string | null;
+    subDivision?: string | null;
+  }): { short: string; full: string } {
+    const rawDiscom = (input.discom || '').trim();
+    const rawFull = (input.discomFull || '').trim();
+    const explicit = `${rawDiscom} ${rawFull}`.toUpperCase();
+
+    if (explicit.includes('TPCODL') || explicit.includes('CENTRAL')) {
+      return { short: 'TPCODL', full: rawFull || 'TP CENTRAL ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (explicit.includes('TPWODL') || explicit.includes('WESTERN')) {
+      return { short: 'TPWODL', full: rawFull || 'TP WESTERN ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (explicit.includes('TPSODL') || explicit.includes('SOUTHERN')) {
+      return { short: 'TPSODL', full: rawFull || 'TP SOUTHERN ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (explicit.includes('TPNODL') || explicit.includes('NORTHERN')) {
+      return { short: 'TPNODL', full: rawFull || 'TP NORTHERN ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (rawDiscom || rawFull) {
+      return {
+        short: (rawDiscom || rawFull).toUpperCase(),
+        full: (rawFull || rawDiscom).toUpperCase()
+      };
+    }
+
+    const combined = [input.district, input.circle, input.division, input.subDivision]
+      .map(v => (v || '').toUpperCase().trim())
+      .join(' ');
+
+    const tpwodlKeywords = ['SAMBALPUR', 'BARGARH', 'JHARSUGUDA', 'DEOGARH', 'SUNDARGARH', 'BOLANGIR', 'SONEPUR', 'SUBARNAPUR', 'KALAHANDI', 'NUAPADA', 'KORAPUT', 'NABARANGPUR', 'MALKANGIRI', 'RAYAGADA', 'ROURKELA', 'BHAWANIPATNA', 'JEYPORE', 'WESTERN', 'TPWODL', 'WODL'];
+    const tpsodlKeywords = ['GANJAM', 'GAJAPATI', 'KANDHAMAL', 'BOUDH', 'BERHAMPUR', 'PHULBANI', 'PARALAKHEMUNDI', 'ASKA', 'BHANJANAGAR', 'SOUTHERN', 'TPSODL', 'SODL'];
+    const tpcodlKeywords = ['CUTTACK', 'PURI', 'KHURDA', 'KHORDHA', 'NAYAGARH', 'KENDRAPARA', 'JAGATSINGHPUR', 'DHENKANAL', 'ANGUL', 'BHUBANESWAR', 'SALIPUR', 'ATHAGARH', 'PARADEEP', 'TALCHER', 'JATNI', 'CENTRAL', 'TPCODL', 'CODL'];
+    const tpnodlKeywords = ['BALASORE', 'BALESHWAR', 'BHADRAK', 'MAYURBHANJ', 'KEONJHAR', 'JAJPUR', 'BARIPADA', 'SORO', 'NILGIRI', 'RAIRANGPUR', 'ANANDAPUR', 'NORTHERN', 'TPNODL', 'NODL'];
+
+    if (tpcodlKeywords.some(k => combined.includes(k))) {
+      return { short: 'TPCODL', full: 'TP CENTRAL ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (tpwodlKeywords.some(k => combined.includes(k))) {
+      return { short: 'TPWODL', full: 'TP WESTERN ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (tpsodlKeywords.some(k => combined.includes(k))) {
+      return { short: 'TPSODL', full: 'TP SOUTHERN ODISHA DISTRIBUTION LIMITED' };
+    }
+    if (tpnodlKeywords.some(k => combined.includes(k))) {
+      return { short: 'TPNODL', full: 'TP NORTHERN ODISHA DISTRIBUTION LIMITED' };
+    }
+    return { short: 'TPNODL', full: 'TP NORTHERN ODISHA DISTRIBUTION LIMITED' };
+  }
+
   selectCustomer(customer: InstallmentRow | null): void {
     if (!customer) {
       this.selectedCustomer.set(null);
