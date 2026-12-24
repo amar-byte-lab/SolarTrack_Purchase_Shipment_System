@@ -225,6 +225,7 @@
                     <app-icon [name]="rolePermissionService.isSummaryActionPopup() ? 'eye' : 'edit'" [size]="12"></app-icon>
                   </button>
                   <span class="badge fs-9 px-1.5 py-0.5" [ngClass]="item.stageClass">{{ item.stageName }}</span>
+                  <span *ngIf="item.excelStatus.trim()" class="text-muted fs-9 fw-medium" [title]="'Excel Status: ' + item.excelStatus.trim()">({{ item.excelStatus.trim() }})</span>
                   <!-- Workflow Icon right next to Status Badge -->
                   <!-- <button 
                     *ngIf="authService.isAdmin()"
